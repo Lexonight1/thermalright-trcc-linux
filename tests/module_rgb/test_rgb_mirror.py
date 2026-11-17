@@ -1472,12 +1472,12 @@ def test_a_header_follows_the_cpu_temperature(tmp_path: Path) -> None:
     MUTATION CHECK: read the GPU for a CPU link -- the header stays dark."""
     from trcc.modules.rgb.core.commands import SetLinkedColor
     app, platform = _board_app(tmp_path)
-    app.last_raw_readings = {"cpu:temp": 80.0, "gpu:primary:temp": 40.0}
+    app.metrics_loop.remember({"cpu:temp": 80.0, "gpu:primary:temp": 40.0}, None)
     result = app.dispatch(SetLinkedColor(metric="temp", refs=("aura/argb1",)))
     assert (result.ok, result.message) == (
         True, "temp-linked (cpu) on 1 motherboard light(s)")
     _until(lambda: _header_shows(platform, 1, (255, 110, 0), 8))
-    app.last_raw_readings = {}                    # the reading goes missing
+    app.metrics_loop.remember({}, None)                    # the reading goes missing
     platform.aura.writes.clear()
     time.sleep(3 * _TICK_S)                       # more than one tick
     assert platform.aura.reports(0x40) == []      # held: nothing new to write
@@ -1545,7 +1545,7 @@ def test_ram_sticks_follow_the_cpu_temperature(tmp_path: Path) -> None:
     from trcc.modules.rgb.core.models import EFFECT_SOURCE, LinkedEffect
     app, platform, _seen = _lights_app(tmp_path)
     app.dispatch(ScanRgbLights())
-    app.last_raw_readings = {"cpu:temp": 55.0}
+    app.metrics_loop.remember({"cpu:temp": 55.0}, None)
     result = app.dispatch(SetLinkedColor(metric="temp",
                                          refs=("i2c-3/0x19", "i2c-3/0x1b")))
     assert (result.ok, result.message) == (True, "temp-linked (cpu) on 2 stick(s)")

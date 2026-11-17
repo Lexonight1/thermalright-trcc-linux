@@ -188,7 +188,8 @@ class RenderLed(Command[LedColorsResult]):
         render before the loop ticked, or a one-off CLI/test dispatch with no
         loop running at all.
         """
-        current, metrics = app.last_raw_readings, app.last_raw_snapshot
+        current, metrics = (app.metrics_loop.raw_readings,
+                        app.metrics_loop.raw_snapshot)
         if current is None or metrics is None:
             enum = app.platform.sensors()
             current, metrics = enum.read_all(), enum.snapshot()

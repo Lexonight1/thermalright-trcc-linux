@@ -144,7 +144,7 @@ class ModuleFeeds(FeedServices):
 
     def latest_readings(self) -> Mapping[str, float] | None:
         """The metrics loop's last raw sample (°C, %), read-only."""
-        raw = self._app.last_raw_readings
+        raw = self._app.metrics_loop.raw_readings
         frame_log.debug("ModuleFeeds.latest_readings: %s", raw is not None)
         return None if raw is None else MappingProxyType(raw)
 

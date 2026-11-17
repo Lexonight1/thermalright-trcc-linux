@@ -550,7 +550,7 @@ def color_for_value(
 
 
 #: The reading each linked metric follows, per source -- the keys
-#: ``App.last_raw_readings`` carries (°C, not the user's display unit).
+#: ``MetricsLoop.raw_readings`` carries (°C, not the user's display unit).
 LINKED_SENSORS: dict[LinkedMetric, dict[SensorLink, str]] = {
     "temp": {"cpu": "cpu:temp", "gpu": "gpu:primary:temp"},
     "load": {"cpu": "cpu:usage", "gpu": "gpu:primary:usage"},

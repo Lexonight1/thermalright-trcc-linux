@@ -48,7 +48,6 @@ from .core.libraries import DeviceLibraries
 from .core.logs import current_origin, per_frame, recurring_warning, sink_for
 from .core.models import (
     Capability,
-    HardwareMetrics,
     Theme,
 )
 from .core.ports import (
@@ -167,16 +166,6 @@ class App(CommandBus):
         self.module_services = ModuleServices(
             drawing=self.drawing, feeds=self.feeds, resources=ModuleResources(self))
         self.led_effects = LEDEffectEngine(live=self.feeds.live_led_colors)
-        # Latest RAW sensor sample, cached from the MetricsLoop broadcast
-        # (once per refresh_interval_s).  Per-tick consumers — RenderLed driven
-        # by the 150 ms LedAnimationLoop — read THIS instead of re-polling the
-        # sensors ~7×/s.  A per-tick re-poll resampled instantaneous readings,
-        # so the displayed metric flickered between ticks (the "sporadic
-        # metrics" bug).  Kept raw (un-personalized) so consumers apply their
-        # own temp-unit conversion exactly as a fresh read did.  ``None`` until
-        # the first broadcast — consumers fall back to a one-off read.
-        self.last_raw_readings: dict[str, float] | None = None
-        self.last_raw_snapshot: HardwareMetrics | None = None
         # Each panel's game-mode hysteresis -- whether a busy CPU holds it and
         # how far the count has run.  The App's, not the task's, because
         # every frame source must be able to ask "is this panel held?".

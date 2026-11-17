@@ -155,7 +155,7 @@ def test_render_led_converts_temp_to_device_unit(
     °C number with the °F label lit.
 
     Regression for the bug where the segment path rendered straight off the raw
-    ``last_raw_snapshot`` (Celsius) while ``temp_unit='F'`` only lit the °F
+    ``metrics_loop.raw_snapshot`` (Celsius) while ``temp_unit='F'`` only lit the °F
     label — so a 26 °C GPU read showed "26" with °F instead of "78".  The fix
     routes the raw snapshot through the single ``personalize_metrics`` relay
     using the per-device unit before ``compute_mask``.
@@ -174,8 +174,7 @@ def test_render_led_converts_temp_to_device_unit(
     # A controlled raw (°C) snapshot so the converted digits are deterministic:
     # 26 °C → 78 °F, 45 °C → 113 °F.
     raw = HardwareMetrics(readings={}, cpu_temp=45.0, gpu_temp=26.0)
-    app.last_raw_readings = {}
-    app.last_raw_snapshot = raw
+    app.metrics_loop.remember({}, raw)
     converted = personalize_metrics(raw, temp_unit="F")
 
     def _wire_lit() -> set[int]:
@@ -370,8 +369,7 @@ def test_render_led_uses_cached_sample_not_per_tick_repoll(
                                          real_snapshot(*a, **k))[1])
 
     # Prime the cache exactly as MetricsLoop's broadcast does, then reset counts.
-    app.last_raw_readings = enum.read_all()
-    app.last_raw_snapshot = enum.snapshot()
+    app.metrics_loop.remember(enum.read_all(), enum.snapshot())
     polls["read_all"] = polls["snapshot"] = 0
 
     for _ in range(5):
@@ -381,8 +379,7 @@ def test_render_led_uses_cached_sample_not_per_tick_repoll(
     )
 
     # Empty cache (no broadcast yet) → RenderLed falls back to a live read.
-    app.last_raw_readings = None
-    app.last_raw_snapshot = None
+    app.metrics_loop.remember(None, None)
     app.dispatch(RenderLed(key=_LED_KEY))
     assert polls["read_all"] >= 1 and polls["snapshot"] >= 1, (
         f"RenderLed must read live when the cache is empty: {polls}"

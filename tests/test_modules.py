@@ -868,9 +868,9 @@ def test_a_module_never_opens_a_trcc_panel(tmp_home: Path, monkeypatch: pytest.M
 
 
 def test_the_readings_are_the_last_sweep_and_read_only(tmp_home: Path) -> None:
-    """MUTATION CHECK: return ``self.last_raw_readings`` itself."""
+    """MUTATION CHECK: return ``metrics_loop.raw_readings`` itself."""
     app = App(platform=FakePlatform(tmp_home), modules={})
-    app.last_raw_readings = {"cpu:temp": 41.0}
+    app.metrics_loop.remember({"cpu:temp": 41.0}, None)
     latest = app.module_services.feeds.latest_readings()
     assert latest == {"cpu:temp": 41.0}
     with pytest.raises(TypeError):

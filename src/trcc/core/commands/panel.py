@@ -386,7 +386,7 @@ class TickGameMode(Command[GameModeTickResult]):
                             "cannot parse -- reads 0", self.key,
                             row.sensor_id, row.unit)
             return 0
-        raw = app.last_raw_readings
+        raw = app.metrics_loop.raw_readings
         value = (raw.get(row.sensor_id) if raw is not None
                  else app.platform.sensors().read_one(row.sensor_id))
         frame_log.debug("TickGameMode: %s %s = %s", self.key, row.sensor_id,

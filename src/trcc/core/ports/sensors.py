@@ -675,7 +675,7 @@ class SensorEnumerator(ABC):
         # 12.5% +/- 3.34, and CPU power spiked to 27.8 W against a true 13.0 W.
         # ``RenderLed`` fixed this one layer up -- its docstring records the
         # same "resampled instantaneous readings ... flicker" -- and reads
-        # ``app.last_raw_snapshot`` now.  The resampling simply moved in here.
+        # ``app.metrics_loop.raw_snapshot`` now.  The resampling simply moved in here.
         #
         # ``.get(key, 0.0)`` preserves the old degrade-to-zero contract:
         # ``_store`` omits a source that returned None, exactly where the
