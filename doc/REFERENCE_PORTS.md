@@ -1618,7 +1618,7 @@ show_source(module: 'str', key: 'str', source: 'FrameSource', fps: 'float') -> N
 source(key: 'str', module: 'str | None' = None) -> FrameSource | None
 ```
 
-**Implementations (1):** `App`
+**Implementations (1):** `PanelDrawing`
 
 ## FeedServices
 

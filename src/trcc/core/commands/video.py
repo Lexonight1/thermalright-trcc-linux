@@ -348,8 +348,8 @@ def _theme_background_returns(app: App, key: str) -> None:
              video.name if video is not None else None)
     if video is not None:
         PlayVideo(key=key, path=video).play(app)   # the theme's own: no choice
-    app.resume_box(key)                            # the box over it, if one waited
-    app.sync_element(key)                          # and the theme's module element
+    app.drawing.resume_box(key)                            # the box over it, if one waited
+    app.drawing.sync_element(key)                          # and the theme's module element
     _publish_background(app, key)
 
 

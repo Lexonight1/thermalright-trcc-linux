@@ -295,7 +295,7 @@ def test_a_module_draws_in_its_box_through_its_own_host_calls(tmp_path: Path) ->
     calls it already makes -- size, show, draws, source, end -- are the
     box's, and the theme under it is left alone.  Switched off, the box
     closes and stays chosen; ended by the module, it is no longer chosen.
-    MUTATION CHECK: drop the box branch from ``App.show_source``."""
+    MUTATION CHECK: drop the box branch from ``PanelDrawing.show_source``."""
     from trcc.adapters.render.qt import QtRenderer
     from trcc.app import App
     from trcc.core.models import InsetChoice, ModuleManifest, ThemeBackground
@@ -318,7 +318,7 @@ def test_a_module_draws_in_its_box_through_its_own_host_calls(tmp_path: Path) ->
     assert app.media.inset(key) is first and app.media.live(key) is None
     assert s.background == ThemeBackground()
     assert host.background.draws(key) and host.background.source(key) is first
-    assert not app.draws("other", key)
+    assert not app.drawing.draws("other", key)
     host.release()
     assert (first.closed, app.media.inset(key), s.inset) == (1, None, InsetChoice("viz"))
     second = _Alternates()
@@ -624,7 +624,7 @@ def _placing_module(tmp_path: Path) -> tuple[Any, Any, Any, str]:
             return {"rgb": [0, 0, 255]} if host.background.draws(key) else None
 
     kind = Kind()
-    app.add_background_kind("viz", kind)
+    app.drawing.add_background_kind("viz", kind)
     ref = app.themes.store_background_config("viz", {"rgb": [0, 255, 0]})
     return app, host, kind, ref
 
@@ -652,7 +652,7 @@ def test_a_theme_places_a_module_picture_in_its_own_rectangle(tmp_path: Path) ->
     the module's own kind, at the element's size; each frame draws the
     module's picture in that rectangle with the theme around it.  A theme
     without one ends it.  MUTATION CHECK: drop the element branch from
-    ``App.show_source``, or the ``sync_element`` call in ``LoadTheme``."""
+    ``PanelDrawing.show_source``, or the ``sync_element`` call in ``LoadTheme``."""
     from trcc.core.commands import LoadTheme
 
     app, _, kind, ref = _placing_module(tmp_path)
@@ -723,7 +723,7 @@ def test_a_shared_themes_ref_of_another_shape_is_never_read(
     ``<folder>/<id>`` plays nothing -- an absolute path (the store reads one
     as it is), or a deeper path inside the data folder, which the module's
     prefix and the store's own traversal check would both let through.
-    MUTATION CHECK: drop ``is_module_ref`` from ``App._module_element`` and
+    MUTATION CHECK: drop ``is_module_ref`` from ``PanelDrawing._module_element`` and
     the nested ref plays."""
     from trcc.core.commands import LoadTheme
 

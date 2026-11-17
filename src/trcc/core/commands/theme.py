@@ -195,7 +195,7 @@ class LoadTheme(Command[ThemeResult]):
         """Hand *theme*'s module background to the module that draws it --
         or, while that module is off, keep it waiting for it.  None when it
         did not play."""
-        kind = app.background_kind(prefix)
+        kind = app.drawing.background_kind(prefix)
         if kind is not None:
             log.info("LoadTheme: %s's background is %s — the module plays it",
                      theme.name, ref)
@@ -260,7 +260,7 @@ class LoadTheme(Command[ThemeResult]):
         result = self._load(app)
         # Its module element (#328), after ``_load`` adopted the layout --
         # ThemeLoaded is published before that, so it cannot be the hook.
-        app.sync_element(self.key)
+        app.drawing.sync_element(self.key)
         needs = waiting_module(app, self.key)
         if not needs or not result.theme_name:
             return result
@@ -687,7 +687,7 @@ def _module_picture(app: App, key: str, module: str,
     """A still of the background *module* draws on panel *key*, at *size*, as
     PNG -- its own preview picture (``BackgroundKind.picture``); None when the
     module has none to give."""
-    kind = app.background_kind_of(module)
+    kind = app.drawing.background_kind_of(module)
     payload = kind.snapshot(key) if kind is not None else None
     still = kind.picture(payload, size) if kind is not None and payload is not None else None
     log.info("_module_picture: %s %s at %dx%d -> %s", key, module, *size,
@@ -705,7 +705,7 @@ def _module_drawing(app: App, s: DeviceSettings) -> str | None:
     that was not installed saved a theme with no background at all."""
     chosen = s.chosen_module
     drawing = (chosen if chosen and s.display_source is PanelSource.MODULE
-               and app.background_kind_of(chosen) is not None else None)
+               and app.drawing.background_kind_of(chosen) is not None else None)
     log.debug("_module_drawing: chosen %s, source %s -> %s", chosen,
               s.display_source.value, drawing)
     return drawing
@@ -1098,7 +1098,7 @@ class SaveTheme(Command[ThemeResult]):
         """The live background *module* draws, stored as the theme's -- its
         settings, from the module itself.  None when it is off or draws
         nothing here (the theme then has no background of its own)."""
-        kind = app.background_kind_of(module)
+        kind = app.drawing.background_kind_of(module)
         payload = kind.snapshot(self.key) if kind is not None else None
         log.info("SaveTheme: %s's %s background -> %s", self.key, module, payload)
         return (app.themes.store_background_config(kind.prefix, payload)
@@ -2160,7 +2160,7 @@ class RestoreDeviceState(Command[ThemeResult]):
             log.info("RestoreDeviceState: %s resuming its module background "
                      "(%s, waiting %s)", self.key, s.chosen_module,
                      s.pending_background)
-            app.resume_background(self.key)
+            app.drawing.resume_background(self.key)
         elif media := s.chosen_media:
             log.info("RestoreDeviceState: %s resuming its media player %s",
                      self.key, media)
@@ -2179,7 +2179,7 @@ class RestoreDeviceState(Command[ThemeResult]):
                      self.key)
         # The box is beside the background, whichever it is -- not one of
         # the sources above, so it comes back after them.
-        app.resume_box(self.key)
+        app.drawing.resume_box(self.key)
 
         return ThemeResult(
             ok=True, key=self.key, theme_name=theme.name,

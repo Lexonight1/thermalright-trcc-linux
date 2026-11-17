@@ -458,7 +458,7 @@ def test_disconnecting_stops_a_module_sources_driver(
             self.closed = True
 
     source = _Still()
-    app.show_source("probe", _KEY, source, 30.0)
+    app.drawing.show_source("probe", _KEY, source, 30.0)
     assert live_key(_KEY, PanelSource.MODULE) in scheduler._tasks
 
     app.detach(_KEY)

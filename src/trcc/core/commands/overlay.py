@@ -431,7 +431,7 @@ class PlaceModule(Command[OverlayElementResult]):
                  self.module, self.x, self.y, self.width, self.height)
         title = _module_title(app, module)
         device = app.devices.get(self.key)
-        kind = app.background_kind_of(module) if module else None
+        kind = app.drawing.background_kind_of(module) if module else None
         payload = kind.snapshot(self.key) if kind is not None else None
         placed = next((e for e in device_overlay_layout(app, self.key)
                        if e.get("type") == "module"), None)

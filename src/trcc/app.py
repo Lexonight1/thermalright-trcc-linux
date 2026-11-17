@@ -59,22 +59,15 @@ from .core.logs import current_origin, per_frame, recurring_warning, sink_for
 from .core.models import (
     Capability,
     HardwareMetrics,
-    InsetChoice,
-    ModuleBackground,
-    PanelSource,
     Theme,
     WantedModule,
-    is_module_ref,
     oriented_resolution,
 )
 from .core.ports import (
-    BackgroundKind,
     CommandBus,
     DataInstallRunner,
     Device,
     Diagnostics,
-    DrawingServices,
-    FrameSource,
     Module,
     ModuleServices,
     Platform,
@@ -105,6 +98,7 @@ from .services.module_resources import ModuleResources
 from .services.module_trust import ModuleTrust
 from .services.modules import ModuleRunner, ModuleSpec
 from .services.overlay import OverlayService
+from .services.panel_drawing import PanelDrawing
 from .services.quickstart import QuickstartService
 from .services.reconnect_watcher import ReconnectWatcher
 from .services.settings import Settings
@@ -131,7 +125,7 @@ R = TypeVar("R", bound=Result)
 # =========================================================================
 
 
-class App(CommandBus, DrawingServices):
+class App(CommandBus):
     """Application hub.
 
     * `platform` — the OS (Linux/Windows/macOS/BSD), DI'd at construction.
@@ -178,15 +172,15 @@ class App(CommandBus, DrawingServices):
         # cleared by DisconnectDevice.  Not persisted — these are tick
         # phase counters, not user prefs.
         self.led_runtime: dict[str, LedRuntimeState] = {}
-        # What every module's host reaches: the App draws on its panels; what
-        # flows between a module and the App, and what a module may borrow,
-        # are services of their own.  Before the LED engine, which asks the
-        # modules' live colours for a cooler (#160).
-        # ``feeds`` is the App's own handle: the LED engine asks it for the
-        # coolers' live colours, which no module calls.
+        # What every module's host reaches: what it draws on a panel, what
+        # flows between it and the App, what it may borrow.  Before the LED
+        # engine, which asks the modules' live colours for a cooler (#160).
+        # ``drawing`` and ``feeds`` are also the App's own handles: Commands
+        # put a module's drawing back, and the LED engine asks the colours.
+        self.drawing = PanelDrawing(self)
         self.feeds = ModuleFeeds(self)
         self.module_services = ModuleServices(
-            drawing=self, feeds=self.feeds, resources=ModuleResources(self))
+            drawing=self.drawing, feeds=self.feeds, resources=ModuleResources(self))
         self.led_effects = LEDEffectEngine(live=self.feeds.live_led_colors)
         # Latest RAW sensor sample, cached from the MetricsLoop broadcast
         # (once per refresh_interval_s).  Per-tick consumers — RenderLed driven
@@ -354,8 +348,8 @@ class App(CommandBus, DrawingServices):
         # A layout edit or a mask's layout can add, move or take away a
         # theme's module element (#328).  A theme load calls sync_element
         # itself: its ThemeLoaded comes before the new layout is adopted.
-        self.events.subscribe(OverlayChanged, self._on_layout_changed)
-        self.events.subscribe(MaskApplied, self._on_layout_changed)
+        self.events.subscribe(OverlayChanged, self.drawing.on_layout_changed)
+        self.events.subscribe(MaskApplied, self.drawing.on_layout_changed)
         # Hotplug bridge: connect a device the moment it appears.  The monitor
         # only PUBLISHES DeviceAttached — without this subscriber the splash
         # discover is the only connect path, so a device plugged in after
@@ -425,12 +419,6 @@ class App(CommandBus, DrawingServices):
         # Every module, and the ones the user has on switched on: last, so a
         # module's enable meets an App that is otherwise whole.  Enabling only
         # registers; a module's hardware and threads start with the session.
-        #: Every background a module draws, by its theme ref prefix: the
-        #: module, and how themes play, save and resume it.
-        self._background_kinds: dict[str, tuple[str, BackgroundKind]] = {}
-        #: The ref each panel's module element (#328) plays now -- so a
-        #: layout that still names it does not restart it.
-        self._element_refs: dict[str, str] = {}
         #: Letting this user reach each module's USB devices -- one for the
         #: App: its tiles read it, installing and switching on ask it.
         self.module_devices = platform.module_devices()
@@ -559,248 +547,6 @@ class App(CommandBus, DrawingServices):
         log.debug("_built_in_module: %s -> %s", key, built_in)
         return built_in
 
-    # ── DrawingServices: what a module draws on a panel ────────────────────
-
-    def panel_keys(self) -> tuple[str, ...]:
-        """The attached devices a background can be drawn on."""
-        from .core.commands._helpers import _lacks
-        keys = tuple(key for key in self.devices
-                     if _lacks(self, key, Capability.BACKGROUND) is None)
-        log.debug("panel_keys: %s", keys)
-        return keys
-
-    def panel_size(self, key: str, module: str | None = None) -> tuple[int, int] | None:
-        """Panel *key*'s size, None until reported; raises when absent --
-        the box's, upright, when *key* has *module* in a box."""
-        profile = self.connections.get(key).profile
-        if profile is not None and (placed := self._placed(key, module)) is not None:
-            from .core.geometry import element_rect, oriented_canvas
-            rect = element_rect(oriented_canvas(
-                profile, self.settings.for_device(key).orientation),
-                int(placed.get("x", 0)), int(placed.get("y", 0)),
-                int(placed.get("width", 0)), int(placed.get("height", 0)))
-            log.debug("panel_size: %s %s's element -> %s", key, module, rect)
-            if rect is not None:
-                return rect.width, rect.height
-        if profile is not None and (inset := self._box(key, module)) is not None:
-            from .core.geometry import inset_rect, oriented_canvas
-            box = inset_rect(oriented_canvas(
-                profile, self.settings.for_device(key).orientation), inset)
-            log.debug("panel_size: %s %s's box -> %dx%d", key, module,
-                      box.width, box.height)
-            return box.width, box.height
-        log.debug("panel_size: %s -> %s", key, profile and profile.resolution)
-        return None if profile is None else profile.resolution
-
-    def show_source(self, module: str, key: str, source: FrameSource,
-                    fps: float) -> None:
-        """*module*'s *source* becomes panel *key*'s background: the video
-        stops, the choice is saved, a driver sends it, every UI hears.  Where
-        *key* has *module* in a box, it goes in the box instead, and the
-        theme -- its video too -- plays on under it."""
-        from .core.commands import StopVideo
-        from .core.commands._helpers import _publish_background
-        from .services.source_driver import InsetDriver, SourceDriver
-        if self._placed(key, module) is not None:
-            log.info("show_source: %s's module element <- %s (%s, %g fps)", key,
-                     source.name, module, fps)
-            self.media.open_element(key, source)
-            self.senders.add_task(InsetDriver(self, key, 1.0 / fps))
-            return
-        if self._box(key, module) is not None:
-            log.info("show_source: %s's box <- %s (%s, %g fps)", key,
-                     source.name, module, fps)
-            self.media.open_inset(key, source)
-            self.senders.add_task(InsetDriver(self, key, 1.0 / fps))
-            return
-        log.info("show_source: %s <- %s (%s, %g fps)", key, source.name,
-                 module, fps)
-        self.dispatch(StopVideo(key=key, keep_override=True))   # the module is next
-        self.settings.set_background(key, ModuleBackground(module))
-        self.media.open_live(key, PanelSource.MODULE, source)
-        self.senders.add_task(SourceDriver(self, key, PanelSource.MODULE, 1.0 / fps))
-        _publish_background(self, key)
-
-    def end_source(self, key: str, keep_choice: bool = False,
-                   module: str | None = None) -> None:
-        """Stop panel *key*'s module source; the theme's own background --
-        its video playing again -- returns.  *keep_choice* keeps the module
-        as the panel's choice, to resume when it comes back.  Where *key*
-        has *module* in a box, the box closes instead -- and without
-        *keep_choice* it is no longer chosen."""
-        from .core.commands.video import _theme_background_returns
-        from .services.source_driver import task_key
-        if self._placed(key, module) is not None:
-            log.info("end_source: %s's module element (%s)", key, module)
-            self.media.close_element(key)
-            self._element_refs.pop(key, None)
-            self._end_picture_driver(key)
-            return
-        if self._box(key, module) is not None:
-            log.info("end_source: %s's box (%s) keep_choice=%s", key, module,
-                     keep_choice)
-            self.media.close_inset(key)
-            self._end_picture_driver(key)
-            if not keep_choice:
-                self.settings.set_inset(key, None)
-            return
-        log.info("end_source: %s keep_choice=%s", key, keep_choice)
-        self.media.close_live(key, PanelSource.MODULE)
-        self.senders.remove_task(task_key(key, PanelSource.MODULE))
-        if not keep_choice:
-            self.settings.end_background(key, ModuleBackground)
-        _theme_background_returns(self, key)
-
-    def source(self, key: str, module: str | None = None) -> FrameSource | None:
-        """The module source drawing panel *key* now, if any -- the box's,
-        when *key* has *module* in a box."""
-        frame_log.debug("App.source: %s %s", key, module)
-        if self._placed(key, module) is not None:
-            return self.media.element(key)
-        if self._box(key, module) is not None:
-            return self.media.inset(key)
-        return self.media.live(key, PanelSource.MODULE)
-
-    def draws(self, module: str, key: str) -> bool:
-        """Whether *module* draws on panel *key*: its background, or its box."""
-        found = (self._placed(key, module) is not None
-                 or self._box(key, module) is not None
-                 or self.panel_source(key) == module)
-        log.debug("draws: %s on %s -> %s", module, key, found)
-        return found
-
-    def _placed(self, key: str, module: str | None) -> dict[str, Any] | None:
-        """Panel *key*'s module element (#328), when *module* draws it -- the
-        first in its layout whose ref a background kind of *module*'s owns.
-        Ahead of the box and the background: the theme placed it."""
-        if module is None:
-            return None
-        element = self._module_element(key)
-        ref = str(element.get("ref")) if element is not None else ""
-        owner = self._background_kinds.get(ref.split("/", 1)[0])
-        found = element if owner is not None and owner[0] == module else None
-        log.debug("_placed: %s %s -> %s", key, module, found is not None)
-        return found
-
-    def _module_element(self, key: str) -> dict[str, Any] | None:
-        """The first module element in panel *key*'s layout whose ref has
-        the one allowed shape -- a shared theme's trcc.json is outside data."""
-        from .core.commands._helpers import device_overlay_layout
-        found = next((e for e in device_overlay_layout(self, key)
-                      if e.get("type") == "module"
-                      and is_module_ref(str(e.get("ref", "")))), None)
-        log.debug("_module_element: %s -> %s", key, found and found.get("ref"))
-        return found
-
-    def _end_picture_driver(self, key: str) -> None:
-        """Stop panel *key*'s box driver once neither the box nor the module
-        element draws -- both are sent by the one ``InsetDriver``."""
-        from .services.source_driver import inset_task_key
-        if self.media.inset(key) is None and self.media.element(key) is None:
-            log.debug("_end_picture_driver: %s", key)
-            self.senders.remove_task(inset_task_key(key))
-
-    def _on_layout_changed(self, event: OverlayChanged | MaskApplied) -> None:
-        log.debug("_on_layout_changed: %s", event)
-        self.sync_element(event.key)
-
-    def sync_element(self, key: str, module: str | None = None) -> None:
-        """Panel *key*'s module element as its layout says it (#328): played
-        when the layout has one and its module is on, played again when the
-        ref changed, ended when the layout has none.  The same module's box
-        or background steps aside while it draws -- its choice kept -- and
-        comes back when it goes.  *module* limits it to one module's."""
-        element = self._module_element(key)
-        ref = str(element["ref"]) if element is not None else None
-        owner = self._background_kinds.get(ref.split("/", 1)[0]) if ref else None
-        if module is not None and (owner is None or owner[0] != module):
-            log.debug("sync_element: %s has no element of %s", key, module)
-            return
-        if ref is not None and ref == self._element_refs.get(key) \
-                and self.media.element(key) is not None:
-            log.debug("sync_element: %s already draws %s", key, ref)
-            return
-        if self.media.element(key) is not None or key in self._element_refs:
-            self._end_element(key, back=ref is None)
-        if ref is None:
-            log.debug("sync_element: %s has no module element", key)
-            return
-        self._play_element(key, ref, owner)
-
-    def _end_element(self, key: str, *, back: bool) -> None:
-        """Close panel *key*'s module element -- and, *back*, let the box
-        and the background it held aside draw again."""
-        log.info("_end_element: %s ends %s (back=%s)", key,
-                 self._element_refs.get(key), back)
-        self.media.close_element(key)
-        self._element_refs.pop(key, None)
-        self._end_picture_driver(key)
-        if back:
-            self.resume_background(key)
-            self.resume_box(key)
-
-    def _play_element(self, key: str, ref: str,
-                      owner: tuple[str, BackgroundKind] | None) -> None:
-        """Play *ref* in panel *key*'s module element through its module's
-        kind -- the module's own box or background on this panel stepping
-        aside first -- or say why it waits."""
-        from .core.models import PanelSource
-        from .services.source_driver import task_key
-        payload = self.themes.background_config(ref)
-        if owner is None or payload is None:
-            log.info("_play_element: %s's element %s waits (module %s, settings %s)",
-                     key, ref, "on" if owner else "off or absent",
-                     "found" if payload is not None else "missing")
-            return
-        drawer, kind = owner
-        if self.panel_source(key) == drawer:
-            self.media.close_live(key, PanelSource.MODULE)
-            self.senders.remove_task(task_key(key, PanelSource.MODULE))
-        if (inset := self.settings.for_device(key).inset) is not None \
-                and inset.module == drawer:
-            self.media.close_inset(key)
-        self._element_refs[key] = ref
-        played = kind.play(key, payload)
-        log.info("_play_element: %s plays %s (%s): ok=%s %s", key, ref, drawer,
-                 played.ok, played.message)
-
-    def _box(self, key: str, module: str | None) -> InsetChoice | None:
-        """Panel *key*'s box, when it holds *module* (and *module* is named)."""
-        inset = self.settings.for_device(key).inset
-        found = inset if module is not None and inset is not None \
-            and inset.module == module else None
-        frame_log.debug("_box: %s %s -> %s", key, module, found)
-        return found
-
-    def panel_source(self, key: str) -> str | None:
-        """The module panel *key*'s chosen background belongs to."""
-        found = self.settings.for_device(key).chosen_module
-        log.debug("panel_source: %s -> %s", key, found)
-        return found
-
-    def add_background_kind(self, module: str, kind: BackgroundKind) -> None:
-        """Themes may play, save and resume *kind* -- *module*'s."""
-        log.info("add_background_kind: %s draws %s", module, kind.prefix)
-        self._background_kinds[kind.prefix] = (module, kind)
-
-    def remove_background_kind(self, prefix: str) -> None:
-        log.info("remove_background_kind: %s", prefix)
-        self._background_kinds.pop(prefix, None)
-
-    def background_kind(self, prefix: str) -> BackgroundKind | None:
-        """The kind that draws theme refs ``<prefix>/<id>``, while its module
-        is on."""
-        entry = self._background_kinds.get(prefix)
-        log.debug("background_kind: %s -> %s", prefix, entry and entry[0])
-        return entry[1] if entry is not None else None
-
-    def background_kind_of(self, module: str) -> BackgroundKind | None:
-        """*module*'s background kind, while it is on."""
-        found = next((kind for owner, kind in self._background_kinds.values()
-                      if owner == module), None)
-        log.debug("background_kind_of: %s -> %s", module, found is not None)
-        return found
-
     def background_owner(self, prefix: str) -> str | None:
         """The installed module that draws ``<prefix>/<id>`` refs -- known
         from its manifest, on or off."""
@@ -829,89 +575,6 @@ class App(CommandBus, DrawingServices):
                        for module, keys in sorted(panels.items()))
         log.info("modules_wanted: %s", {w.key: w.panels for w in wanted} or "none")
         return wanted
-
-    def resume_backgrounds(self, module: str) -> None:
-        """*module* has started: each attached panel whose background -- or
-        box over its theme -- is its draws again."""
-        log.info("resume_backgrounds: %s", module)
-        for key in self.panel_keys():
-            self.resume_background(key, module)
-            self.resume_box(key, module)
-            self.sync_element(key, module)
-
-    def resume_background(self, key: str, module: str | None = None) -> None:
-        """Panel *key*'s module background, again -- a theme's that waited
-        for its module, else the panel's own choice -- unless it is already
-        drawing, or that module is off.  *module* limits it to one module's."""
-        s = self.settings.for_device(key)
-        pending = s.pending_background
-        prefix = pending.split("/", 1)[0] if pending else ""
-        if pending and self._placed(key, self.background_owner(prefix)) is not None:
-            log.info("resume_background: %s's theme background %s waits -- its "
-                     "module draws the theme's element", key, pending)
-            return
-        if pending and (module is None or self.background_owner(prefix) == module):
-            kind = self.background_kind(prefix)
-            payload = self.themes.background_config(pending)
-            if kind is not None and payload is not None:
-                log.info("resume_background: %s plays the theme's %s", key, pending)
-                self.settings.set_pending_background(key, None)
-                kind.play(key, payload)
-                return
-        chosen = s.chosen_module
-        if chosen is None or (module is not None and chosen != module):
-            log.debug("resume_background: %s has no module background", key)
-            return
-        if self.media.live(key, PanelSource.MODULE) is not None:
-            log.debug("resume_background: %s already draws", key)
-            return
-        if self._placed(key, chosen) is not None:
-            log.info("resume_background: %s's %s background waits -- it draws "
-                     "the theme's element", key, chosen)
-            return
-        kind = self.background_kind_of(chosen)
-        if kind is None:
-            # "off" and "not installed" are different problems with different
-            # fixes, and saying the wrong one sent a reporter looking for a
-            # switch that does not exist.  Not installed is also the louder
-            # one: nothing else in a report would mention the module at all.
-            if any(w.key == chosen for w in self.modules_wanted()):
-                log.warning("resume_background: %s chose %s, which is NOT "
-                            "INSTALLED -- its background waits; installing it "
-                            "brings the panel back to it", key, chosen)
-            else:
-                log.info("resume_background: %s's %s is off -- kept for later",
-                         key, chosen)
-            return
-        log.info("resume_background: %s resumes %s", key, chosen)
-        kind.resume(key)
-
-    def resume_box(self, key: str, module: str | None = None) -> None:
-        """Panel *key*'s box over its theme, drawing again -- unless it has
-        none, it already draws, or its module is off.  *module* limits it to
-        one module's."""
-        inset = self.settings.for_device(key).inset
-        if inset is None or (module is not None and inset.module != module):
-            log.debug("resume_box: %s has no box (for %s)", key, module)
-            return
-        if self.media.inset(key) is not None:
-            log.debug("resume_box: %s's box already draws", key)
-            return
-        if self._placed(key, inset.module) is not None:
-            log.info("resume_box: %s's box waits -- %s draws the theme's element",
-                     key, inset.module)
-            return
-        if (live := self.media.live_kind(key)) is not None:
-            log.info("resume_box: %s's box waits -- its %s covers the theme",
-                     key, live.value)
-            return
-        kind = self.background_kind_of(inset.module)
-        if kind is None:
-            log.info("resume_box: %s's box waits for %s (off or not installed)",
-                     key, inset.module)
-            return
-        log.info("resume_box: %s's box resumes %s", key, inset.module)
-        kind.resume(key)
 
     def _persist_user_mask_dc(self, event: OverlayChanged) -> None:
         """On any overlay-metric edit (``OverlayChanged``), rewrite an active

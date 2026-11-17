@@ -335,7 +335,7 @@ def test_a_module_visual_ends_the_slideshow(tmp_home: Path) -> None:
         driver = scheduler._threads[task_key(_KEY)]._task
         assert isinstance(driver, SlideshowDriver)
         assert _wait_for(lambda: driver._shown is not None)
-        app.show_source("probe", _KEY, _Still(), 30.0)
+        app.drawing.show_source("probe", _KEY, _Still(), 30.0)
 
         assert _wait_for(lambda: not app.settings.for_device(_KEY).slideshow_enabled)
         assert _never_rotates_again(rotator), "the slideshow's thread outlived it"

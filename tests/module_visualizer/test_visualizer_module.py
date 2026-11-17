@@ -126,7 +126,7 @@ def test_a_visual_theme_waits_for_it_and_says_so(app: App, tmp_path: Path) -> No
     """Loaded while it is off: the theme shows (mask and readings), the
     load says what it needs, and switching it on plays the THEME's visual --
     not the panel's earlier choice.  MUTATION CHECK: drop the pending branch
-    in App.resume_background and the earlier choice plays instead."""
+    in PanelDrawing.resume_background and the earlier choice plays instead."""
     assert app.dispatch(LoadTheme(key=_KEY, path=_theme(tmp_path, "Start"))).ok
     app.dispatch(PlayVisual(key=_KEY, visual="trcc-pipes", settings={"growth": 2.0}))
     saved = app.dispatch(SaveTheme(key=_KEY, name="Viz"))

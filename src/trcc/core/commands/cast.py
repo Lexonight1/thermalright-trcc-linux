@@ -481,7 +481,7 @@ def _stream_failed(app: App, key: str) -> None:
 def _module_failed(app: App, key: str) -> None:
     """A module's picture died: the theme's own background returns."""
     log.info("_module_failed: %s", key)
-    app.end_source(key)
+    app.drawing.end_source(key)
 
 
 _LIVE_KINDS: dict[PanelSource, _LiveKind] = {
@@ -524,7 +524,7 @@ class ClearModuleSource(Command[Result]):
         if waiting:
             app.settings.set_pending_background(self.key, None)
         if chosen == self.module:
-            app.end_source(self.key)
+            app.drawing.end_source(self.key)
         return Result(ok=True, message=f"{title} ended on {self.key}")
 
 
@@ -571,11 +571,11 @@ class SetInset(Command[Result]):
         if s.chosen_module == self.module:
             log.info("SetInset: %s moves from %s's background into the box",
                      self.module, self.key)
-            app.end_source(self.key)
+            app.drawing.end_source(self.key)
         if s.inset is not None:
-            app.end_source(self.key, keep_choice=True, module=s.inset.module)
+            app.drawing.end_source(self.key, keep_choice=True, module=s.inset.module)
         app.settings.set_inset(self.key, choice)
-        app.resume_box(self.key)
+        app.drawing.resume_box(self.key)
         _publish_background(app, self.key)
         title = _module_title(app, self.module)
         if app.media.inset(self.key) is not None:
@@ -583,7 +583,7 @@ class SetInset(Command[Result]):
                      else f"in a {choice.size.value} box, {choice.corner.value}")
             layer = "over" if choice.over_metrics else "under"
             message = f"{title} {where}, {layer} the metrics"
-        elif app.background_kind_of(self.module) is None:
+        elif app.drawing.background_kind_of(self.module) is None:
             message = f"{title} is off -- it draws in the box when switched on"
         else:
             message = (f"{title} has nothing chosen to draw on {self.key} yet -- "
@@ -606,7 +606,7 @@ class ClearInset(Command[Result]):
         if inset is None:
             return Result(ok=True, message=f"{self.key} has no box")
         if app.media.inset(self.key) is not None:
-            app.end_source(self.key, module=inset.module)   # clears the choice
+            app.drawing.end_source(self.key, module=inset.module)   # clears the choice
         else:
             app.settings.set_inset(self.key, None)
         _publish_background(app, self.key)

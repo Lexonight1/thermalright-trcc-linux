@@ -471,7 +471,7 @@ def test_a_visual_moves_into_a_box_and_comes_back_after_a_restart(
     """The real Visualizer, unchanged, in a box over the theme (#328): the
     background visual MOVES into the box, drawn at the box's size; a
     restart, and the module switched off and on, bring it back with its
-    settings.  MUTATION CHECK: drop ``app.resume_box`` from
+    settings.  MUTATION CHECK: drop ``app.drawing.resume_box`` from
     ``RestoreDeviceState``."""
     from trcc.core.commands import SetInset, SetModuleEnabled
     from trcc.services.source_driver import inset_task_key
@@ -520,7 +520,7 @@ def test_a_box_stops_under_a_live_picture_and_comes_back_after(
     assert app.dispatch(SetMediaPlayer(key=_KEY, uri="https://example.test/a.m3u8")).ok
     assert app.media.inset(_KEY) is None and box.closed
     assert app.settings.for_device(_KEY).inset == InsetChoice("visualizer")
-    app.resume_box(_KEY)                                  # a restore: still waits
+    app.drawing.resume_box(_KEY)                                  # a restore: still waits
     assert app.media.inset(_KEY) is None
     assert app.dispatch(StopVideo(key=_KEY)).ok           # the stream ends
     assert isinstance(app.media.inset(_KEY), _FakeReader)
