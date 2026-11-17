@@ -236,7 +236,7 @@ class DisplayPanel(BasePanel):
 
     def _on_orientation_chosen(self, _index: int) -> None:
         """No theme reload here: SetOrientation publishes OrientationChanged,
-        and ``App._on_orientation_changed`` re-roots the active theme (plus the
+        and ``OrientationReload.on_orientation_changed`` re-roots the active theme (plus the
         cloud background and mask) inside that dispatch, for every face."""
         key = self._require_key()
         if key is None:

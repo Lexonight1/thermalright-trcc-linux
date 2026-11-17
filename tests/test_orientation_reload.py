@@ -1,4 +1,4 @@
-"""``App._on_orientation_changed`` — reload the active theme + mask from the
+"""``OrientationReload.on_orientation_changed`` — reload the active theme + mask from the
 orientation-keyed resolution dir on rotation.
 
 Ports the C# rotation handler (``UpDateUCComboBox1``: recompute the

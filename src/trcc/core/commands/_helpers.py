@@ -94,7 +94,7 @@ def oriented_theme_path(
     (``_fallback_theme``), as the C# loads the folder's own list.
 
     ``degrees`` is the authoritative orientation; pass it from an
-    ``OrientationChanged`` event (``App._on_orientation_changed``) where
+    ``OrientationChanged`` event (``OrientationReload.on_orientation_changed``) where
     ``settings`` may not be updated yet.  Omit it (the restore path,
     ``RestoreDeviceState``) to read the already-persisted ``settings`` value.
     Shared so connect-restore + runtime rotation resolve the oriented dir

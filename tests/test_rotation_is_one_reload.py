@@ -1,6 +1,6 @@
 """One rotation gesture is one theme reload, whichever face drives it.
 
-``SetOrientation`` publishes ``OrientationChanged``; ``App._on_orientation_changed``
+``SetOrientation`` publishes ``OrientationChanged``; ``OrientationReload.on_orientation_changed``
 handles it by re-rooting the active theme -- plus the cloud background and the
 mask -- into the new orientation's catalog, through the device's own artwork
 library, with ``reset_overrides=False``.  Publication is synchronous, so that has

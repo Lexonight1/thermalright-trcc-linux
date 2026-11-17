@@ -14,7 +14,7 @@ behaviors against the current architecture:
   TEST 3  mask       — on ``SetOrientation`` an active web/zt mask reloads to
                        the rotated-resolution variant (zt854480 → zt480854).
 
-TESTs 2-3 exercise ``App._on_orientation_changed`` end-to-end through the real
+TESTs 2-3 exercise ``OrientationReload.on_orientation_changed`` end-to-end through the real
 ``SetOrientation`` → ``OrientationChanged`` → observer → ``LoadTheme``/
 ``ApplyMask`` chain — the #136 behavior the cutover dropped and restored in
 e6fba9a2.  (The old harness drove the GUI window via the removed

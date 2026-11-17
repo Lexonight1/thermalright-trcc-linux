@@ -949,7 +949,7 @@ class LCDHandler(BaseHandler):
         """Catch this View up with the theme the CORE just re-rooted.
 
         ``SetOrientation`` publishes ``OrientationChanged``, which
-        ``App._on_orientation_changed`` handles by reloading the active theme
+        ``OrientationReload.on_orientation_changed`` handles by reloading the active theme
         — plus the cloud background and the mask — from the new orientation's
         catalog, each through the device's own artwork library.  Publication is
         synchronous, so it has already run by the time ``set_rotation``
