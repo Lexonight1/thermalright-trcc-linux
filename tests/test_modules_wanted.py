@@ -9,7 +9,7 @@ the choice survived, and **nothing told anyone**.  ``ListModules`` answered
 with no modules at all, so no window, CLI or API had anything to show, and
 the single log line called the module "off" -- which sends a reporter looking
 for a switch that does not exist.  An absent module is in no other answer, so
-only the App can say it: ``App.modules_wanted`` joins the saved choices with
+only the App can say it: ``ModuleCatalog.modules_wanted`` joins the saved choices with
 the modules it has, ``ListModules`` carries it, and every UI reads it there.
 """
 from __future__ import annotations
@@ -70,7 +70,7 @@ def chose_the_visualizer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 def test_the_app_names_the_module_a_panel_chose_and_does_not_have(
         chose_the_visualizer: App) -> None:
     """MUTATION CHECK: drop the ``not in have`` test in ``modules_wanted``."""
-    assert chose_the_visualizer.modules_wanted() == (
+    assert chose_the_visualizer.catalog.modules_wanted() == (
         WantedModule(key="visualizer", panels=(_KEY,)),)
 
 
@@ -79,20 +79,20 @@ def test_a_module_that_is_here_is_not_wanted(tmp_path: Path) -> None:
     the module itself resumes the panel."""
     app = App(MockPlatform(_SPECS, tmp_path / "root"), renderer=QtRenderer())
     app.settings.set_background(_KEY, ModuleBackground("visualizer"))
-    assert app.modules_wanted() == ()
+    assert app.catalog.modules_wanted() == ()
 
 
 def test_every_panel_that_chose_it_is_named(chose_the_visualizer: App) -> None:
     """Attached or not: a choice survives an unplug, so the saved settings
     are asked, never the bus."""
     chose_the_visualizer.settings.set_background(_OTHER, ModuleBackground("visualizer"))
-    assert chose_the_visualizer.modules_wanted() == (
+    assert chose_the_visualizer.catalog.modules_wanted() == (
         WantedModule(key="visualizer", panels=(_KEY, _OTHER)),)
 
 
 def test_a_panel_that_chose_nothing_wants_nothing(chose_the_visualizer: App) -> None:
     chose_the_visualizer.settings.set_background(_KEY, ThemeBackground())
-    assert chose_the_visualizer.modules_wanted() == ()
+    assert chose_the_visualizer.catalog.modules_wanted() == ()
 
 
 def test_the_modules_list_carries_it_to_every_ui(chose_the_visualizer: App) -> None:
@@ -134,7 +134,7 @@ def test_a_restore_with_no_saved_theme_keeps_the_choice(
     assert app.settings.for_device(_KEY).current_theme is None
     assert app.dispatch(ConnectDevice(key=_KEY)).ok
     assert app.dispatch(RestoreDeviceState(key=_KEY)).ok
-    assert (app.settings.for_device(_KEY).chosen_module, app.modules_wanted()) == (
+    assert (app.settings.for_device(_KEY).chosen_module, app.catalog.modules_wanted()) == (
         "visualizer", (WantedModule(key="visualizer", panels=(_KEY,)),))
 
 

@@ -513,7 +513,7 @@ class ClearModuleSource(Command[Result]):
     def execute(self, app: App) -> Result:
         s = app.settings.for_device(self.key)
         pending = s.pending_background
-        waiting = bool(pending) and app.background_owner(
+        waiting = bool(pending) and app.catalog.background_owner(
             (pending or "").split("/", 1)[0]) == self.module
         chosen = s.chosen_module
         log.info("ClearModuleSource: %s %s (draws %s, waiting %s)", self.key,

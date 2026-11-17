@@ -303,11 +303,11 @@ class PanelDrawing(DrawingServices):
         s = self._app.settings.for_device(key)
         pending = s.pending_background
         prefix = pending.split("/", 1)[0] if pending else ""
-        if pending and self._placed(key, self._app.background_owner(prefix)) is not None:
+        if pending and self._placed(key, self._app.catalog.background_owner(prefix)) is not None:
             log.info("resume_background: %s's theme background %s waits -- its "
                      "module draws the theme's element", key, pending)
             return
-        if pending and (module is None or self._app.background_owner(prefix) == module):
+        if pending and (module is None or self._app.catalog.background_owner(prefix) == module):
             kind = self.background_kind(prefix)
             payload = self._app.themes.background_config(pending)
             if kind is not None and payload is not None:
@@ -332,7 +332,7 @@ class PanelDrawing(DrawingServices):
             # fixes, and saying the wrong one sent a reporter looking for a
             # switch that does not exist.  Not installed is also the louder
             # one: nothing else in a report would mention the module at all.
-            if any(w.key == chosen for w in self._app.modules_wanted()):
+            if any(w.key == chosen for w in self._app.catalog.modules_wanted()):
                 log.warning("resume_background: %s chose %s, which is NOT "
                             "INSTALLED -- its background waits; installing it "
                             "brings the panel back to it", key, chosen)

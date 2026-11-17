@@ -42,7 +42,7 @@ class ListModules(Query[ModulesResult]):
     def execute(self, app: App) -> ModulesResult:
         infos = app.modules.infos()
         developer = app.settings.app.developer_mode
-        wanted = app.modules_wanted()
+        wanted = app.catalog.modules_wanted()
         log.info("ListModules: %s developer_mode=%s wanted=%s",
                  {m.key: m.enabled for m in infos}, developer,
                  [w.key for w in wanted])
@@ -174,7 +174,7 @@ class SetDeveloperMode(Command[ModuleResult]):
         app.settings.set_developer_mode(self.on)
         # A workspace module that failed on the way off is off regardless;
         # the switch still worked, so what it said is a note, not a refusal.
-        problems = app.rescan_workspace()
+        problems = app.catalog.rescan_workspace()
         app.events.publish(DeveloperModeChanged(on=self.on))
         return ModuleResult(ok=True, enabled=self.on,
                             message=f"developer mode {'on' if self.on else 'off'}",

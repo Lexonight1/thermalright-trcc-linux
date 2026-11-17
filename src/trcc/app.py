@@ -6,7 +6,6 @@ Holds one Platform (the OS), one dict of live Devices keyed by their
 """
 from __future__ import annotations
 
-import dataclasses
 import logging
 import threading
 from collections.abc import Callable, Mapping
@@ -15,9 +14,6 @@ from functools import partial
 from pathlib import Path
 from typing import Any, TypeVar
 
-from . import modules as module_folders
-from .__version__ import __version__
-from .adapters import modules as module_catalog
 from .adapters.device import DEVICES
 from .adapters.media.ffmpeg import FfmpegTool
 from .adapters.repo.github_releases import GitHubReleases
@@ -25,7 +21,6 @@ from .adapters.theme.cloud import CzhordeCatalog
 from .adapters.theme.filesystem import FileContentStore
 from .core.commands import Command
 from .core.errors import (
-    ModuleUnavailable,
     NotADeviceKey,
 )
 from .core.events import (
@@ -42,7 +37,6 @@ from .core.events import (
     MaskApplied,
     MaskPositionChanged,
     MaskVisibilityChanged,
-    ModuleChanged,
     OrientationChanged,
     OverlayChanged,
     SensorsUpdated,
@@ -60,7 +54,6 @@ from .core.models import (
     Capability,
     HardwareMetrics,
     Theme,
-    WantedModule,
     oriented_resolution,
 )
 from .core.ports import (
@@ -69,6 +62,7 @@ from .core.ports import (
     Device,
     Diagnostics,
     Module,
+    ModuleDevices,
     ModuleServices,
     Platform,
     Renderer,
@@ -79,6 +73,7 @@ from .core.ports import (
 )
 from .core.protocol import background_variant, mask_variant, theme_variant
 from .core.results import Result, UpdateCheckResult
+from .module_catalog import ModuleCatalog
 from .services.audio import AudioCapture
 from .services.background import BackgroundSlot
 from .services.clip_preview import ClipPreviews
@@ -91,11 +86,10 @@ from .services.led_animation_loop import LedAnimationLoop
 from .services.led_effects import LEDEffectEngine
 from .services.media import MediaService
 from .services.metrics_loop import MetricsLoop
-from .services.migration import LibraryMigration, ModuleThemeMove
+from .services.migration import LibraryMigration
 from .services.module_feeds import ModuleFeeds
 from .services.module_install import ModuleInstaller
 from .services.module_resources import ModuleResources
-from .services.module_trust import ModuleTrust
 from .services.modules import ModuleRunner, ModuleSpec
 from .services.overlay import OverlayService
 from .services.panel_drawing import PanelDrawing
@@ -113,9 +107,6 @@ frame_log = per_frame(__name__)
 #: its own after a data install, so a log watcher can tell its lines apart.
 PREVIEW_BACKFILL_THREAD = "trcc-cloud-previews"
 
-
-#: Module origins whose code nobody reviewed -- named at every start while on.
-_UNREVIEWED = frozenset({"unsigned", "workspace"})
 
 R = TypeVar("R", bound=Result)
 
@@ -419,162 +410,27 @@ class App(CommandBus):
         # Every module, and the ones the user has on switched on: last, so a
         # module's enable meets an App that is otherwise whole.  Enabling only
         # registers; a module's hardware and threads start with the session.
-        #: Letting this user reach each module's USB devices -- one for the
-        #: App: its tiles read it, installing and switching on ask it.
-        self.module_devices = platform.module_devices()
-        self.modules = ModuleRunner(
-            {key: self._as_installed(spec) for key, spec in module_catalog.specs(
-                user_root=platform.paths().user_modules_dir(),
-                refuse=self._not_installed,
-                workspace_root=platform.paths().module_workspace_dir(),
-                developer=self.settings.app.developer_mode).items()}
-            if modules is None else {
-                key: m if isinstance(m, ModuleSpec) else ModuleSpec.of(m)
-                for key, m in modules.items()},
-            host=self.module_services, settings=self.settings,
-            devices=self.module_devices)
-        self.modules.enable_saved()
-        self._warn_unsigned_on()
-        #: Getting more modules: the signed index, and the user's own folder.
-        self.module_installer = ModuleInstaller(
-            trust=ModuleTrust(module_catalog.Ed25519Checker()), http=self.http,
-            store=module_catalog.FolderModuleStore(platform.paths().user_modules_dir()),
-            settings=self.settings, runner=self.modules, load_spec=self._installed_spec,
-            forget=self._forget_module, built_in=self._built_in_module,
-            publish=self.events.publish, devices=self.module_devices,
-            trcc_version=__version__)
-        # Once per user: themes a module draws move into its folder.  After
-        # the modules, whose manifests say which module draws what.
-        ModuleThemeMove(self.themes, platform.paths(), self.settings,
-                        self.background_owner).run()
+        self.catalog = ModuleCatalog(platform, self.settings, self.events, self.http,
+                                     self.themes, self.module_services, modules)
+        self.catalog.enable_saved()
 
-    def _installed_spec(self, key: str) -> ModuleSpec:
-        """Installed module *key*, read from the user's folder -- which every
-        import of it then searches."""
-        root = self.platform.paths().user_modules_dir()
-        log.info("_installed_spec: %s in %s", key, root)
-        return self._as_installed(module_catalog.spec(
-            root / key / module_folders.MANIFEST, origin="installed", user_root=root))
+    @property
+    def modules(self) -> ModuleRunner:
+        """Every module and which are on -- the catalog's runner."""
+        frame_log.debug("App.modules")
+        return self.catalog.modules
 
-    def _as_installed(self, spec: ModuleSpec) -> ModuleSpec:
-        """*spec* as the App installed it: one installed from a folder in
-        developer mode says ``unsigned`` wherever its origin shows."""
-        record = (self.settings.module_install(spec.manifest.key)
-                  if spec.origin == "installed" else None)
-        if record is None or not record.unsigned:
-            return spec
-        log.info("_as_installed: %s is unsigned", spec.manifest.key)
-        return dataclasses.replace(spec, origin="unsigned")
+    @property
+    def module_installer(self) -> ModuleInstaller:
+        """Getting more modules -- the catalog's installer."""
+        log.debug("App.module_installer")
+        return self.catalog.installer
 
-    def _warn_unsigned_on(self) -> None:
-        """Say, every start, which unsigned modules are on -- so a report
-        shows code that nobody reviewed is running."""
-        unsigned = sorted(info.key for info in self.modules.infos()
-                          if info.origin in _UNREVIEWED and info.enabled)
-        if unsigned:
-            log.warning("unsigned modules ON (installed from a folder in developer "
-                        "mode, or run from the module workspace -- never reviewed): "
-                        "%s", ", ".join(unsigned))
-        else:
-            log.debug("_warn_unsigned_on: none on")
-
-    def rescan_workspace(self) -> tuple[str, ...]:
-        """Developer mode switched: the workspace's modules again, live while
-        it is on, refused while off -- each switched back on if the user had
-        it on.  Every UI hears each one (``ModuleChanged``).  One whose code
-        fails on the way off is off all the same, and never stops the rest:
-        what it said is that event's note, and among those returned."""
-        root = self.platform.paths().module_workspace_dir()
-        developer = self.settings.app.developer_mode
-        infos = self.modules.infos()
-        taken = [i.key for i in infos if i.origin != "workspace"]
-        found = module_catalog.workspace_specs(root, developer, taken)
-        keys = tuple(sorted({i.key for i in infos if i.origin == "workspace"} | set(found)))
-        log.info("rescan_workspace: %s developer=%s -> %s", root, developer, keys)
-        problems: list[str] = []
-        for key in keys:
-            note = ""
-            try:
-                self.modules.remove(key)
-            except ModuleUnavailable as e:
-                # Its author's code failed switching off -- off even so
-                # (``_disable`` always lets go), so this time its record goes.
-                log.warning("rescan_workspace: %s -- taken out anyway", e)
-                note = str(e)
-                problems.append(note)
-                self.modules.remove(key)
-            self._forget_module(key)
-            on = False
-            if (spec := found.get(key)) is not None:
-                self.modules.add(spec)
-                if self.settings.module_enabled(key, spec.manifest.default_on):
-                    try:
-                        self.modules.switch(key, True)
-                        on = True
-                    except ModuleUnavailable as e:
-                        log.info("rescan_workspace: %s stays off: %s", key, e)
-            self.events.publish(ModuleChanged(key=key, enabled=on, note=note))
-        self._warn_unsigned_on()
-        return tuple(problems)
-
-    def _not_installed(self, key: str) -> str:
-        """Why module *key*, in the user's modules folder, does not run -- ""
-        when TRCC installed it there.  A folder copied in by hand is never
-        imported: only an install checks what a module is."""
-        if self.settings.module_install(key) is not None:
-            log.debug("_not_installed: %s was installed", key)
-            return ""
-        log.warning("_not_installed: %s has no install record", key)
-        return (f"{key} was copied into TRCC's modules folder by hand, not "
-                "installed through TRCC -- TRCC does not run it")
-
-    @staticmethod
-    def _forget_module(key: str) -> None:
-        """Module *key*'s code and class gone from this process -- so a newer
-        copy is imported, and registered, as if for the first time."""
-        from . import ipc
-
-        log.info("_forget_module: %s", key)
-        module_folders.forget(key)
-        module_catalog.MODULES.unregister(key)
-        ipc.forget_types(f"{module_folders.__name__}.{key}")
-
-    @staticmethod
-    def _built_in_module(key: str) -> bool:
-        """Whether *key* ships with TRCC -- never installed over, nor removed."""
-        built_in = (Path(module_folders.__file__).parent / key
-                    / module_folders.MANIFEST).is_file()
-        log.debug("_built_in_module: %s -> %s", key, built_in)
-        return built_in
-
-    def background_owner(self, prefix: str) -> str | None:
-        """The installed module that draws ``<prefix>/<id>`` refs -- known
-        from its manifest, on or off."""
-        found = next((m.key for m in (self.modules.manifest(k) for k in self.modules)
-                      if prefix in m.backgrounds), None)
-        log.debug("background_owner: %s -> %s", prefix, found)
-        return found
-
-    def modules_wanted(self) -> tuple[WantedModule, ...]:
-        """Every module a panel chose that this TRCC does not have, with the
-        panels that chose it -- the App's join of the saved choices and the
-        modules it has.
-
-        A key outlasts its module: an upgrade from a version that shipped one
-        as a core feature, or a fresh install, leaves the choice without the
-        code.  Only the App can answer it, because an absent module appears in
-        no other answer -- which is why every UI used to say nothing at all.
-        """
-        have = {info.key for info in self.modules.infos()}
-        panels: dict[str, list[str]] = {}
-        for key in self.settings.device_keys():
-            chosen = self.settings.for_device(key).chosen_module
-            if chosen is not None and chosen not in have:
-                panels.setdefault(chosen, []).append(key)
-        wanted = tuple(WantedModule(key=module, panels=tuple(keys))
-                       for module, keys in sorted(panels.items()))
-        log.info("modules_wanted: %s", {w.key: w.panels for w in wanted} or "none")
-        return wanted
+    @property
+    def module_devices(self) -> ModuleDevices:
+        """This user's reach to each module's USB devices -- the catalog's."""
+        log.debug("App.module_devices")
+        return self.catalog.devices
 
     def _persist_user_mask_dc(self, event: OverlayChanged) -> None:
         """On any overlay-metric edit (``OverlayChanged``), rewrite an active

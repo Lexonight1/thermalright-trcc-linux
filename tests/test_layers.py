@@ -382,7 +382,7 @@ def test_set_inset_moves_a_background_module_into_the_box(tmp_path: Path) -> Non
     key = device.info.key
     app.settings.for_device(key).inset = None
     app.media.close_inset(key)
-    app.modules = cast(Any, _Modules())
+    app.catalog.modules = cast(Any, _Modules())
     app.settings.set_background(key, ModuleBackground("viz"))
     result = app.dispatch(SetInset(key=key, module="viz", corner="top-left",
                                    size="large"))
@@ -407,7 +407,7 @@ def test_set_inset_refuses_what_cannot_be_a_box(tmp_path: Path, module: str,
     from trcc.core.commands import SetInset
 
     app, device, _ = _boxed(tmp_path, _Alternates())
-    app.modules = cast(Any, _Modules())
+    app.catalog.modules = cast(Any, _Modules())
     result = app.dispatch(SetInset(key=device.info.key, module=module,
                                    corner=corner, size=size))
     assert not result.ok and result.message.startswith(says), result.message
@@ -519,7 +519,7 @@ def test_set_inset_over_the_metrics_reaches_every_ui(tmp_path: Path) -> None:
 
     app, device, _ = _boxed(tmp_path, _Alternates())
     key = device.info.key
-    app.modules = cast(Any, _Modules())
+    app.catalog.modules = cast(Any, _Modules())
     result = app.dispatch(SetInset(key=key, module="viz", size="full",
                                    over_metrics=True))
     assert result.ok, result.message

@@ -57,7 +57,7 @@ _GUARDED_TREES = ("trcc/core", "trcc/services")
 # rather than convention.  (PM refactor increment 5.)
 _PRESENTATION_TREE = "trcc/ui/presentation"
 _PRESENTATION_FORBIDDEN_PREFIXES = (
-    "trcc.adapters", "trcc.app", "trcc._boot",
+    "trcc.adapters", "trcc.app", "trcc.module_catalog", "trcc._boot",
     "trcc.ui.gui", "trcc.ui.qtgui", "trcc.ui.cli", "trcc.ui.api",
 )
 

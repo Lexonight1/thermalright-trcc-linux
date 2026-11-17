@@ -205,7 +205,7 @@ class LoadTheme(Command[ThemeResult]):
                             "showing the theme without it", theme.name,
                             played.message)
             return played
-        owner = app.background_owner(prefix)
+        owner = app.catalog.background_owner(prefix)
         if owner is None:
             log.warning("LoadTheme: %s's background %s is drawn by no installed "
                         "module — showing the theme without it", theme.name, ref)
@@ -715,7 +715,7 @@ def waiting_module(app: App, key: str) -> str:
     """The title of the module a theme background on *key* waits for -- ""
     when none waits.  Every UI's "module required" notice reads it."""
     pending = app.settings.for_device(key).pending_background
-    owner = app.background_owner(pending.split("/", 1)[0]) if pending else None
+    owner = app.catalog.background_owner(pending.split("/", 1)[0]) if pending else None
     title = app.modules.manifest(owner).title if owner else ""
     log.debug("waiting_module: %s -> %r", key, title)
     return title
