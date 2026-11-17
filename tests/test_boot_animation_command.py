@@ -190,7 +190,7 @@ def test_uploads_all_frames_through_renderer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     app, platform = _make_app(tmp_path, monkeypatch=monkeypatch)
-    renderer = app._renderer
+    renderer = app.renderer
     assert isinstance(renderer, _AnimRenderer)
 
     frames = _make_frames(tmp_path, 5)
@@ -248,7 +248,7 @@ def test_load_error_returns_clear_message(
     def open_image_raises(path: Path) -> Any:
         raise OSError(f"cannot open {path}")
 
-    monkeypatch.setattr(app._renderer, "open_image", open_image_raises)
+    monkeypatch.setattr(app.renderer, "open_image", open_image_raises)
 
     result = app.dispatch(UploadBootAnimation(
         key="0402:3922", frame_paths=[bad_frame], delays_ds=[10],

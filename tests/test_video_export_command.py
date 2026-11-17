@@ -108,7 +108,7 @@ def fake_clip(tmp_path: Path) -> Path:
 
 
 def test_returns_a_live_token_without_waiting_for_the_encode(
-    app: App, fake_clip: Path,
+    fake_platform, fake_clip: Path,
 ) -> None:
     """ok=True means QUEUED, not encoded — the only shape daemon mode allows.
 
@@ -124,7 +124,7 @@ def test_returns_a_live_token_without_waiting_for_the_encode(
         def shutdown(self) -> None:
             pass
 
-    app.video_export_runner = RecordingRunner()
+    app = App(fake_platform, video_export_runner=RecordingRunner())
     result = app.dispatch(ExportVideoClip(key=KEY, path=fake_clip, end_ms=500))
 
     assert result.ok is True
@@ -356,7 +356,7 @@ def test_probe_on_a_missing_file_names_it(app: App, tmp_path: Path) -> None:
 
 
 @needs_ffmpeg
-def test_end_ms_defaults_to_the_whole_clip(app: App, clip: Path) -> None:
+def test_end_ms_defaults_to_the_whole_clip(fake_platform, clip: Path) -> None:
     """``end_ms=None`` probes rather than guessing — the trimmer's default."""
     recorded: list[VideoExportRequest] = []
 
@@ -367,7 +367,7 @@ def test_end_ms_defaults_to_the_whole_clip(app: App, clip: Path) -> None:
         def shutdown(self) -> None:
             pass
 
-    app.video_export_runner = RecordingRunner()
+    app = App(fake_platform, video_export_runner=RecordingRunner())
     app.dispatch(ExportVideoClip(key=KEY, path=clip))
     assert 1900 <= recorded[0].end_ms <= 2100
 
@@ -439,7 +439,7 @@ def test_app_owns_a_runner_and_shuts_it_down(fake_platform) -> None:
 @pytest.mark.parametrize("mode", [None, FitMode.WIDTH, FitMode.HEIGHT,
                                   FitMode.STRETCH])
 def test_the_fit_button_reaches_the_encoder(
-    app: App, fake_clip: Path, mode: FitMode | None,
+    fake_platform, fake_clip: Path, mode: FitMode | None,
 ) -> None:
     """The W/H choice must cross every hop to the ffmpeg invocation.
 
@@ -462,7 +462,7 @@ def test_the_fit_button_reaches_the_encoder(
         def shutdown(self) -> None:
             pass
 
-    app.video_export_runner = RecordingRunner()
+    app = App(fake_platform, video_export_runner=RecordingRunner())
     result = app.dispatch(
         ExportVideoClip(key=KEY, path=fake_clip, end_ms=500, fit_mode=mode),
     )
@@ -473,7 +473,7 @@ def test_the_fit_button_reaches_the_encoder(
 
 
 def test_an_untouched_export_still_takes_the_auto_arm(
-    app: App, fake_clip: Path,
+    fake_platform, fake_clip: Path,
 ) -> None:
     """The default must stay auto, or every existing export silently changes.
 
@@ -491,7 +491,7 @@ def test_an_untouched_export_still_takes_the_auto_arm(
         def shutdown(self) -> None:
             pass
 
-    app.video_export_runner = RecordingRunner()
+    app = App(fake_platform, video_export_runner=RecordingRunner())
     app.dispatch(ExportVideoClip(key=KEY, path=fake_clip, end_ms=500))
     assert recorded[0].fit_mode is None
 
