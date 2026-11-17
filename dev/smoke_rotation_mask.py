@@ -118,7 +118,7 @@ def main() -> int:
     )
 
     app = cast(App, trcc(platform=cast(Any, platform), renderer=QtRenderer()))
-    app.attach(_VID, _PID)
+    app.connections.attach(_VID, _PID)
     app.dispatch(ConnectDevice(key=_KEY))
     device = app.devices[_KEY]
     info, profile = device.info, device.profile

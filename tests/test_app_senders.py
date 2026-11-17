@@ -94,7 +94,7 @@ def test_two_connects_at_once_never_open_the_panel_together(tmp_path: Path) -> N
     single-owner claim refused one (Linux and Windows, 2026-10-18).  Every
     connect now holds the App's connect lock.
 
-    MUTATION CHECK: drop ``with app.connecting()`` from ConnectDevice -- the
+    MUTATION CHECK: drop ``with app.connections.connecting()`` from ConnectDevice -- the
     two opens overlap."""
     import threading
 

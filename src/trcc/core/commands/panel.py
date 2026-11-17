@@ -74,7 +74,7 @@ class UploadBootAnimation(Command[BootAnimationResult]):
 
     def execute(self, app: App) -> BootAnimationResult:
         try:
-            device = app.get(self.key)
+            device = app.connections.get(self.key)
         except DeviceNotFoundError as e:
             return BootAnimationResult(
                 ok=False, key=self.key, message=str(e),

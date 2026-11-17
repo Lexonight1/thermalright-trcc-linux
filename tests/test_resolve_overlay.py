@@ -45,7 +45,7 @@ _THEME_ELEMENTS = [
 @pytest.fixture
 def app(tmp_path: Path) -> App:
     app = App(MockPlatform([_SPEC], tmp_path), renderer=QtRenderer())
-    app.attach(_VID, _PID)
+    app.connections.attach(_VID, _PID)
     assert app.dispatch(ConnectDevice(key=_KEY)).ok
     return app
 

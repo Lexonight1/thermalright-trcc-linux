@@ -1345,7 +1345,7 @@ def test_the_window_restores_nothing_itself(make_window, gui_app: App) -> None:
     from trcc.core.models import Wire
 
     lcd = _StubDevice(Wire.SCSI)
-    gui_app.devices[lcd.key] = lcd
+    gui_app.connections.devices[lcd.key] = lcd
     seen = _spy_on_dispatch(gui_app)
 
     window = make_window(gui_app)
@@ -1375,7 +1375,7 @@ def _with_a_theme(app: App) -> None:
     from trcc.core.models import Theme, Wire
 
     lcd = _StubDevice(Wire.SCSI)
-    app.devices[lcd.key] = lcd
+    app.connections.devices[lcd.key] = lcd
     app.active_themes[lcd.key] = Theme(
         path=Path("/nonexistent/primed"), name="primed", resolution=(320, 320),
         config={"elements": []},
@@ -1858,7 +1858,7 @@ def test_device_picker_selected_item_yields_key_not_label(
     # touched at the time, and silently wrong the moment anything else looked.
     lcd = _StubDevice(Wire.BULK)          # the registry's first bulk LCD
     assert lcd.key == "87ad:70db"
-    gui_app.devices["87ad:70db"] = lcd
+    gui_app.connections.devices["87ad:70db"] = lcd
     picker = DevicePickerWidget(gui_app, _bus(gui_app))
     picker._populate_from_app()
     picker._combo.setCurrentIndex(0)   # SELECT the dropdown item — the bug path
@@ -3801,7 +3801,7 @@ def _fleet_app(tmp_path: Path, specs: list[dict]):
     from .mock_platform import MockPlatform
     app = App(MockPlatform(specs, tmp_path), renderer=QtRenderer())
     for info in app.platform.scan_devices():
-        app.attach(info.vid, info.pid)
+        app.connections.attach(info.vid, info.pid)
     return app
 
 
@@ -3811,7 +3811,7 @@ def _two_device_app(tmp_path: Path):
     from .mock_platform import MockPlatform
     app = App(MockPlatform(_TWO_LCDS, tmp_path), renderer=QtRenderer())
     for info in app.platform.scan_devices():
-        app.attach(info.vid, info.pid)
+        app.connections.attach(info.vid, info.pid)
     return app
 
 

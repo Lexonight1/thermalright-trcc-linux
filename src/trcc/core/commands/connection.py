@@ -60,7 +60,7 @@ class DiscoverDevices(Command[DiscoverResult]):
         live = app.platform.scan_devices()
         # Cache the fingerprints so ConnectDevice→attach can resolve per-device
         # firmware quirks (bcdDevice isn't in the static registry).  (#228)
-        app.remember_scan(live)
+        app.connections.remember_scan(live)
         products, units = [], []
         for info in live:
             product = find_product(info.vid, info.pid)
@@ -165,8 +165,8 @@ class ConnectDevice(Command[ConnectResult]):
             log.info("ConnectDevice %s: ordinary transport failed (%s) — "
                      "retrying on the firmware's HID output-report transport",
                      self.key, e)
-            app.release_device(self.key)    # the device, not what it shows
-            retried = app.attach(vid, pid, quirk_transport=True, unit=unit)
+            app.connections.release_device(self.key)    # the device, not what it shows
+            retried = app.connections.attach(vid, pid, quirk_transport=True, unit=unit)
             result = retried.connect()
             log.info("ConnectDevice %s: the quirk transport handshook where "
                      "the ordinary one did not", self.key)
@@ -185,7 +185,7 @@ class ConnectDevice(Command[ConnectResult]):
             return
         log.info("ConnectDevice %s: already attached — releasing it before "
                  "a fresh handshake", self.key)
-        app.release_device(self.key)    # the device, not what it shows
+        app.connections.release_device(self.key)    # the device, not what it shows
 
     def _take_back(self, app: App) -> None:
         """An explicit connect ends a release: the user wants it again (#317)."""
@@ -204,7 +204,7 @@ class ConnectDevice(Command[ConnectResult]):
         ConnectDevice on one thread still nests.
         """
         log.debug("ConnectDevice %s: waiting for the App's connect lock", self.key)
-        with app.connecting():
+        with app.connections.connecting():
             return self._connect(app)
 
     def _connect(self, app: App) -> ConnectResult:
@@ -221,7 +221,7 @@ class ConnectDevice(Command[ConnectResult]):
         self._release_attached(app)
 
         try:
-            device = app.attach(vid, pid, unit=unit)
+            device = app.connections.attach(vid, pid, unit=unit)
         except DeviceNotFoundError as e:
             hints = app.platform.check_permissions()
             return self._failed(app, e, "not_found", hints, permanent=True)
@@ -247,7 +247,7 @@ class ConnectDevice(Command[ConnectResult]):
         except (HandshakeError, TransportError, ImportError, OSError) as e:
             # The device only: a retry that fails here must not throw away what
             # the panel is coming back to (its theme, a cast, a slideshow).
-            app.release_device(self.key)
+            app.connections.release_device(self.key)
             hints = _connect_failure_hints(app, e, self.key, vid, pid, unit)
             return self._failed(app, e, "handshake", hints,
                                 permanent=isinstance(e, PermissionError_))
@@ -260,7 +260,7 @@ class ConnectDevice(Command[ConnectResult]):
         # from here (serialization + Bulk/LY keepalive) until disconnect.
         app.senders.start(self.key)
 
-        app.clear_connect_issue(self.key)   # it came up — drop any past failure
+        app.connections.issues.clear(self.key)   # it came up — drop any past failure
         app.events.publish(DeviceConnected(
             key=self.key, resolution=handshake.resolution,
         ))
@@ -286,7 +286,7 @@ class ConnectDevice(Command[ConnectResult]):
                                          key=self.key, hints=hints))
         result = ConnectResult(ok=False, key=self.key, message=str(error),
                                hints=hints)
-        app.note_connect_issue(result, permanent=permanent)
+        app.connections.issues.note(result, permanent=permanent)
         return result
 
     def _identify(self, device: Device, handshake: HandshakeResult,
@@ -421,7 +421,7 @@ class EnsureConnected(Command[ConnectResult]):
         log.info("EnsureConnected %s: not connected — attaching", self.key)
         # The App's one connect path, not a ConnectDevice of its own: the
         # reconnect watcher may be connecting this panel right now.
-        return app.connect_unit(self.key)
+        return app.connections.connect_unit(self.key)
 
 
 @dataclass(frozen=True, slots=True)
@@ -435,7 +435,7 @@ class DeviceConnectionIssues(Query[ConnectionIssuesResult]):
 
     def execute(self, app: App) -> ConnectionIssuesResult:
         log.debug("execute: app=%s", app)
-        issues = app.connection_issues()
+        issues = app.connections.issues.current()
         return ConnectionIssuesResult(
             ok=True, issues=issues,
             message=f"{len(issues)} device(s) failed to connect",
@@ -468,7 +468,7 @@ class DisconnectDevice(Command[DisconnectResult]):
         # NOT hoisted into ``App.detach``: that also runs on ConnectDevice's
         # quirk retry and on a failed handshake, where the panel must not be
         # written to at all.  Hotplug removal never reaches either — it goes
-        # ``_on_device_detached`` -> ``release_device`` -> the transport
+        # ``Connections.on_device_detached`` -> ``release_device`` -> the transport
         # — so an unplugged device is not asked to accept a farewell frame.
         blank = SleepDevice(key=self.key).execute(app)
         if not blank.ok:
@@ -477,7 +477,7 @@ class DisconnectDevice(Command[DisconnectResult]):
         app.detach(self.key)
         # The user let it go: never bring it back behind their back -- not
         # after a restart or a hotplug either (#317).
-        app.stop_watching(self.key, forget=True)
+        app.connections.stop_watching(self.key, forget=True)
         app.settings.set_released(self.key, True)
         app.events.publish(DeviceDisconnected(key=self.key))
         return DisconnectResult(ok=True, key=self.key, message="Disconnected")

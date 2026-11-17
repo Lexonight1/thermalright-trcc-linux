@@ -71,7 +71,7 @@ def app(tmp_home: Path) -> App:
     a = App(platform=FakePlatform(tmp_home))
     # A connected non-square 1280x480 device — only ``profile.resolution`` is
     # read by the observer, so a minimal stand-in is enough.
-    a.devices[_KEY] = _WidePanel(
+    a.connections.devices[_KEY] = _WidePanel(
         ProductInfo(vid=0x0402, pid=0x3922, vendor="fake", product="fake",
                     wire=Wire.SCSI, kind=Kind.LCD),
         FakeScsiTransport(),
@@ -315,7 +315,7 @@ def test_theme_reloads_before_mask(app: App, spy: list[Any]) -> None:
 
 
 def test_disconnected_device_no_reload(app: App, spy: list[Any]) -> None:
-    app.devices.pop(_KEY, None)
+    app.connections.devices.pop(_KEY, None)
     _seed(_data(app) / "web" / "zt4801280" / _MASK_ID, "01.png")
     app.settings.set_mask_path(
         _KEY, str(_data(app) / "web" / "zt1280480" / _MASK_ID / "01.png"))

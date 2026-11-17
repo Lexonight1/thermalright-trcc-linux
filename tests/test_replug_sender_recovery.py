@@ -33,7 +33,7 @@ def app() -> App:
 def test_a_sender_left_on_a_released_device_is_replaced(app: App) -> None:
     """The wedge: a worker outliving the device it was built for.
 
-    ``_on_device_attached`` runs on the hotplug thread, so a burst of `add`
+    ``Connections.on_device_attached`` runs on the hotplug thread, so a burst of `add`
     events can register a sender just after another pass released the device
     it was built for.  ``SendWorkers.start`` then saw a sender already present and
     returned — so the reconnected device never got a worker, and the stale one
@@ -46,7 +46,7 @@ def test_a_sender_left_on_a_released_device_is_replaced(app: App) -> None:
     stale = app.senders[_KEY]
 
     # The interleave, exactly: the device goes away AFTER its sender exists.
-    app.devices.pop(_KEY).disconnect()
+    app.connections.devices.pop(_KEY).disconnect()
     assert _KEY in app.senders, "precondition: the stale worker is still registered"
 
     app.dispatch(ConnectDevice(key=_KEY))       # the replug finally settles
@@ -77,7 +77,7 @@ def test_the_worker_always_matches_the_attached_device(app: App) -> None:
     drives whatever is in ``devices``."""
     app.dispatch(ConnectDevice(key=_KEY))
     for _ in range(3):                          # an unstable burst
-        app.devices.pop(_KEY).disconnect()
+        app.connections.devices.pop(_KEY).disconnect()
         app.dispatch(ConnectDevice(key=_KEY))
 
     assert app.senders[_KEY].device is app.devices[_KEY]
@@ -161,7 +161,7 @@ def test_a_replug_heals_a_panel_whose_transport_closed(app: App) -> None:
     corpse = app.devices[_KEY]
     _take_the_panel(app)
 
-    app._on_device_attached(DeviceAttached(key=_KEY, vid=0x0402, pid=0x3922))
+    app.connections.on_device_attached(DeviceAttached(key=_KEY, vid=0x0402, pid=0x3922))
 
     assert app.devices[_KEY] is not corpse
     assert app.devices[_KEY].is_connected
@@ -235,7 +235,7 @@ def test_a_panel_lost_again_after_a_reconnect_is_announced_again(app: App) -> No
     seen = _disconnects(app)
 
     _take_the_panel(app)
-    app._on_device_attached(DeviceAttached(key=_KEY, vid=0x0402, pid=0x3922))
+    app.connections.on_device_attached(DeviceAttached(key=_KEY, vid=0x0402, pid=0x3922))
     _take_the_panel(app)
 
     assert seen == [_KEY, _KEY]
@@ -305,7 +305,7 @@ def test_an_explicit_disconnect_is_never_undone(tmp_path: Path) -> None:
     app.dispatch(ConnectDevice(key=_KEY))
 
     app.dispatch(DisconnectDevice(key=_KEY))
-    app.watch_for_return(_KEY)                 # anything asking afterwards
+    app.connections.watch_for_return(_KEY)                 # anything asking afterwards
     for now in range(0, 120):
         clock.tick(float(now))
 
@@ -333,9 +333,9 @@ def test_a_hotplug_add_with_no_node_yet_keeps_waiting(tmp_path: Path) -> None:
     def no_node(*_args: object, **_kwargs: object) -> NoReturn:
         raise TransportError("No SCSI device node found for 0402:3922")
 
-    app._on_device_detached(DeviceDetached(key=_KEY, vid=0x0402, pid=0x3922))
+    app.connections.on_device_detached(DeviceDetached(key=_KEY, vid=0x0402, pid=0x3922))
     app.platform.open_transport = no_node
-    app._on_device_attached(DeviceAttached(key=_KEY, vid=0x0402, pid=0x3922))
+    app.connections.on_device_attached(DeviceAttached(key=_KEY, vid=0x0402, pid=0x3922))
     assert _KEY not in app.devices, "precondition: the add found no node"
 
     app.platform.open_transport = hand_back
@@ -393,7 +393,7 @@ def test_a_screencast_frame_is_not_sent_to_a_dead_panel(
 ) -> None:
     """The one per-tick producer that did not ask ``is_connected`` first.
 
-    MUTATION CHECK: look the device up with ``app.get`` again and the frame
+    MUTATION CHECK: look the device up with ``app.connections.get`` again and the frame
     is built and written into the closed transport.
     """
     import logging
@@ -466,7 +466,7 @@ def _coldplug_without(tmp_path: Path, error: Exception):
         raise error
 
     app.platform.open_transport = failing
-    app.discover_and_connect()
+    app.connections.discover_and_connect()
     assert _KEY not in app.devices or not app.devices[_KEY].is_connected, \
         "precondition: the startup connect failed"
     return app, clock, hand_back
@@ -523,11 +523,11 @@ def test_a_panel_nobody_may_open_is_not_retried(tmp_path: Path, where: str) -> N
             return transport
 
         app.platform.open_transport = refusing_to_open
-        app.discover_and_connect()
+        app.connections.discover_and_connect()
 
-    watcher = app._watchers.get(_KEY)
+    watcher = app.connections._watchers.get(_KEY)
     assert watcher is None or not watcher.armed
-    assert [i.message for i in app.connection_issues()] == [
+    assert [i.message for i in app.connections.issues.current()] == [
         "permission denied on /dev/sg0"]
 
 
@@ -553,7 +553,7 @@ def test_a_ui_action_waits_for_a_connect_already_under_way(app: App) -> None:
         app.dispatch(EnsureConnected(key=_KEY))
         finished.set()
 
-    with app._connect_lock:                    # the watcher, mid-connect
+    with app.connections._connect_lock:                    # the watcher, mid-connect
         worker = threading.Thread(target=ui_action, daemon=True)
         worker.start()
         assert not finished.wait(0.5), "it ran beside the connect under way"
@@ -594,7 +594,7 @@ def test_a_panel_that_missed_its_init_is_retried_until_it_takes_one(
         return transport
 
     app.platform.open_transport = open_refusing_the_first_init
-    app.discover_and_connect()
+    app.connections.discover_and_connect()
     assert _KEY not in app.devices or not app.devices[_KEY].is_connected
 
     for now in range(0, 30):

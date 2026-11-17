@@ -20,7 +20,7 @@ cycles, and the Windows COM-init invariant.  Drop a function in
 ``PROBES`` to add one — it runs in every future invocation.
 
 Architecture note: devices are built exactly how the composition root
-(``App.attach``) builds them — ``DEVICES[info.wire]`` picks
+(``Connections.attach``) builds them — ``DEVICES[info.wire]`` picks
 the class, a DI'd transport feeds it.  The only difference is the
 transport is a ``tests/conftest`` fake whose ``read_script`` we prime
 with a synthetic handshake.  Per-wire handshake shapes come from one
@@ -408,7 +408,7 @@ def probe_factory_resolves(_platform, info: ProductInfo) -> ProbeResult:
 
     The OCP invariant: a registry row's ``wire`` must dispatch through
     ``DEVICES[wire]`` to a real ``Device``.  A registry entry
-    for a wire nobody registered would crash ``App.attach`` at runtime —
+    for a wire nobody registered would crash ``Connections.attach`` at runtime —
     this catches it statically across the whole registry.
     """
     from trcc.adapters.device import DEVICES
@@ -419,7 +419,7 @@ def probe_factory_resolves(_platform, info: ProductInfo) -> ProbeResult:
         cls = DEVICES[info.wire]
     except DeviceNotFoundError:
         return _bad(f"wire={info.wire.value} has no registered Device subclass "
-                    "— App.attach would crash for this product")
+                    "— Connections.attach would crash for this product")
     except Exception as e:
         return _err(f"{type(e).__name__}: {e}")
 

@@ -73,7 +73,7 @@ class SetMediaPlayer(Command[MediaPlayerResult]):
         if not uri:
             return self._clear(app)
         try:
-            app.get(self.key)
+            app.connections.get(self.key)
         except DeviceNotFoundError as e:
             log.warning("SetMediaPlayer.execute: device %s not found: %s",
                         self.key, e)

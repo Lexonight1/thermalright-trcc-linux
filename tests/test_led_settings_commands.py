@@ -276,7 +276,7 @@ def test_gated_command_refuses_an_attached_lcd(
 ) -> None:
     """Attached LCD: the device object answers, and nothing is written."""
     app = _app(tmp_path)
-    app.attach(0x0402, 0x3922)
+    app.connections.attach(0x0402, 0x3922)
     before = copy.deepcopy(app.settings.for_led(_LCD_KEY))
 
     result = app.dispatch(command(key=_LCD_KEY, **kwargs))
@@ -356,7 +356,7 @@ def test_a_fresh_leds_snapshot_counts_its_panels_segments(
 
     app = App(fake_platform, renderer=_CliRenderer())
     _attach_and_connect(app, fake_platform, pm=pm)
-    handshake = app.get(_LED_KEY).led_handshake
+    handshake = app.connections.get(_LED_KEY).led_handshake
     assert handshake is not None
     style = handshake.style
     display = get_display(style)

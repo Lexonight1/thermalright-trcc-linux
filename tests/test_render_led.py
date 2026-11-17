@@ -57,8 +57,8 @@ def _decode_body(writes: list[tuple[int, bytes]],
 def _attach_and_connect(app: App, platform: FakePlatform, pm: int) -> None:
     """Inject a handshake reply, attach the LED, connect it."""
     platform.bulk.read_script.append(_scripted_handshake(pm))
-    app.attach(_LED_VID, _LED_PID)
-    app.get(_LED_KEY).connect()
+    app.connections.attach(_LED_VID, _LED_PID)
+    app.connections.get(_LED_KEY).connect()
     # Production connects via ConnectDevice, which starts the send worker;
     # this helper shortcuts the handshake, so start the worker explicitly so
     # ``app.senders.send`` (the rerouted write path) has a sender to submit to.
@@ -436,7 +436,7 @@ def test_render_led_rejects_disconnected_device(
 ) -> None:
     """Pre-connect dispatch must raise DeviceNotConnectedError."""
     app = App(fake_platform)
-    app.attach(_LED_VID, _LED_PID)   # attach but don't connect
+    app.connections.attach(_LED_VID, _LED_PID)   # attach but don't connect
 
     with pytest.raises(DeviceNotConnectedError):
         app.dispatch(RenderLed(key=_LED_KEY, color=(255, 0, 0)))
@@ -461,7 +461,7 @@ def test_render_led_color_only_style_fills_rgb(
     ``no segment display`` rejection broke its breathe/rainbow effects."""
     app = App(fake_platform)
     _attach_and_connect(app, fake_platform, pm=160)   # PM 160 → LF13
-    led = app.get(_LED_KEY)
+    led = app.connections.get(_LED_KEY)
     assert isinstance(led, Led)
     assert led.led_handshake is not None
     assert led.led_handshake.style is LedStyle.LF13
@@ -498,7 +498,7 @@ def test_render_led_rejects_lcd_device_key(
     """Pointing RenderLed at an LCD key returns ok=False, doesn't dispatch."""
     app = App(fake_platform)
     # Attach an LCD (SCSI). FakePlatform supports it.
-    app.attach(0x0402, 0x3922)
+    app.connections.attach(0x0402, 0x3922)
     result = app.dispatch(RenderLed(key="0402:3922", color=(255, 0, 0)))
     assert not result.ok
     assert "not an LED device" in result.message

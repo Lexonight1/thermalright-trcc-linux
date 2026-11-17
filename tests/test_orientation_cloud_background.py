@@ -57,7 +57,7 @@ def connected(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> tuple[App, _RecordingCatalog, list[tuple[int, int] | None]]:
     app = App(MockPlatform([_SPEC], tmp_path), renderer=QtRenderer())
-    app.attach(_VID, _PID)
+    app.connections.attach(_VID, _PID)
     assert app.dispatch(ConnectDevice(key=_KEY)).ok
     profile = app.devices[_KEY].profile
     assert profile is not None

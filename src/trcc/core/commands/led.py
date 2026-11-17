@@ -62,7 +62,7 @@ class SetLedColors(Command[LedColorsResult]):
 
     def execute(self, app: App) -> LedColorsResult:
         try:
-            device = app.get(self.key)
+            device = app.connections.get(self.key)
         except DeviceNotFoundError as e:
             return LedColorsResult(
                 ok=False, key=self.key, colors=list(self.colors),
@@ -246,7 +246,7 @@ class RenderLed(Command[LedColorsResult]):
         from ...services.led_segment import get_display
 
         try:
-            device = app.get(self.key)
+            device = app.connections.get(self.key)
         except DeviceNotFoundError as e:
             return self._failed(str(e))
         if not device.is_led:
@@ -513,7 +513,7 @@ _MOST_ZONES = max(style.zone_count for style in LED_STYLES.values())
 def _style_of(app: App, key: str) -> LedStyle | None:
     """The connected LED's resolved style, or None before its handshake."""
     try:
-        device = app.get(key)
+        device = app.connections.get(key)
     except DeviceNotFoundError:
         log.debug("_style_of: %s is not attached", key)
         return None

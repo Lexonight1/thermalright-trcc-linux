@@ -547,7 +547,7 @@ class BuildPreview(Query[PreviewResult]):
 
     def execute(self, app: App) -> PreviewResult:
         try:
-            device = app.get(self.key)
+            device = app.connections.get(self.key)
         except DeviceNotFoundError as e:
             return PreviewResult(ok=False, key=self.key, message=str(e))
         if why := _lacks(app, self.key, Capability.FRAME_RENDER):

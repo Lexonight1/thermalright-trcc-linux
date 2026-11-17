@@ -502,13 +502,13 @@ The key sits in the class definition rather than floating above it, so it cannot
 ```
 current_platform()                  ← OS dispatch    → Platform
     Platform.scan_devices()         ← OS-specific    → list[DeviceInfo]
-        App.attach(vid, pid)        ← composition root
+        Connections.attach(vid, pid) ← App.connections, DEVICES injected
             DEVICES[info.wire]      ← wire           → Device subclass
                 Platform.open_transport(wire, …)     → Transport (Wire→opener table)
                     ScsiLcd(info, transport)  (or HidLcd / BulkLcd / LyLcd / Led)
 ```
 
-**Why registries**: OCP at every layer, and the axes **add** rather than multiply. New OS = one subclass, one new file. New wire = one subclass, one new file. New wire needing a *new kernel interface* = one row in `BaseOS._transport_openers` — not a new abstract method on `Platform` implemented four times. Zero touchpoints in callers (`_boot.trcc`, `App.attach`).
+**Why registries**: OCP at every layer, and the axes **add** rather than multiply. New OS = one subclass, one new file. New wire = one subclass, one new file. New wire needing a *new kernel interface* = one row in `BaseOS._transport_openers` — not a new abstract method on `Platform` implemented four times. Zero touchpoints in callers (`_boot.trcc`, `Connections.attach`).
 
 **Verification**: `dev/smoke_factories.py` asserts both registries are populated and dispatch correctly — runs on the dev box without any OS-specific tooling installed.
 

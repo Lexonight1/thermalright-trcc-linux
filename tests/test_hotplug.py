@@ -56,10 +56,10 @@ def test_app_start_hotplug_calls_platform_monitor(tmp_path: Path) -> None:
     app = App(platform=platform)
     monitor = platform.hotplug()
 
-    app.start_hotplug()
+    app.connections.start_hotplug()
     assert monitor.is_running is True
 
-    app.stop_hotplug()
+    app.connections.stop_hotplug()
     assert monitor.is_running is False
 
 
@@ -68,12 +68,12 @@ def test_app_start_hotplug_is_idempotent(tmp_path: Path) -> None:
     platform = FakePlatform(tmp_path)
     app = App(platform=platform)
 
-    app.start_hotplug()
-    app.start_hotplug()        # second call — no-op
+    app.connections.start_hotplug()
+    app.connections.start_hotplug()        # second call — no-op
 
     # Verify by looking at the App-internal flag (the FakeMonitor's is_running
     # would be True regardless; the contract is about the App layer)
-    assert app._hotplug_started is True
+    assert app.connections._hotplug_started is True
 
 
 def test_app_close_stops_hotplug(tmp_path: Path) -> None:
@@ -81,7 +81,7 @@ def test_app_close_stops_hotplug(tmp_path: Path) -> None:
     app = App(platform=platform)
     monitor = platform.hotplug()
 
-    app.start_hotplug()
+    app.connections.start_hotplug()
     app.close()
 
     assert monitor.is_running is False

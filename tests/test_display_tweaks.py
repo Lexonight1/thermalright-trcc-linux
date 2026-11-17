@@ -282,7 +282,7 @@ def _levita(tmp_path: Path, sub: int):
 
     spec = {"type": "lcd", "vid": "87ad", "pid": "70db", "pm": 64, "sub": sub}
     levita = App(platform=MockPlatform([spec], tmp_path), renderer=QtRenderer())
-    levita.discover_and_connect()
+    levita.connections.discover_and_connect()
     image = QImage(1600, 720, QImage.Format.Format_RGB888)
     image.fill(QColor(255, 255, 255))
     image.save(str(tmp_path / "white.png"))

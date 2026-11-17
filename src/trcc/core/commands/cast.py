@@ -78,7 +78,7 @@ class StartScreencast(Command[ScreencastResult]):
             self.key, self.x, self.y, self.w, self.h, self.audio,
         )
         try:
-            device = app.get(self.key)
+            device = app.connections.get(self.key)
         except DeviceNotFoundError as e:
             log.warning(
                 "StartScreencast.execute: device %s not found: %s",
@@ -342,7 +342,7 @@ class CaptureSourceFrame(Command[ScreencastResult]):
         try:
             # Checked here, not just in the driver: capturing for a panel that
             # is gone is wasted work every tick.
-            app.get(self.key)
+            app.connections.get(self.key)
         except DeviceNotFoundError as e:
             log.warning("CaptureSourceFrame: device %s not found: %s", self.key, e)
             return ScreencastResult(ok=False, key=self.key, message=str(e))

@@ -1939,7 +1939,7 @@ def test_a_lost_panels_video_writes_nothing_to_the_file_per_frame(
     MUTATION CHECK: put ``log.debug`` back in ``registry.find_product`` ->
     this fails."""
     playback = _playback_for(ticking_app, video_file)
-    ticking_app.release_device(_KEY)            # the transport is gone
+    ticking_app.connections.release_device(_KEY)            # the transport is gone
     caplog.set_level(logging.DEBUG)
 
     def file_warnings() -> list[str]:
@@ -1981,9 +1981,9 @@ def test_a_connecting_panel_warns_once_per_frame_command_but_every_one_shot(
     from trcc.core.models import parse_device_key
 
     _playback_for(ticking_app, video_file)
-    ticking_app.release_device(_KEY)
+    ticking_app.connections.release_device(_KEY)
     vid, pid = parse_device_key(_KEY)[:2]
-    ticking_app.attach(vid, pid)                 # attached, handshake not run yet
+    ticking_app.connections.attach(vid, pid)                 # attached, handshake not run yet
     caplog.set_level(logging.DEBUG)
 
     def warned() -> int:

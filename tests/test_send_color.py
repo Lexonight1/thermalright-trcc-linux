@@ -374,7 +374,7 @@ def test_disconnect_blanks_the_panel_before_dropping_it(
         ),
         renderer=QtRenderer(),
     )
-    app.attach(0x0402, 0x3922)
+    app.connections.attach(0x0402, 0x3922)
     assert app.dispatch(ConnectDevice(key=key)).ok
 
     sent: list[bytes] = []
@@ -423,7 +423,7 @@ def test_sleep_device_without_a_renderer_answers_instead_of_raising(
     app = App(MockPlatform(
         [{"type": "lcd", "vid": "0402", "pid": "3922", "fbl": 100}], tmp_path,
     ))                                     # no renderer= on purpose
-    app.attach(0x0402, 0x3922)
+    app.connections.attach(0x0402, 0x3922)
     assert app.dispatch(ConnectDevice(key=key)).ok
 
     result = app.dispatch(SleepDevice(key=key))
@@ -725,7 +725,7 @@ def test_send_to_an_attached_but_unconnected_device_returns_a_result(
 
     platform = FakePlatform(tmp_home)
     app = App(platform=platform, renderer=RecordingRenderer())
-    app.attach(0x0402, 0x3922)          # attached; ConnectDevice never dispatched
+    app.connections.attach(0x0402, 0x3922)          # attached; ConnectDevice never dispatched
 
     def refuse(*a: object, **k: object) -> NoReturn:
         raise PermissionError("Permission denied: '/dev/sg1'")
@@ -741,7 +741,7 @@ def test_send_to_an_attached_but_unconnected_device_returns_a_result(
     )
     reason = app.dispatch(DeviceConnectionIssues()).issues[0].message
     # "Not attached", not "not connected": the connect goes through the App's
-    # one locked path (``App.connect_unit``), which releases a never-connected
+    # one locked path (``Connections.connect_unit``), which releases a never-connected
     # entry before it tries -- so after the refusal nothing is attached.
     assert result.message == f"Not attached: 0402:3922 — {reason}"
     assert reason == "Permission denied: '/dev/sg1'"
@@ -768,7 +768,7 @@ def test_a_failure_before_the_check_leaves_connected_unknown(
     caller's mistake.
     """
     app = App(platform=FakePlatform(tmp_home), renderer=RecordingRenderer())
-    app.attach(0x0402, 0x3922)
+    app.connections.attach(0x0402, 0x3922)
 
     result = app.dispatch(SendColor(key="0402:3922", r=999, g=0, b=0))
 
@@ -786,7 +786,7 @@ def test_tick_display_preserves_the_connected_verdict(tmp_home: Path) -> None:
     from trcc.core.commands import TickDisplay
 
     app = App(platform=FakePlatform(tmp_home), renderer=RecordingRenderer())
-    app.attach(0x0402, 0x3922)          # attached, never connected
+    app.connections.attach(0x0402, 0x3922)          # attached, never connected
 
     result = app.dispatch(TickDisplay(key="0402:3922"))
 
@@ -942,7 +942,7 @@ def test_closing_does_not_try_to_connect_an_unconnected_panel(
     from trcc.core.commands import EnsureConnected
 
     app, platform = _fresh(tmp_home)
-    app.attach(0x0402, 0x3922)
+    app.connections.attach(0x0402, 0x3922)
     tried: list[str] = []
     real = app.dispatch
 

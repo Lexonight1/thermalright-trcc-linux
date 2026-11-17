@@ -387,7 +387,7 @@ def test_only_the_platform_builds_a_transport() -> None:
 
     A stand-in platform (``MockPlatform``, the dev mock) scripts the USB seam by
     overriding the platform's openers, so a transport built anywhere else
-    reaches REAL hardware from a mock run.  ``App.attach`` built the HID
+    reaches REAL hardware from a mock run.  ``Connections.attach`` built the HID
     output-report transport itself: a dev mock whose ordinary handshake failed
     on a firmware-4.07 panel retried on a real hidapi handle.
     """

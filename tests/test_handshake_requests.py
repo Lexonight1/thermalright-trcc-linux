@@ -194,7 +194,7 @@ def _product(vid: int, pid: int) -> ProductInfo:
 
 
 def _connect(product: ProductInfo, transport: Transport):
-    """Build this product's device the way ``App.attach`` does, and connect it."""
+    """Build this product's device the way ``Connections.attach`` does, and connect it."""
     device = DEVICES[product.wire](product, transport)
     device.connect()
     return device

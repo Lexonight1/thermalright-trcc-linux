@@ -63,7 +63,7 @@ def test_every_element_field_moves_the_overlay_key(tmp_path: Path,
     key = "0402:3922"
     app = App(MockPlatform([{"vid": "0402", "pid": "3922", "fbl": 100}], tmp_path),
               renderer=QtRenderer())
-    app.discover_and_connect()
+    app.connections.discover_and_connect()
     element = OverlayElement(id="e1", type="metric", metric="cpu:temp")
     app.settings.for_device(key).user_overlay_elements = [element]
     theme = Theme(path=tmp_path, name="t", resolution=(320, 320))
@@ -118,7 +118,7 @@ def test_background_mode_is_read_in_one_place(tmp_path: Path, mode: str,
     key = "0402:3922"
     app = App(MockPlatform([{"vid": "0402", "pid": "3922", "fbl": 100}], tmp_path),
               renderer=QtRenderer())
-    app.discover_and_connect()
+    app.connections.discover_and_connect()
     app.settings.set_background_mode(key, mode)
     s = app.settings.for_device(key)
     theme = Theme(path=tmp_path, name="t", resolution=(320, 320))
@@ -169,7 +169,7 @@ def test_building_frames_never_draws_into_the_cached_background(tmp_path: Path) 
     key = "0402:3922"
     app = App(MockPlatform([{"vid": "0402", "pid": "3922", "fbl": 100}], tmp_path),
               renderer=QtRenderer())
-    app.discover_and_connect()
+    app.connections.discover_and_connect()
     device = app.devices[key]
     theme = app.themes.load(renderable_theme(tmp_path / "themes", "T"))
     app.display.build_frame(info=device.info, theme=theme,
@@ -222,7 +222,7 @@ def _boxed(tmp_path: Path, source: _Alternates) -> tuple[Any, Any, Any]:
     key = "0402:3922"
     app = App(MockPlatform([{"vid": "0402", "pid": "3922", "fbl": 100}], tmp_path),
               renderer=QtRenderer())
-    app.discover_and_connect()
+    app.connections.discover_and_connect()
     app.settings.for_device(key).inset = InsetChoice("viz")
     app.media.open_inset(key, cast(Any, source))
     theme = app.themes.load(renderable_theme(tmp_path / "themes", "T"))
@@ -306,7 +306,7 @@ def test_a_module_draws_in_its_box_through_its_own_host_calls(tmp_path: Path) ->
     key = "87ad:70db"
     app = App(MockPlatform([{"type": "lcd", "vid": "87ad", "pid": "70db", "pm": 11,
                              "sub": 5}], tmp_path), renderer=QtRenderer())
-    app.discover_and_connect()
+    app.connections.discover_and_connect()
     host = ModuleScope(app, ModuleManifest(key="viz", title="Viz", summary="s",
                                            capabilities=("panels", "background")))
     s = app.settings.for_device(key)
@@ -600,7 +600,7 @@ def _placing_module(tmp_path: Path) -> tuple[Any, Any, Any, str]:
 
     app = App(MockPlatform([{"vid": "0402", "pid": "3922", "fbl": 100}], tmp_path),
               renderer=QtRenderer())
-    app.discover_and_connect()
+    app.connections.discover_and_connect()
     host = ModuleScope(app, ModuleManifest(key="viz", title="Viz", summary="s",
                                            capabilities=("panels", "background")))
 

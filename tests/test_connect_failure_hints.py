@@ -37,7 +37,7 @@ def test_connect_failure_carries_platform_hints(
 
     # attach raises DeviceNotFoundError → the failure path.  An unknown key
     # no longer reaches attach (Settings refuses it first), so force it.
-    monkeypatch.setattr(app, "attach", _not_found)
+    monkeypatch.setattr(app.connections, "attach", _not_found)
     result = app.dispatch(ConnectDevice(key="87cd:70db"))
 
     assert result.ok is False
@@ -87,9 +87,9 @@ def _failing_handshake(app, monkeypatch):
         def connect(self):
             raise HandshakeError("USB read failed: [Errno 110] Operation timed out")
 
-    monkeypatch.setattr(app, "attach", lambda vid, pid, **kw: _Asleep())
-    monkeypatch.setattr(app, "release_device", lambda key: None)
-    monkeypatch.setattr(app, "note_connect_issue", lambda result, permanent=False: None)
+    monkeypatch.setattr(app.connections, "attach", lambda vid, pid, **kw: _Asleep())
+    monkeypatch.setattr(app.connections, "release_device", lambda key: None)
+    monkeypatch.setattr(app.connections.issues, "note", lambda result, permanent=False: None)
 
 
 def test_suspended_panel_explains_itself_instead_of_a_bare_timeout(

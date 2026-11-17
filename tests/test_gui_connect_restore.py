@@ -85,7 +85,7 @@ def handler(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     from trcc.ui.gui.lcd_handler import LCDHandler
 
     app = App(MockPlatform([_SPEC], tmp_path), renderer=QtRenderer())
-    app.attach(0x0402, 0x3922)
+    app.connections.attach(0x0402, 0x3922)
     assert app.dispatch(ConnectDevice(key=_KEY)).ok
 
     decoded: list[Path] = []

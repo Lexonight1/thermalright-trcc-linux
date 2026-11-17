@@ -52,7 +52,7 @@ _KEY = "87ad:70db"
 def app(tmp_path: Path) -> App:
     """A connected 854x480 device — non-square, so aspect bugs show up."""
     app = App(MockPlatform([_SPEC], tmp_path), renderer=QtRenderer())
-    app.attach(_VID, _PID)
+    app.connections.attach(_VID, _PID)
     assert app.dispatch(ConnectDevice(key=_KEY)).ok
     # SUB 5 means this panel is portrait-MOUNTED, so connect seeds it to 90
     # the way the vendor app does.  These tests assert ASPECT, so the angle
@@ -387,7 +387,7 @@ def test_a_push_stops_a_video_and_keeps_the_saved_background(
 # but not a ``/tick`` poll or a slideshow rotation.
 
 def _colour_frame(app: App) -> bytes:
-    device = app.get(_KEY)
+    device = app.connections.get(_KEY)
     return app.display.build_solid_color_frame(
         info=device.info, color=(0, 255, 0), profile=device.profile)
 
@@ -477,7 +477,7 @@ _LED_KEY = "0416:8001"
 @pytest.fixture
 def led_app(tmp_path: Path) -> App:
     app = App(MockPlatform([_LED], tmp_path), renderer=QtRenderer())
-    app.attach(0x0416, 0x8001)
+    app.connections.attach(0x0416, 0x8001)
     assert app.dispatch(ConnectDevice(key=_LED_KEY)).ok
     assert app.dispatch(SetLedMode(key=_LED_KEY, mode=LEDMode.RAINBOW)).ok
     return app
@@ -523,7 +523,7 @@ def wide(tmp_path: Path) -> Any:
 
     app = App(MockPlatform([{"type": "lcd", "vid": "87ad", "pid": "70db",
                              "pm": 64, "sub": 0}], tmp_path), renderer=QtRenderer())
-    app.discover_and_connect()
+    app.connections.discover_and_connect()
     folder = tmp_path / "themes" / "Wide"
     folder.mkdir(parents=True)
     (folder / "trcc.json").write_text(

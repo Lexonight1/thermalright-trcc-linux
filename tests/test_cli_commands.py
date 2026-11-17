@@ -1581,7 +1581,7 @@ def test_system_paths_key_errors_when_the_device_is_not_connected(
 ) -> None:
     """``--key`` on an unconnected device fails loudly instead of answering.
 
-    A one-shot CLI does not coldplug (``App.discover_and_connect``: "one-shot
+    A one-shot CLI does not coldplug (``Connections.discover_and_connect``: "one-shot
     CLI scripts skip it"), so without this guard the command would print the
     GENERIC libraries under a flag that says "this device's" -- indistinguish-
     able from a correct answer, and the user pastes it into an issue.

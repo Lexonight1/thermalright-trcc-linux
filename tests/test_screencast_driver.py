@@ -672,7 +672,7 @@ def test_the_metrics_actually_reach_the_screencast_pixels(tmp_home: Path) -> Non
     platform.scsi.read_script.append(bytes(resp))
     assert app.dispatch(ConnectDevice(key=_KEY)).ok
 
-    info = app.get(_KEY).info
+    info = app.connections.get(_KEY).info
     frame = RawFrame(data=bytes([128, 128, 128]) * (320 * 320),
                      width=320, height=320)
     theme = Theme(name="T", path=tmp_home, resolution=(320, 320))
@@ -725,7 +725,7 @@ def test_the_preview_shows_the_same_picture_as_the_panel(tmp_home: Path) -> None
     platform.scsi.read_script.append(bytes(resp))
     assert app.dispatch(ConnectDevice(key=_KEY)).ok
 
-    info = app.get(_KEY).info
+    info = app.connections.get(_KEY).info
     theme = Theme(name="T", path=tmp_home, resolution=(320, 320))
     app.active_themes[_KEY] = theme
     app.settings.for_device(_KEY).overlay_enabled = True
@@ -1027,8 +1027,8 @@ def test_stopping_one_cast_keeps_the_microphone_for_another(
         ),
         send_scheduler=SyncSendScheduler(), renderer=_CliRenderer(),
     )
-    app.attach(0x0402, 0x3922)
-    app.attach(0x87AD, 0x70DB)
+    app.connections.attach(0x0402, 0x3922)
+    app.connections.attach(0x87AD, 0x70DB)
     assert app.dispatch(ConnectDevice(key=_KEY)).ok
     assert app.dispatch(ConnectDevice(key=other)).ok
     mic = FakeMic()
@@ -1262,8 +1262,8 @@ def test_stopping_one_cast_keeps_the_capture_for_another(
         ),
         send_scheduler=SyncSendScheduler(), renderer=_CliRenderer(),
     )
-    app.attach(0x0402, 0x3922)
-    app.attach(0x87AD, 0x70DB)
+    app.connections.attach(0x0402, 0x3922)
+    app.connections.attach(0x87AD, 0x70DB)
     assert app.dispatch(ConnectDevice(key=_KEY)).ok
     assert app.dispatch(ConnectDevice(key=other)).ok
     assert app.dispatch(StartScreencast(key=_KEY, audio=False, **_REGION)).ok

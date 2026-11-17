@@ -74,7 +74,7 @@ def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     monkeypatch.setattr(MediaService, "load_video", load_video)
     app = App(MockPlatform([{"vid": "0402", "pid": "3922", "fbl": 100}], tmp_path),
               renderer=QtRenderer())
-    app.discover_and_connect()
+    app.connections.discover_and_connect()
     yield app
     app.close()
 

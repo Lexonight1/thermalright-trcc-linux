@@ -522,11 +522,11 @@ def test_app_attach_puts_the_probe_cache_in_the_platform_config_dir(
     The RULE (no ``Path.home()`` outside the system adapters) is gated in
     ``test_architecture_boundaries``; this gates the WIRING, which is a
     different thing and was the half left open.  MEASURED: deleting
-    ``device.set_state_dir(...)`` from ``App.attach`` broke NOTHING —
+    ``device.set_state_dir(...)`` from ``Connections.attach`` broke NOTHING —
     212 tests passed with LED caching silently dead everywhere, because every
     other test injects the directory itself.
 
-    So this one refuses to: it goes through the real ``App.attach`` and then
+    So this one refuses to: it goes through the real ``Connections.attach`` and then
     looks for the file where the ``Paths`` port says it belongs.  On Linux that
     is indistinguishable from the old ``Path.home() / ".trcc"`` — which is
     precisely why the platform here has a config dir that is NOT the home
@@ -537,12 +537,12 @@ def test_app_attach_puts_the_probe_cache_in_the_platform_config_dir(
 
     platform = MockPlatform([{"vid": "0416", "pid": "8001"}], tmp_path)
     app = App(platform)
-    device = app.attach(0x0416, 0x8001)
+    device = app.connections.attach(0x0416, 0x8001)
     device.connect()
 
     cache = platform.paths().config_dir() / "led_probe_cache.json"
     assert cache.is_file(), (
         f"probe cache is not under the Paths port's config_dir "
-        f"({platform.paths().config_dir()}) — App.attach must "
+        f"({platform.paths().config_dir()}) — Connections.attach must "
         f"set_state_dir(), and the device must use it")
     assert f"{0x0416:04x}_{0x8001:04x}" in cache.read_text(encoding="utf-8")

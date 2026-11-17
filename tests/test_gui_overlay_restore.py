@@ -95,7 +95,7 @@ def handler(tmp_path: Path) -> tuple[Any, App, _Widget]:
     from trcc.ui.gui.lcd_handler import LCDHandler
 
     app = App(MockPlatform([_SPEC], tmp_path), renderer=QtRenderer())
-    app.attach(0x87AD, 0x70DB)
+    app.connections.attach(0x87AD, 0x70DB)
     assert app.dispatch(ConnectDevice(key=_KEY)).ok
 
     widgets = _Widgets()

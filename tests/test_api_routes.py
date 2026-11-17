@@ -1442,7 +1442,7 @@ def _attach_sku_device(
         key=key, native_resolution=profile.resolution,
     )
     # cast: a stub carrying only what the routes read -- no transport to open
-    trcc.devices[key] = cast(Device, SimpleNamespace(
+    trcc.connections.devices[key] = cast(Device, SimpleNamespace(
         profile=profile,
         needs_keepalive=False,             # every Device answers it (#228)
         # The REAL dataclass, not a namespace carrying two bytes.  The stub

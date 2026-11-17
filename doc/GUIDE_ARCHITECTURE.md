@@ -164,7 +164,7 @@ class ScsiLcd(BaseDevice[ScsiTransport], wire=Wire.SCSI): ...
 ```text
 current_platform()                 sys.platform  -> Platform
   Platform.scan_devices()                        -> list[DeviceInfo]
-    App.attach(vid, pid)
+    Connections.attach(vid, pid)
       DEVICES[info.wire]           Wire enum     -> Device subclass
         Platform.open_transport(wire, ...)       -> Transport
 ```

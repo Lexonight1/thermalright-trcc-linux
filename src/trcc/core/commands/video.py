@@ -118,7 +118,7 @@ class PlayVideo(Command[VideoResult]):
         if why := self._unplayable():
             return self._failed(why)
         try:
-            device = app.get(self.key)
+            device = app.connections.get(self.key)
         except DeviceNotFoundError as e:
             log.warning("PlayVideo.execute: device %s not found: %s",
                         self.key, e)

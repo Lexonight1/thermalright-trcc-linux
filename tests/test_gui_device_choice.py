@@ -28,7 +28,7 @@ def two_panels(tmp_path: Path) -> Iterator[App]:
                             {"type": "lcd", "vid": "87ad", "pid": "70db", "pm": 5,
                              "sub": 1, "resolution": "320x240"}], tmp_path),
               renderer=QtRenderer())
-    app.discover_and_connect()
+    app.connections.discover_and_connect()
     yield app
     app.close()
 

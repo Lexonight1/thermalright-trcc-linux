@@ -91,7 +91,7 @@ def rotatable(tmp_path: Path) -> App:
     tree" -- the two answers a rotation must never confuse.
     """
     app = App(MockPlatform([_SPEC], tmp_path), renderer=QtRenderer())
-    app.attach(_VID, _PID)
+    app.connections.attach(_VID, _PID)
     assert app.dispatch(ConnectDevice(key=_KEY)).ok
     paths = app.platform.paths()
 

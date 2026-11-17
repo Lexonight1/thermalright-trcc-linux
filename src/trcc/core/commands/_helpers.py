@@ -299,7 +299,7 @@ def persist_user_mask_dc(app: App, key: str) -> None:
 def _require_connected_device(app: App, key: str, *, level: int) -> Any:
     """Fetch a connected device by key, or raise.
 
-    Centralises the ``app.get(key) → is_connected check`` pattern that
+    Centralises the ``app.connections.get(key) → is_connected check`` pattern that
     every wire-touching Command must perform.  Returns the device on
     success; otherwise raises one of two errors the caller handles
     differently:
@@ -324,7 +324,7 @@ def _require_connected_device(app: App, key: str, *, level: int) -> Any:
     once capability dispatch lands (see §4 of the SOLID/DRY plan).
     """
     frame_log.debug("_require_connected_device: key=%s", key)
-    device = app.get(key)
+    device = app.connections.get(key)
     if not device.is_connected:
         # DeviceNotConnectedError propagates PAST App.dispatch (no try/except
         # there), so without this the rejected wire command is invisible in the
@@ -344,7 +344,7 @@ def _require_connected_device(app: App, key: str, *, level: int) -> Any:
         # The dispatcher already tried to connect a USES_DEVICE Command's
         # device, so "dispatch ConnectDevice first" is no advice at all when it
         # failed -- the recorded reason is ("permission denied on /dev/sg1").
-        reason = app.connect_issue(key) or "dispatch ConnectDevice first"
+        reason = app.connections.issues.reason(key) or "dispatch ConnectDevice first"
         raise DeviceNotConnectedError(f"{key} not connected — {reason}")
     return device
 

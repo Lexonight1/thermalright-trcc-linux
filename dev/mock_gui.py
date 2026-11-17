@@ -371,13 +371,13 @@ def _auto_connect(app: Any, spec: dict, unit: str = "") -> bool:
     key = format_device_key(vid, pid, unit)
     platform.set_active_reply(vid, pid, pm=pm, sub=sub, fbl=fbl)
     # Firmware quirks are resolved from what a SCAN remembered
-    # (``App._quirks_for`` reads ``_scanned``), and the dev rule is that
+    # (``Connections._quirks_for`` reads ``_scanned``), and the dev rule is that
     # ``DevMockPlatform.scan_devices`` returns nothing so the GUI boots blank.
     # Without this the mock could never take a quirked path at all — which is
     # exactly how a quirk that broke four reporters' panels shipped unseen
     # (#244).  An explicit ``device=`` IS the statement "this device is
     # present", so remember its fingerprint before connecting.
-    app.remember_scan([DeviceInfo(vid=vid, pid=pid, bcd_device=bcd,
+    app.connections.remember_scan([DeviceInfo(vid=vid, pid=pid, bcd_device=bcd,
                                   path=unit or None, unit=unit)])
     result = app.dispatch(ConnectDevice(key=key))
     ok = bool(getattr(result, "ok", False))

@@ -19,6 +19,7 @@ import pytest
 from tests.conftest import FakeCpu, FakePlatform
 from trcc.adapters.sensors.aggregator import BaselineSensors
 from trcc.app import App
+from trcc.services.connections import Connections
 
 
 @pytest.fixture
@@ -41,13 +42,13 @@ def _spy_on_coldplug(monkeypatch) -> list[object]:
     and the test would fail against correct code.
     """
     calls: list[object] = []
-    real = App.discover_and_connect
+    real = Connections.discover_and_connect
 
-    def spy(self: App, on_progress=None) -> None:
+    def spy(self: Connections, on_progress=None) -> None:
         calls.append(on_progress)
         real(self, on_progress)
 
-    monkeypatch.setattr(App, "discover_and_connect", spy)
+    monkeypatch.setattr(Connections, "discover_and_connect", spy)
     return calls
 
 
@@ -78,7 +79,7 @@ def test_a_coldplug_that_already_ran_is_not_repeated(app: App, monkeypatch) -> N
     failure twice."""
     calls = _spy_on_coldplug(monkeypatch)
 
-    app.discover_and_connect()          # the splash worker's call
+    app.connections.discover_and_connect()          # the splash worker's call
     app.start_session()
 
     assert len(calls) == 1, "start_session repeated a coldplug the splash did"

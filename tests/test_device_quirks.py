@@ -392,7 +392,7 @@ def _quirk_app(tmp_path, scanned: bool):
     )
     app = App(platform=platform)
     if scanned:                     # what DiscoverDevices would have cached
-        app.remember_scan([DeviceInfo(vid=0x0416, pid=0x5302, bcd_device=0x0407)])
+        app.connections.remember_scan([DeviceInfo(vid=0x0416, pid=0x5302, bcd_device=0x0407)])
     return app
 
 
@@ -411,11 +411,11 @@ def test_quirks_resolve_on_a_direct_connect_with_no_prior_discovery(
     longer listening — "153600 bytes sent", blank screen (#267).
 
     MUTATION CHECK: drop the enumerate-when-missing branch in
-    ``App._quirks_for`` and this fails — every quirk flag comes back False.
+    ``Connections._quirks_for`` and this fails — every quirk flag comes back False.
     """
     app = _quirk_app(tmp_path, scanned=False)
 
-    quirks = app._quirks_for(0x0416, 0x5302)
+    quirks = app.connections._quirks_for(0x0416, 0x5302)
 
     assert quirks.skip_init, "the SE's init packet reboots it — must be skipped"
     assert quirks.hid_reports and quirks.short_handshake
@@ -438,7 +438,7 @@ def test_a_prior_discovery_is_still_honoured_and_costs_no_rescan(
 
     app.platform.scan_devices = counting_scan
 
-    quirks = app._quirks_for(0x0416, 0x5302)
+    quirks = app.connections._quirks_for(0x0416, 0x5302)
 
     assert quirks.skip_init
     assert scans == 0, "a cached fingerprint must not trigger an enumeration"
@@ -449,7 +449,7 @@ def test_an_unknown_fingerprint_still_yields_no_quirks(tmp_path) -> None:
     the empty default is still the answer for an unlisted fingerprint."""
     app = _quirk_app(tmp_path, scanned=False)
 
-    quirks = app._quirks_for(0x0402, 0x3922)     # a SCSI panel, no quirks
+    quirks = app.connections._quirks_for(0x0402, 0x3922)     # a SCSI panel, no quirks
 
     assert not quirks.skip_init and not quirks.hid_reports
 
@@ -522,7 +522,7 @@ def test_the_quirk_transport_is_tried_only_after_the_ordinary_one_fails(
 def test_the_quirk_transport_is_opened_by_the_platform(tmp_path, monkeypatch) -> None:
     """The override transport comes from the Platform, so a stand-in scripts it.
 
-    MUTATION CHECK: build ``HidApiTransport`` in ``App.attach`` again -> the
+    MUTATION CHECK: build ``HidApiTransport`` in ``Connections.attach`` again -> the
     sentinel below raises.
     """
     import trcc.adapters.device.transport as transport_mod
@@ -541,7 +541,7 @@ def test_the_quirk_transport_is_opened_by_the_platform(tmp_path, monkeypatch) ->
 
     monkeypatch.setattr(app.platform, "open_transport", spy)
 
-    app.attach(0x0416, 0x5302, quirk_transport=True)
+    app.connections.attach(0x0416, 0x5302, quirk_transport=True)
 
     assert asked and asked[-1].get("hid_reports") is True
 
