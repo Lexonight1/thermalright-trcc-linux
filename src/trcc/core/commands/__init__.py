@@ -1,6 +1,8 @@
 """Command bus — user actions as dispatchable objects.
 
-Domain submodules (device / led / theme / system) hold the Commands;
+Domain submodules hold the Commands, one concern each: connection /
+frames / panel / background / video / cast / overlay (an LCD), theme, led,
+modules and system;
 ``_base`` holds the ``Command`` ABC, ``_helpers`` the shared helpers.
 This package re-exports every Command + the base so callers keep
 importing ``from trcc.core.commands import X``.
@@ -11,66 +13,46 @@ from ._base import (
     Command,
     Query,
 )
-from .device import (
-    AddOverlayElement,
-    ApplyMask,
-    BuildPreview,
+from .background import (
+    SetBackground,
+    SetBackgroundMode,
+    SetMediaPlayer,
+    SetOverlayBackground,
+    ShowBackground,
+)
+from .cast import (
     CaptureSourceFrame,
     ClearInset,
     ClearModuleSource,
+    SendScreencastFrame,
+    SetInset,
+    SetScreencastRegion,
+    StartScreencast,
+    StopScreencast,
+)
+from .connection import (
     ConnectDevice,
-    CurrentFrame,
-    DeleteOverlayElement,
-    DeviceCanvas,
     DeviceConnectionIssues,
     DeviceState,
     DisconnectDevice,
     DiscoverDevices,
-    EnableOverlay,
     EnsureConnected,
-    LcdSnapshot,
     ListDevices,
-    PauseVideo,
-    PlaceModule,
-    PlayVideo,
+    ResetDevice,
+)
+from .frames import (
+    BuildPreview,
+    CurrentFrame,
+    DeviceCanvas,
+    LcdSnapshot,
     PreviewSize,
-    RecentColors,
-    RememberColor,
     RenderAndSend,
     RenderDcStandalone,
-    ResetDevice,
-    ResolveOverlay,
-    ResolveThemeDirectories,
-    SeekVideo,
     SendColor,
     SendFrame,
     SendImage,
-    SendScreencastFrame,
-    SetBackground,
-    SetBackgroundMode,
-    SetBrightness,
-    SetFitMode,
-    SetGameMode,
-    SetInset,
-    SetMaskPosition,
-    SetMaskVisible,
-    SetMediaPlayer,
-    SetOrientation,
-    SetOverlayBackground,
-    SetOverlayConfig,
-    SetScreencastRegion,
-    SetSplitMode,
-    ShowBackground,
     SleepDevice,
-    StartScreencast,
-    StopScreencast,
-    StopVideo,
     TickDisplay,
-    TickGameMode,
-    ToggleVideo,
-    UpdateOverlayElement,
-    UploadBootAnimation,
-    VideoStatus,
 )
 from .led import (
     EnableLedTestMode,
@@ -109,6 +91,30 @@ from .modules import (
     SetDeveloperMode,
     SetModuleEnabled,
     UnlockModuleDevices,
+)
+from .overlay import (
+    AddOverlayElement,
+    ApplyMask,
+    DeleteOverlayElement,
+    EnableOverlay,
+    PlaceModule,
+    ResolveOverlay,
+    SetMaskPosition,
+    SetMaskVisible,
+    SetOverlayConfig,
+    UpdateOverlayElement,
+)
+from .panel import (
+    RecentColors,
+    RememberColor,
+    ResolveThemeDirectories,
+    SetBrightness,
+    SetFitMode,
+    SetGameMode,
+    SetOrientation,
+    SetSplitMode,
+    TickGameMode,
+    UploadBootAnimation,
 )
 from .system import (
     AdvanceSlideshow,
@@ -181,6 +187,14 @@ from .theme import (
     StopClipPreview,
     TickClipPreview,
     UploadCustomMask,
+)
+from .video import (
+    PauseVideo,
+    PlayVideo,
+    SeekVideo,
+    StopVideo,
+    ToggleVideo,
+    VideoStatus,
 )
 
 __all__ = [

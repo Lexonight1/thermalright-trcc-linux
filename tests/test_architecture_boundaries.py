@@ -1184,7 +1184,11 @@ _FS_MODULES = frozenset({"shutil", "zipfile", "tarfile", "tempfile"})
 KNOWN_FS_IO: dict[str, int] = {
     "trcc/core/_safe.py": 3,
     "trcc/core/commands/_helpers.py": 7,
-    "trcc/core/commands/device.py": 12,
+    # device.py's 12, split with it on 2026-11-17: the same calls, by concern.
+    "trcc/core/commands/background.py": 3,
+    "trcc/core/commands/frames.py": 3,
+    "trcc/core/commands/overlay.py": 4,
+    "trcc/core/commands/video.py": 2,
     # 32 -> 23.  The file was half-migrated in place: 23 calls already went
     # through ``app.themes`` while 32 went around it.  What moved answered a
     # STORAGE question — writing a theme's manifest and grid tile
@@ -2312,7 +2316,9 @@ def test_path_home_baseline_has_no_slack() -> None:
 # already answers on `OrientationChanged`.  Both its callers were Qt skins
 # re-deciding a rotation the App had just decided, so the Query went with them.
 KNOWN_DIRECT_EXECUTE: dict[str, int] = {
-    "trcc/core/commands/device.py": 5,
+    # device.py's 5, split with it on 2026-11-17: the same sites, by concern.
+    "trcc/core/commands/background.py": 1,
+    "trcc/core/commands/connection.py": 4,
     "trcc/core/commands/theme.py": 6,
 }
 

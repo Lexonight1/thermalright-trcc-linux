@@ -671,7 +671,7 @@ class App(CommandBus, ModuleServices):
         *key* has *module* in a box, it goes in the box instead, and the
         theme -- its video too -- plays on under it."""
         from .core.commands import StopVideo
-        from .core.commands.device import _publish_background
+        from .core.commands._helpers import _publish_background
         from .services.source_driver import InsetDriver, SourceDriver
         if self._placed(key, module) is not None:
             log.info("show_source: %s's module element <- %s (%s, %g fps)", key,
@@ -700,7 +700,7 @@ class App(CommandBus, ModuleServices):
         as the panel's choice, to resume when it comes back.  Where *key*
         has *module* in a box, the box closes instead -- and without
         *keep_choice* it is no longer chosen."""
-        from .core.commands.device import _theme_background_returns
+        from .core.commands.video import _theme_background_returns
         from .services.source_driver import task_key
         if self._placed(key, module) is not None:
             log.info("end_source: %s's module element (%s)", key, module)
@@ -1807,7 +1807,7 @@ class App(CommandBus, ModuleServices):
             # so released before it, the mic and the capture session stayed
             # open with nothing casting (measured 2026-11-04).  Its saved cast
             # stays, for its return.
-            from .core.commands.device import release_unused_cast
+            from .core.commands.cast import release_unused_cast
             release_unused_cast(self)
         self.active_themes.pop(key, None)
         self.held.discard(key)

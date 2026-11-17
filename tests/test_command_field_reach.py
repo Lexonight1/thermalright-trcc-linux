@@ -239,7 +239,7 @@ def test_every_record_is_tagged(pair: tuple[str, str]) -> None:
 #: defect in the Command underneath: re-issuing a live session with
 #: ``audio=False`` persisted the flag and never released the microphone, so
 #: the bars kept drawing after every face turned them off.  See
-#: ``_sync_audio`` in ``core/commands/device.py``.
+#: ``_sync_audio`` in ``core/commands/cast.py``.
 #: 19 -> 18 on 2026-09-29: ``EnsureDaemon`` was DELETED (V5c: every dispatch finds or starts
 #: the App now), not traced — its ('EnsureDaemon', 'api') record went with it.
 #: 18 → 17 on 2026-10-02: the gui stopped dispatching ImportTheme.  It

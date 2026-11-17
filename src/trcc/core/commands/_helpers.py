@@ -10,6 +10,7 @@ from ..errors import (
     DeviceNotConnectedError,
 )
 from ..events import (
+    BackgroundChanged,
     BrightnessChanged,
     GameModeChanged,
     LedColorsChanged,
@@ -781,7 +782,7 @@ def _drive_game_mode(app: App, key: str) -> None:
     gate see it and give the panel back.
     """
     from ...services.game_mode_driver import GameModeTask, task_key
-    from .device import TickGameMode
+    from .panel import TickGameMode
 
     if app.settings.for_device(key).game_enabled:
         if not app.sysinfo.panels:
@@ -1071,3 +1072,19 @@ def fan_slot_pins(panels: list[PanelConfig]) -> dict[str, str]:
              if b.sensor_id and b.sensor_id != slot} if panel is not None else {})
     log.info("fan_slot_pins: %s", pins or "none")
     return pins
+
+
+def _module_title(app: App, module: str | None) -> str:
+    """*module*'s title for the user -- its key if it is not installed, ""
+    for none."""
+    title = (app.modules.manifest(module).title if module and module in app.modules
+             else module or "")
+    log.debug("_module_title: %s -> %r", module, title)
+    return title
+
+
+def _publish_background(app: App, key: str) -> None:
+    """Tell every UI (and the render observer) that *key*'s background changed."""
+    path = app.settings.for_device(key).chosen_file or ""
+    log.debug("_publish_background: %s path=%r", key, path)
+    app.events.publish(BackgroundChanged(key=key, path=path))

@@ -74,6 +74,7 @@ from ._helpers import (
     _drive_slideshow,
     _invalidate_scene,
     _live_sensors,
+    _publish_background,
     _publish_if_disconnect,
     _require_connected_device,
     _resolve_oriented_resolution,
@@ -92,21 +93,11 @@ from ._helpers import (
     user_theme_dirs,
     user_theme_path,
 )
-from .device import (
-    ApplyMask,
-    DeviceCanvas,
-    EnableOverlay,
-    PlayVideo,
-    SetBackground,
-    SetBackgroundMode,
-    SetMaskPosition,
-    SetMediaPlayer,
-    SetOverlayConfig,
-    StartScreencast,
-    StopVideo,
-    _publish_background,
-    _stop_cast,
-)
+from .background import SetBackground, SetBackgroundMode, SetMediaPlayer
+from .cast import StartScreencast, _stop_cast
+from .frames import DeviceCanvas
+from .overlay import ApplyMask, EnableOverlay, SetMaskPosition, SetOverlayConfig
+from .video import PlayVideo, StopVideo
 
 if TYPE_CHECKING:
     from ...app import App

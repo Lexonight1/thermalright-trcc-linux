@@ -1659,7 +1659,7 @@ def test_a_source_that_takes_the_panel_never_flashes_the_old_state(
     """Superseded -- another source chose the panel -- the cast ends and
     nothing old comes back first.  MUTATION CHECK: make ``_end_cast``
     dispatch StopScreencast."""
-    from trcc.core.commands.device import _LIVE_KINDS
+    from trcc.core.commands.cast import _LIVE_KINDS
 
     sent = _recording(casting, monkeypatch)
     stopped: list[Event] = []
@@ -1673,7 +1673,7 @@ def test_a_source_that_takes_the_panel_never_flashes_the_old_state(
 def test_a_capture_gone_for_good_restores_the_panel(
         casting: App, monkeypatch: pytest.MonkeyPatch) -> None:
     """As the user's off: what the panel showed before comes back."""
-    from trcc.core.commands.device import _LIVE_KINDS
+    from trcc.core.commands.cast import _LIVE_KINDS
 
     sent = _recording(casting, monkeypatch)
     _LIVE_KINDS[PanelSource.SCREENCAST].failed(casting, _KEY)
