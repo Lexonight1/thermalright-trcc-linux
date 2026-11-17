@@ -6,7 +6,7 @@ Every abstract contract in the tree: what a new implementation must write, what 
 
 Ordered **cheapest to extend first** — the ports at the top are where this codebase welcomes a contributor, the ones at the bottom are where it does not yet.
 
-95 ports.
+97 ports.
 
 | port | implement | inherit | implementations |
 |---|---|---|---|
@@ -99,12 +99,14 @@ Ordered **cheapest to extend first** — the ports at the top are where this cod
 | [`PackageManager`](#packagemanager) | 7 | 0 | 4 |
 | [`VideoTool`](#videotool) | 8 | 0 | 1 |
 | [`RgbSkin`](#rgbskin) | 9 | 0 | 2 |
+| [`DrawingServices`](#drawingservices) | 10 | 0 | 1 |
+| [`FeedServices`](#feedservices) | 11 | 0 | 1 |
 | [`SensorEnumerator`](#sensorenumerator) | 11 | 13 | 1 |
 | [`BaseOS`](#baseos) | 12 | 19 | 8 |
 | [`Renderer`](#renderer) | 14 | 9 | 1 |
+| [`ResourceServices`](#resourceservices) | 18 | 0 | 1 |
 | [`Platform`](#platform) | 25 | 11 | 8 |
 | [`ContentStore`](#contentstore) | 34 | 0 | 1 |
-| [`ModuleServices`](#moduleservices) | 39 | 0 | 1 |
 
 ---
 
@@ -1595,6 +1597,53 @@ send(plan: 'ApplyPlan') -> Command[Any]
 
 **Implementations (2):** `QtRgbSkin` · `UCRgbSkin`
 
+## DrawingServices
+
+`core/ports/modules.py`
+
+The App's side of what a module draws on a panel -- its background, the box over a theme, a theme's module element -- and of the background kinds themes play through it.  ``ModuleScope``'s panels and background ports, and its switch-off, call these.
+
+**You implement (10):**
+
+```python
+add_background_kind(module: 'str', kind: 'BackgroundKind') -> None
+draws(module: 'str', key: 'str') -> bool
+end_source(key: 'str', keep_choice: 'bool' = False, module: 'str | None' = None) -> None
+panel_keys() -> tuple[str, ...]
+panel_size(key: 'str', module: 'str | None' = None) -> tuple[int, int] | None
+panel_source(key: 'str') -> str | None
+remove_background_kind(prefix: 'str') -> None
+resume_backgrounds(module: 'str') -> None
+show_source(module: 'str', key: 'str', source: 'FrameSource', fps: 'float') -> None
+source(key: 'str', module: 'str | None' = None) -> FrameSource | None
+```
+
+**Implementations (1):** `App`
+
+## FeedServices
+
+`core/ports/modules.py`
+
+The App's side of what flows between a module and the App while it runs: the events it hears and tells, the panels' pictures it watches, the readings it reads and adds, the colours it lights the coolers with.
+
+**You implement (11):**
+
+```python
+add_led_source(module: 'str', source: 'LedSource') -> None
+latest_readings() -> Mapping[str, float] | None
+led_coolers() -> tuple[CoolerLights, ...]
+publish(event: 'Event') -> None
+publish_metric(module: 'str', metric: 'ModuleMetric', value: 'float | None') -> None
+remove_led_source(module: 'str') -> None
+subscribe(event_type: 'type[_E]', handler: 'Callable[[_E], None]') -> None
+unsubscribe(event_type: 'type[_E]', handler: 'Callable[[_E], None]') -> None
+unwatch_frames(handler: 'Callable[[PanelPicture], None]') -> None
+watch_frames(handler: 'Callable[[PanelPicture], None]') -> None
+withdraw_metrics(module: 'str') -> None
+```
+
+**Implementations (1):** `App`
+
 ## SensorEnumerator
 
 `core/ports/sensors.py`
@@ -1676,6 +1725,37 @@ surface_size(surface: 'Any') -> tuple[int, int]
 **You inherit (9):** `bg_fit` · `build_frame` · `draw_spectrum` · `encode_payload` · `encode_png` · `fill_rect` · `get_pixels_rgb` · `list_fonts` · `raw_argb32`
 
 **Implementations (1):** `QtRenderer`
+
+## ResourceServices
+
+`core/ports/modules.py`
+
+The App's side of what a module may borrow: its saved settings and the user's preferences, the sound input, the GPU, files and pictures, lighting hardware, the memory password, the network.  None of it changes what a panel shows.
+
+**You implement (18):**
+
+```python
+data_root() -> Path
+encode_png(frame: 'RawFrame') -> bytes
+fetch(url: 'str', allow: 'Callable[[str], bool]') -> bytes
+fit_png(png: 'bytes', size: 'tuple[int, int]') -> bytes
+gl_surface() -> type[GlSurface] | None
+hardware_ids() -> RgbHardware
+memory_access() -> RamAccess
+module_settings(module: 'str') -> dict[str, Any]
+open_hid(vid: 'int', pid: 'int', report_id: 'int') -> Transport
+panel_settings(module: 'str', key: 'str') -> dict[str, Any]
+preferences() -> Preferences
+save_module_settings(module: 'str', data: 'Mapping[str, Any]') -> None
+save_panel_settings(module: 'str', key: 'str', data: 'Mapping[str, Any]') -> None
+smbuses() -> tuple[SmBus, ...]
+sound_input() -> SoundInput
+sound_problem() -> str
+substitute(cls: '_C') -> _C
+worker_thread() -> AbstractContextManager[None]
+```
+
+**Implementations (1):** `ModuleResources`
 
 ## Platform
 
@@ -1771,56 +1851,4 @@ write_preview(theme_dir: 'Path', png: 'bytes') -> Path
 ```
 
 **Implementations (1):** `FileContentStore`
-
-## ModuleServices
-
-`core/ports/modules.py`
-
-The App's side of every :class:`ModuleHost`: the same calls, each told which module is asking where it matters.  ``ModuleScope`` binds the key, checks the capability, and takes back on switch-off what the module still holds.  The App implements it; a test passes a fake.
-
-**You implement (39):**
-
-```python
-add_background_kind(module: 'str', kind: 'BackgroundKind') -> None
-add_led_source(module: 'str', source: 'LedSource') -> None
-data_root() -> Path
-draws(module: 'str', key: 'str') -> bool
-encode_png(frame: 'RawFrame') -> bytes
-end_source(key: 'str', keep_choice: 'bool' = False, module: 'str | None' = None) -> None
-fetch(url: 'str', allow: 'Callable[[str], bool]') -> bytes
-fit_png(png: 'bytes', size: 'tuple[int, int]') -> bytes
-gl_surface() -> type[GlSurface] | None
-hardware_ids() -> RgbHardware
-latest_readings() -> Mapping[str, float] | None
-led_coolers() -> tuple[CoolerLights, ...]
-memory_access() -> RamAccess
-module_settings(module: 'str') -> dict[str, Any]
-open_hid(vid: 'int', pid: 'int', report_id: 'int') -> Transport
-panel_keys() -> tuple[str, ...]
-panel_settings(module: 'str', key: 'str') -> dict[str, Any]
-panel_size(key: 'str', module: 'str | None' = None) -> tuple[int, int] | None
-panel_source(key: 'str') -> str | None
-preferences() -> Preferences
-publish(event: 'Event') -> None
-publish_metric(module: 'str', metric: 'ModuleMetric', value: 'float | None') -> None
-remove_background_kind(prefix: 'str') -> None
-remove_led_source(module: 'str') -> None
-resume_backgrounds(module: 'str') -> None
-save_module_settings(module: 'str', data: 'Mapping[str, Any]') -> None
-save_panel_settings(module: 'str', key: 'str', data: 'Mapping[str, Any]') -> None
-show_source(module: 'str', key: 'str', source: 'FrameSource', fps: 'float') -> None
-smbuses() -> tuple[SmBus, ...]
-sound_input() -> SoundInput
-sound_problem() -> str
-source(key: 'str', module: 'str | None' = None) -> FrameSource | None
-subscribe(event_type: 'type[_E]', handler: 'Callable[[_E], None]') -> None
-substitute(cls: '_C') -> _C
-unsubscribe(event_type: 'type[_E]', handler: 'Callable[[_E], None]') -> None
-unwatch_frames(handler: 'Callable[[PanelPicture], None]') -> None
-watch_frames(handler: 'Callable[[PanelPicture], None]') -> None
-withdraw_metrics(module: 'str') -> None
-worker_thread() -> AbstractContextManager[None]
-```
-
-**Implementations (1):** `App`
 

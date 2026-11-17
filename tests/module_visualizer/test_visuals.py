@@ -1335,7 +1335,7 @@ def test_a_preview_covers_the_panel_without_stretching(app: App) -> None:
     two = QImage(2, 1, QImage.Format.Format_RGB32)
     two.setPixelColor(0, 0, QColor(255, 0, 0))
     two.setPixelColor(1, 0, QColor(0, 0, 255))
-    fitted = QImage.fromData(app.fit_png(app.renderer.encode_png(two), (4, 4)))
+    fitted = QImage.fromData(app.module_services.resources.fit_png(app.renderer.encode_png(two), (4, 4)))
     assert (fitted.width(), fitted.height()) == (4, 4)
     left, right = fitted.pixelColor(0, 2), fitted.pixelColor(3, 2)
     assert (left.red() > 200 and left.blue() < 60, right.blue() > 200 and right.red() < 60) == (True, True)

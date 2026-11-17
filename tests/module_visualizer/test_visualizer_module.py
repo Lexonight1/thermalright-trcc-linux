@@ -157,7 +157,8 @@ def test_the_snapshot_names_the_module_drawing(app: App) -> None:
 
 def _scope(**fields: Any) -> ModuleScope:
     manifest = ModuleManifest(key="viz", title="Viz", summary="s", **fields)
-    return ModuleScope(cast("ModuleServices", object()), manifest)
+    unused: Any = object()           # these tests never reach the App's side
+    return ModuleScope(ModuleServices(unused, unused, unused), manifest)
 
 
 def test_a_host_offers_only_what_the_manifest_declares() -> None:

@@ -328,7 +328,7 @@ def test_a_module_gives_live_colours_through_lights_and_takes_them_back(
 
     app = App(fake_platform)
     source = _Live(lambda i: (4, 5, 6))
-    scope = ModuleScope(app, ModuleManifest(key="rgb", title="RGB", summary="s",
+    scope = ModuleScope(app.module_services, ModuleManifest(key="rgb", title="RGB", summary="s",
                                             capabilities=("lights",)))
     scope.lights.add_source(source)
     shown = app.live_led_colors(_LED_KEY, 2)
@@ -345,7 +345,7 @@ def test_lights_is_refused_to_a_module_that_did_not_declare_it(
     from trcc.core.models import ModuleManifest
     from trcc.services.modules import ModuleScope
 
-    scope = ModuleScope(App(fake_platform), ModuleManifest(
+    scope = ModuleScope(App(fake_platform).module_services, ModuleManifest(
         key="x", title="X", summary="s", capabilities=("events",)))
 
     with pytest.raises(ModuleUnavailable):

@@ -10,7 +10,6 @@ import dataclasses
 import logging
 import threading
 from collections.abc import Callable, Mapping
-from contextlib import AbstractContextManager
 from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
@@ -60,8 +59,6 @@ from .core.led_models import LedRuntimeState
 from .core.libraries import DeviceLibraries
 from .core.logs import current_origin, per_frame, recurring_warning, sink_for
 from .core.models import (
-    MODULE_FETCH_MAX_BYTES,
-    MODULE_FETCH_TIMEOUT_S,
     Capability,
     CoolerLights,
     HardwareMetrics,
@@ -70,12 +67,9 @@ from .core.models import (
     ModuleMetric,
     PanelPicture,
     PanelSource,
-    Preferences,
-    RawFrame,
     SensorReading,
     Theme,
     WantedModule,
-    Wire,
     is_module_ref,
     oriented_resolution,
 )
@@ -85,20 +79,16 @@ from .core.ports import (
     DataInstallRunner,
     Device,
     Diagnostics,
+    DrawingServices,
+    FeedServices,
     FrameSource,
-    GlSurface,
     LedSource,
     Module,
     ModuleServices,
     Platform,
-    RamAccess,
     Renderer,
-    RgbHardware,
     SendScheduler,
-    SmBus,
-    SoundInput,
     TlsIdentity,
-    Transport,
     VideoExportRunner,
     VideoTool,
 )
@@ -118,6 +108,7 @@ from .services.media import MediaService
 from .services.metrics_loop import MetricsLoop
 from .services.migration import LibraryMigration, ModuleThemeMove
 from .services.module_install import ModuleInstaller
+from .services.module_resources import ModuleResources
 from .services.module_trust import ModuleTrust
 from .services.modules import ModuleRunner, ModuleSpec
 from .services.overlay import OverlayService
@@ -140,7 +131,6 @@ PREVIEW_BACKFILL_THREAD = "trcc-cloud-previews"
 _UNREVIEWED = frozenset({"unsigned", "workspace"})
 
 R = TypeVar("R", bound=Result)
-_C = TypeVar("_C", bound=type)
 
 
 # =========================================================================
@@ -148,7 +138,7 @@ _C = TypeVar("_C", bound=type)
 # =========================================================================
 
 
-class App(CommandBus, ModuleServices):
+class App(CommandBus, DrawingServices, FeedServices):
     """Application hub.
 
     * `platform` — the OS (Linux/Windows/macOS/BSD), DI'd at construction.
@@ -450,6 +440,10 @@ class App(CommandBus, ModuleServices):
         #: Letting this user reach each module's USB devices -- one for the
         #: App: its tiles read it, installing and switching on ask it.
         self.module_devices = platform.module_devices()
+        #: What every module's host reaches: the App draws and feeds it;
+        #: what a module may borrow is a service of its own.
+        self.module_services = ModuleServices(
+            drawing=self, feeds=self, resources=ModuleResources(self))
         self.modules = ModuleRunner(
             {key: self._as_installed(spec) for key, spec in module_catalog.specs(
                 user_root=platform.paths().user_modules_dir(),
@@ -459,7 +453,8 @@ class App(CommandBus, ModuleServices):
             if modules is None else {
                 key: m if isinstance(m, ModuleSpec) else ModuleSpec.of(m)
                 for key, m in modules.items()},
-            host=self, settings=self.settings, devices=self.module_devices)
+            host=self.module_services, settings=self.settings,
+            devices=self.module_devices)
         self.modules.enable_saved()
         self._warn_unsigned_on()
         #: Getting more modules: the signed index, and the user's own folder.
@@ -574,7 +569,7 @@ class App(CommandBus, ModuleServices):
         log.debug("_built_in_module: %s -> %s", key, built_in)
         return built_in
 
-    # ── ModuleServices: what every module's host reaches ───────────────
+    # ── DrawingServices + FeedServices: what every module's host reaches ─
 
     def publish(self, event: Any) -> None:
         """A module tells every UI something happened."""
@@ -810,29 +805,6 @@ class App(CommandBus, ModuleServices):
         log.debug("panel_source: %s -> %s", key, found)
         return found
 
-    def module_settings(self, module: str) -> dict[str, Any]:
-        log.debug("module_settings: %s", module)
-        return self.settings.module_settings(module)
-
-    def save_module_settings(self, module: str, data: Mapping[str, Any]) -> None:
-        log.debug("save_module_settings: %s", module)
-        self.settings.set_module_settings(module, data)
-
-    def panel_settings(self, module: str, key: str) -> dict[str, Any]:
-        log.debug("panel_settings: %s %s", module, key)
-        return self.settings.panel_module_settings(key, module)
-
-    def save_panel_settings(self, module: str, key: str,
-                            data: Mapping[str, Any]) -> None:
-        log.debug("save_panel_settings: %s %s", module, key)
-        self.settings.set_panel_module_settings(key, module, data)
-
-    def preferences(self) -> Preferences:
-        prefs = Preferences(temp_unit=self.settings.app.temp_unit,
-                            language=self.settings.app.language)
-        log.debug("preferences: %s", prefs)
-        return prefs
-
     def add_background_kind(self, module: str, kind: BackgroundKind) -> None:
         """Themes may play, save and resume *kind* -- *module*'s."""
         log.info("add_background_kind: %s draws %s", module, kind.prefix)
@@ -1006,52 +978,6 @@ class App(CommandBus, ModuleServices):
         log.info("resume_box: %s's box resumes %s", key, inset.module)
         kind.resume(key)
 
-    def sound_input(self) -> SoundInput:
-        frame_log.debug("App.sound_input")
-        return self.platform.sound_input()
-
-    def sound_problem(self) -> str:
-        """Why this computer's sound cannot be heard -- "" when it can."""
-        made = type(self.platform).SOUND_INPUT
-        problem = (f"TRCC cannot hear this computer's sound on "
-                   f"{self.platform.distro_name()} yet" if made is None
-                   else made.problem())
-        log.debug("sound_problem: %r", problem)
-        return problem
-
-    def worker_thread(self) -> AbstractContextManager[None]:
-        log.debug("worker_thread")
-        return self.platform.worker_thread_context()
-
-    def gl_surface(self) -> type[GlSurface] | None:
-        surface = type(self.platform).GL_SURFACE
-        log.debug("gl_surface: %s", getattr(surface, "__name__", None))
-        return surface
-
-    def substitute(self, cls: _C) -> _C:
-        frame_log.debug("App.substitute")
-        return self.platform.substitute(cls)
-
-    def data_root(self) -> Path:
-        frame_log.debug("App.data_root")
-        return self.platform.paths().data_dir()
-
-    def encode_png(self, frame: RawFrame) -> bytes:
-        log.debug("encode_png: %dx%d", frame.width, frame.height)
-        return self.renderer.encode_png(self.renderer.from_raw_rgb24(frame))
-
-    def fit_png(self, png: bytes, size: tuple[int, int]) -> bytes:
-        """*png* covering *size*: scaled to fill, centred, the overflow off."""
-        r = self.renderer
-        picture = r.decode_image(png)
-        (pw, ph), (w, h) = r.surface_size(picture), size
-        scale = max(w / pw, h / ph)
-        cw, ch = max(1, round(pw * scale)), max(1, round(ph * scale))
-        log.debug("fit_png: %dx%d -> cover %dx%d, %dx%d shown", pw, ph, cw, ch, w, h)
-        covered = r.resize(picture, cw, ch) if (cw, ch) != (pw, ph) else picture
-        return r.encode_png(r.composite(r.create_surface(w, h, (0, 0, 0)), covered,
-                                        ((w - cw) // 2, (h - ch) // 2)))
-
     def _persist_user_mask_dc(self, event: OverlayChanged) -> None:
         """On any overlay-metric edit (``OverlayChanged``), rewrite an active
         user mask's ``config1.dc`` so its metric placement is editable +
@@ -1202,7 +1128,7 @@ class App(CommandBus, ModuleServices):
         frame_log.debug("App.has_renderer: %s", self._renderer is not None)
         return self._renderer is not None
 
-    # ── what modules see and reach (ModuleServices) ────────────────────────
+    # ── what modules see and reach (FeedServices) ──────────────────────────
 
     def watch_frames(self, handler: Callable[[PanelPicture], None]) -> None:
         """*handler* gets each panel's picture -- the App hears frames only
@@ -1265,32 +1191,6 @@ class App(CommandBus, ModuleServices):
         """Every reading *module* added is gone -- it was switched off."""
         log.info("withdraw_metrics: %s", module)
         self.platform.sensors().withdraw_readings(module)
-
-    def smbuses(self) -> tuple[SmBus, ...]:
-        log.debug("smbuses")
-        return self.platform.smbuses()
-
-    def hardware_ids(self) -> RgbHardware:
-        log.debug("hardware_ids")
-        return self.platform.rgb_hardware()
-
-    def open_hid(self, vid: int, pid: int, report_id: int) -> Transport:
-        log.info("open_hid: %04x:%04x report %#x", vid, pid, report_id)
-        return self.platform.open_transport(Wire.HID, vid, pid, hid_reports=True,
-                                            report_id=report_id)
-
-    def memory_access(self) -> RamAccess:
-        log.debug("memory_access")
-        return self.platform.ram_access()
-
-    def fetch(self, url: str, allow: Callable[[str], bool]) -> bytes:
-        """A module's ``host.network.fetch``: the App's fetcher, every hop
-        asked of *allow*, at most ``MODULE_FETCH_MAX_BYTES``, and only to a
-        public internet address -- never this computer or the local network."""
-        log.info("App.fetch: %s", url)
-        return self.http.fetch(url, timeout_s=MODULE_FETCH_TIMEOUT_S,
-                               max_bytes=MODULE_FETCH_MAX_BYTES, allow=allow,
-                               public_only=True)
 
     def set_renderer(self, renderer: Renderer) -> None:
         """Attach a Renderer (headless modes can defer until needed)."""

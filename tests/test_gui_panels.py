@@ -4675,7 +4675,7 @@ def _weather_on(app: App) -> object:
     from trcc.core.models import ModuleManifest, ModuleMetric
     from trcc.services.modules import ModuleScope
 
-    host = ModuleScope(app, ModuleManifest(
+    host = ModuleScope(app.module_services, ModuleManifest(
         key="weather", title="Weather", summary="s", capabilities=("metrics",),
         metrics=(ModuleMetric("outside", "Outside", "°C", "The air outside"),)))
     host.metrics.publish("outside", 21.0)

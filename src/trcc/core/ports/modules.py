@@ -5,6 +5,7 @@ import logging
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, NoReturn, TypeVar
 
@@ -451,20 +452,11 @@ class ModuleHost(ABC):
         return self._port("network")
 
 
-class ModuleServices(ABC):
-    """The App's side of every :class:`ModuleHost`: the same calls, each told
-    which module is asking where it matters.  ``ModuleScope`` binds the key,
-    checks the capability, and takes back on switch-off what the module still
-    holds.  The App implements it; a test passes a fake."""
-
-    @abstractmethod
-    def publish(self, event: Event) -> None: ...
-
-    @abstractmethod
-    def subscribe(self, event_type: type[_E], handler: Callable[[_E], None]) -> None: ...
-
-    @abstractmethod
-    def unsubscribe(self, event_type: type[_E], handler: Callable[[_E], None]) -> None: ...
+class DrawingServices(ABC):
+    """The App's side of what a module draws on a panel -- its background,
+    the box over a theme, a theme's module element -- and of the background
+    kinds themes play through it.  ``ModuleScope``'s panels and background
+    ports, and its switch-off, call these."""
 
     @abstractmethod
     def panel_keys(self) -> tuple[str, ...]: ...
@@ -498,6 +490,66 @@ class ModuleServices(ABC):
         box over its theme."""
 
     @abstractmethod
+    def add_background_kind(self, module: str, kind: BackgroundKind) -> None: ...
+
+    @abstractmethod
+    def remove_background_kind(self, prefix: str) -> None: ...
+
+    @abstractmethod
+    def resume_backgrounds(self, module: str) -> None:
+        """Module *module* has started: each attached panel whose background
+        is its -- chosen before, or a theme's waiting for it -- draws again."""
+
+
+class FeedServices(ABC):
+    """The App's side of what flows between a module and the App while it
+    runs: the events it hears and tells, the panels' pictures it watches, the
+    readings it reads and adds, the colours it lights the coolers with."""
+
+    @abstractmethod
+    def publish(self, event: Event) -> None: ...
+
+    @abstractmethod
+    def subscribe(self, event_type: type[_E], handler: Callable[[_E], None]) -> None: ...
+
+    @abstractmethod
+    def unsubscribe(self, event_type: type[_E], handler: Callable[[_E], None]) -> None: ...
+
+    @abstractmethod
+    def add_led_source(self, module: str, source: LedSource) -> None: ...
+
+    @abstractmethod
+    def remove_led_source(self, module: str) -> None: ...
+
+    @abstractmethod
+    def led_coolers(self) -> tuple[CoolerLights, ...]: ...
+
+    @abstractmethod
+    def watch_frames(self, handler: Callable[[PanelPicture], None]) -> None: ...
+
+    @abstractmethod
+    def unwatch_frames(self, handler: Callable[[PanelPicture], None]) -> None: ...
+
+    @abstractmethod
+    def latest_readings(self) -> Mapping[str, float] | None: ...
+
+    @abstractmethod
+    def publish_metric(self, module: str, metric: ModuleMetric,
+                       value: float | None) -> None:
+        """*module*'s *metric* reads *value* now (None: no value now)."""
+
+    @abstractmethod
+    def withdraw_metrics(self, module: str) -> None:
+        """Every reading *module* added is gone."""
+
+
+class ResourceServices(ABC):
+    """The App's side of what a module may borrow: its saved settings and the
+    user's preferences, the sound input, the GPU, files and pictures, lighting
+    hardware, the memory password, the network.  None of it changes what a
+    panel shows."""
+
+    @abstractmethod
     def module_settings(self, module: str) -> dict[str, Any]: ...
 
     @abstractmethod
@@ -512,26 +564,6 @@ class ModuleServices(ABC):
 
     @abstractmethod
     def preferences(self) -> Preferences: ...
-
-    @abstractmethod
-    def add_background_kind(self, module: str, kind: BackgroundKind) -> None: ...
-
-    @abstractmethod
-    def add_led_source(self, module: str, source: LedSource) -> None: ...
-
-    @abstractmethod
-    def remove_led_source(self, module: str) -> None: ...
-
-    @abstractmethod
-    def led_coolers(self) -> tuple[CoolerLights, ...]: ...
-
-    @abstractmethod
-    def remove_background_kind(self, prefix: str) -> None: ...
-
-    @abstractmethod
-    def resume_backgrounds(self, module: str) -> None:
-        """Module *module* has started: each attached panel whose background
-        is its -- chosen before, or a theme's waiting for it -- draws again."""
 
     @abstractmethod
     def sound_input(self) -> SoundInput: ...
@@ -558,24 +590,6 @@ class ModuleServices(ABC):
     def fit_png(self, png: bytes, size: tuple[int, int]) -> bytes: ...
 
     @abstractmethod
-    def watch_frames(self, handler: Callable[[PanelPicture], None]) -> None: ...
-
-    @abstractmethod
-    def unwatch_frames(self, handler: Callable[[PanelPicture], None]) -> None: ...
-
-    @abstractmethod
-    def latest_readings(self) -> Mapping[str, float] | None: ...
-
-    @abstractmethod
-    def publish_metric(self, module: str, metric: ModuleMetric,
-                       value: float | None) -> None:
-        """*module*'s *metric* reads *value* now (None: no value now)."""
-
-    @abstractmethod
-    def withdraw_metrics(self, module: str) -> None:
-        """Every reading *module* added is gone."""
-
-    @abstractmethod
     def smbuses(self) -> tuple[SmBus, ...]: ...
 
     @abstractmethod
@@ -591,6 +605,22 @@ class ModuleServices(ABC):
     def fetch(self, url: str, allow: Callable[[str], bool]) -> bytes:
         """*url* through the App's fetcher, every hop asked of *allow*,
         capped at ``MODULE_FETCH_MAX_BYTES`` and ``MODULE_FETCH_TIMEOUT_S``."""
+
+
+@dataclass(frozen=True, slots=True)
+class ModuleServices:
+    """The App's side of every :class:`ModuleHost`: the same calls, each told
+    which module is asking where it matters.  ``ModuleScope`` binds the key,
+    checks the capability, and takes back on switch-off what the module still
+    holds.  The App builds it; a test passes fakes.
+
+    Three narrow ports, not one wide one: each of ``ModuleScope``'s small
+    ports needs exactly one of them.
+    """
+
+    drawing: DrawingServices
+    feeds: FeedServices
+    resources: ResourceServices
 
 
 class Module(ABC):

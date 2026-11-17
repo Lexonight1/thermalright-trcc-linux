@@ -822,7 +822,7 @@ def test_readings_hardware_and_the_password_come_from_the_platform(
     """Each is the Platform's own answer -- a stand-in's scripted twin under
     test, so a module never reaches real hardware.  The HID transport is a
     lighting controller's: HID reports, its report id.  MUTATION CHECK:
-    drop ``hid_reports=True`` from ``App.open_hid``."""
+    drop ``hid_reports=True`` from ``ModuleResources.open_hid``."""
     platform = FakePlatform(tmp_home)
     opened: list[tuple[Any, ...]] = []
 
@@ -879,7 +879,7 @@ def test_the_readings_are_the_last_sweep_and_read_only(tmp_home: Path) -> None:
 
 def test_a_module_draws_in_the_users_unit_and_language(tmp_home: Path) -> None:
     """A weather card says 72°F and "MI" when the overlays above it do.
-    MUTATION CHECK: ``App.preferences`` returning ``"C"``, or the language of
+    MUTATION CHECK: ``ModuleResources.preferences`` returning ``"C"``, or the language of
     a fresh ``AppSettings``, fails here."""
     seen: list[Preferences] = []
 
@@ -1217,7 +1217,7 @@ def _weather(tmp_path: Path) -> tuple[App, Any]:
 
     app = App(MockPlatform([{"vid": "0402", "pid": "3922", "fbl": 100}], tmp_path),
               renderer=QtRenderer())
-    host = ModuleScope(app, ModuleManifest(
+    host = ModuleScope(app.module_services, ModuleManifest(
         key="weather", title="Weather", summary="s", capabilities=("metrics",),
         metrics=(ModuleMetric("outside", "Outside", "°C", "The air outside"),
                  ModuleMetric("wind", "Wind", "km/h", "Wind speed"))))

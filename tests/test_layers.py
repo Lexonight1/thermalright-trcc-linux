@@ -307,7 +307,7 @@ def test_a_module_draws_in_its_box_through_its_own_host_calls(tmp_path: Path) ->
     app = App(MockPlatform([{"type": "lcd", "vid": "87ad", "pid": "70db", "pm": 11,
                              "sub": 5}], tmp_path), renderer=QtRenderer())
     app.connections.discover_and_connect()
-    host = ModuleScope(app, ModuleManifest(key="viz", title="Viz", summary="s",
+    host = ModuleScope(app.module_services, ModuleManifest(key="viz", title="Viz", summary="s",
                                            capabilities=("panels", "background")))
     s = app.settings.for_device(key)
     assert host.panels.size(key) == (854, 480)            # no box: the panel
@@ -362,7 +362,7 @@ def test_letting_the_panel_go_stops_its_box(tmp_path: Path) -> None:
     source = _Alternates()
     app, device, _ = _boxed(tmp_path, _Alternates())
     key = device.info.key
-    host = ModuleScope(app, ModuleManifest(key="viz", title="Viz", summary="s",
+    host = ModuleScope(app.module_services, ModuleManifest(key="viz", title="Viz", summary="s",
                                            capabilities=("panels", "background")))
     host.background.show(key, cast(Any, source), 30)
     assert inset_task_key(key) in live_task_keys(key)
@@ -601,7 +601,7 @@ def _placing_module(tmp_path: Path) -> tuple[Any, Any, Any, str]:
     app = App(MockPlatform([{"vid": "0402", "pid": "3922", "fbl": 100}], tmp_path),
               renderer=QtRenderer())
     app.connections.discover_and_connect()
-    host = ModuleScope(app, ModuleManifest(key="viz", title="Viz", summary="s",
+    host = ModuleScope(app.module_services, ModuleManifest(key="viz", title="Viz", summary="s",
                                            capabilities=("panels", "background")))
 
     class Kind(BackgroundKind):
