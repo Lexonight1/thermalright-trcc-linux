@@ -139,7 +139,7 @@ class StartScreencast(Command[ScreencastResult]):
         ))
         from ...services.source_driver import SourceDriver
 
-        app.add_task(SourceDriver(app, self.key, PanelSource.SCREENCAST,
+        app.senders.add_task(SourceDriver(app, self.key, PanelSource.SCREENCAST,
                                   SCREENCAST_TICK_S))
         return ScreencastResult(
             ok=True, key=self.key, active=True,
@@ -285,7 +285,7 @@ class SendScreencastFrame(Command[ScreencastResult]):
         # on USB.  It waited -- four pipe round trips to TRCCService and four
         # SCSI writes inside every cast turn on Windows (2026-10-20) -- and a
         # failed write already surfaces through the sender's on_failure.
-        if not app.send(self.key, data, wait=False):
+        if not app.senders.send(self.key, data, wait=False):
             frame_log.debug("SendScreencastFrame: %s -- no sender took the frame",
                             self.key)
             return ScreencastResult(ok=False, key=self.key,
@@ -440,7 +440,7 @@ def _stop_cast(app: App, key: str) -> bool:
     casting = (app.settings.for_device(key).screencast_region is not None
                or app.media.live(key, PanelSource.SCREENCAST) is not None)
     log.info("_stop_cast: %s casting=%s", key, casting)
-    app.remove_task(task_key(key, PanelSource.SCREENCAST))
+    app.senders.remove_task(task_key(key, PanelSource.SCREENCAST))
     app.media.close_live(key, PanelSource.SCREENCAST)
     app.settings.set_screencast_region(key, None)
     release_unused_cast(app)
@@ -467,7 +467,7 @@ def _end_quietly(kind: PanelSource, app: App, key: str) -> None:
 
     log.info("_end_quietly: %s %s", key, kind.value)
     app.media.close_live(key, kind)
-    app.remove_task(task_key(key, kind))
+    app.senders.remove_task(task_key(key, kind))
 
 
 def _stream_failed(app: App, key: str) -> None:

@@ -123,7 +123,7 @@ class UploadBootAnimation(Command[BootAnimationResult]):
         try:
             # Hold the wire exclusively — a multi-frame boot-anim upload must
             # not interleave with the send worker's frame/keepalive writes.
-            with app.exclusive_wire(self.key):
+            with app.senders.exclusive_wire(self.key):
                 uploaded = device.send_boot_animation(
                     encoded, list(self.delays_ds),
                 )
@@ -409,7 +409,7 @@ class TickGameMode(Command[GameModeTickResult]):
         data = app.display.build_game_frame(
             info=device.info, theme=app.active_themes.get(self.key),
             sensors=sensors, profile=device.profile)
-        app.send(self.key, data)
+        app.senders.send(self.key, data)
         app.events.publish(FrameSent(
             key=self.key, bytes_sent=len(data),
             surface=app.display.rendered_surface(self.key)))

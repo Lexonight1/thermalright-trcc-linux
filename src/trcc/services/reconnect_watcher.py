@@ -16,7 +16,7 @@ as the panel is away.  Twenty minutes in a VM is ~25 attempts, not ~400.
 **A `SendTask`, like the slideshow and screencast drivers** -- the scheduler
 already gives every task its own thread and a clock tests can tick.  Its key
 is namespaced (``reconnect:``) so registering it never stops the device's own
-sender, and it is deliberately NOT one of the tasks ``App.stop_sender`` tears
+sender, and it is deliberately NOT one of the tasks ``SendWorkers.stop`` tears
 down: releasing the dead device is the first thing a reconnect does.
 
 The connect itself is the App's (``App.try_reconnect``), the same path a

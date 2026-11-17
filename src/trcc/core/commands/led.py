@@ -89,7 +89,7 @@ class SetLedColors(Command[LedColorsResult]):
             global_on=self.global_on,
         )
         try:
-            ok = app.send(self.key, payload)
+            ok = app.senders.send(self.key, payload)
         except TransportError as e:
             app.events.publish(ErrorOccurred(message=str(e), kind="transport",
                                              key=self.key))
@@ -398,7 +398,7 @@ class RenderLed(Command[LedColorsResult]):
             global_on=zoned or settings.global_on,
         )
         try:
-            ok = app.send(self.key, payload)
+            ok = app.senders.send(self.key, payload)
         except TransportError as e:
             app.events.publish(ErrorOccurred(
                 message=str(e), kind="transport", key=self.key,

@@ -578,7 +578,7 @@ def _blink_out(app: App, win: Any, qtbot: Any) -> None:
 
     transport.send_cdb = gone
     transport.open = lambda: False
-    app.send(_A, b"\x00" * 204800)
+    app.senders.send(_A, b"\x00" * 204800)
     qtbot.waitUntil(lambda: _A not in win._handlers, timeout=5000)
 
 

@@ -61,8 +61,8 @@ def _attach_and_connect(app: App, platform: FakePlatform, pm: int) -> None:
     app.get(_LED_KEY).connect()
     # Production connects via ConnectDevice, which starts the send worker;
     # this helper shortcuts the handshake, so start the worker explicitly so
-    # ``app.send`` (the rerouted write path) has a sender to submit to.
-    app.start_sender(_LED_KEY)
+    # ``app.senders.send`` (the rerouted write path) has a sender to submit to.
+    app.senders.start(_LED_KEY)
     # Drop the handshake writes so post-render assertions see only send().
     platform.bulk.writes.clear()
 

@@ -261,7 +261,7 @@ def test_gate_covers_every_settings_only_led_command() -> None:
             # SetLedColors / RenderLed keep their own is_led check;
             # LedSnapshot only reads.
             if ("key" in fields and "app.settings.set_" in source
-                    and "app.send(" not in source):
+                    and "app.senders.send(" not in source):
                 expected.add(obj.__name__)
 
     assert expected == set(_GATED_IDS), (

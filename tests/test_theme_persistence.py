@@ -2908,8 +2908,8 @@ def panel(tmp_path: Path) -> tuple[App, list[bytes]]:
         ]}), encoding="utf-8")
     assert app.dispatch(LoadTheme(key=_TEST_DEVICE_KEY, path=theme)).ok
     sent: list[bytes] = []
-    send = app.send
-    app.send = lambda key, payload, **kw: (
+    send = app.senders.send
+    app.senders.send = lambda key, payload, **kw: (
         sent.append(bytes(payload)), send(key, payload, **kw))[1]
     return app, sent
 

@@ -19,7 +19,7 @@ is testable by ticking a clock instead of sleeping.
 **The key is namespaced**, for the reason the screencast driver learned the hard
 way: ``ThreadSendScheduler.add`` is keyed by ``task.key`` and STOPS an existing
 task with that key, so registering under the bare device key would kill that
-device's ``DeviceSender`` and its keepalives.  ``App.stop_sender`` removes this
+device's ``DeviceSender`` and its keepalives.  ``SendWorkers.stop`` removes this
 key alongside the screencast one, or a disconnected device would keep rotating.
 
 **Why it resolves the name itself.**  ``AdvanceSlideshow`` deliberately returns

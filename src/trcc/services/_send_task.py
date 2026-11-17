@@ -95,7 +95,7 @@ class BaseSendTask(SendTask):
     def run_once(self, now: float) -> float:
         """Do one turn of the work, unless the panel is away.
 
-        A driver outlives a panel that blinks (``App.stop_sender`` leaves it
+        A driver outlives a panel that blinks (``SendWorkers.stop`` leaves it
         running), so while the panel is gone it must cost nothing: no screen
         capture, no theme switched for nobody, no stream read.  It resumes on
         the first turn after the panel is back -- the source never stopped.

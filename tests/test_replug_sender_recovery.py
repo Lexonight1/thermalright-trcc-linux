@@ -35,7 +35,7 @@ def test_a_sender_left_on_a_released_device_is_replaced(app: App) -> None:
 
     ``_on_device_attached`` runs on the hotplug thread, so a burst of `add`
     events can register a sender just after another pass released the device
-    it was built for.  ``start_sender`` then saw a sender already present and
+    it was built for.  ``SendWorkers.start`` then saw a sender already present and
     returned — so the reconnected device never got a worker, and the stale one
     kept writing to a dead handle.
 
@@ -66,8 +66,8 @@ def test_a_healthy_reconnect_keeps_its_sender(app: App) -> None:
     app.dispatch(ConnectDevice(key=_KEY))
     sender = app.senders[_KEY]
 
-    app.start_sender(_KEY)
-    app.start_sender(_KEY)
+    app.senders.start(_KEY)
+    app.senders.start(_KEY)
 
     assert app.senders[_KEY] is sender
 
@@ -105,7 +105,7 @@ def _take_the_panel(app: App) -> None:
 
     transport.send_cdb = gone
     transport.open = lambda: False
-    app.send(_KEY, b"\x00" * 204800)    # the frame that finds out
+    app.senders.send(_KEY, b"\x00" * 204800)    # the frame that finds out
 
 
 def test_a_panel_whose_transport_closed_is_not_connected(app: App) -> None:
@@ -141,7 +141,7 @@ def test_producers_stop_sending_into_a_closed_transport(
         results = [app.dispatch(RenderAndSend(key=_KEY)) for _ in range(20)]
         # Drain: a waited frame runs after anything queued before it.
         with pytest.raises(TransportError):
-            app.send(_KEY, b"\x00" * 204800)
+            app.senders.send(_KEY, b"\x00" * 204800)
 
     assert [r.connected for r in results] == [False] * 20
     refused = [r for r in caplog.records
@@ -166,7 +166,7 @@ def test_a_replug_heals_a_panel_whose_transport_closed(app: App) -> None:
     assert app.devices[_KEY] is not corpse
     assert app.devices[_KEY].is_connected
     assert app.senders[_KEY].device is app.devices[_KEY]
-    assert app.send(_KEY, b"\x00" * 204800) is True
+    assert app.senders.send(_KEY, b"\x00" * 204800) is True
 
 
 # ── The loss is announced once (increment 2) ─────────────────────────────────
@@ -200,9 +200,9 @@ def test_a_lost_panel_is_announced_once(app: App) -> None:
     assert seen == [_KEY]
 
     for _ in range(10):
-        app.send(_KEY, b"\x00" * 204800, wait=False)
+        app.senders.send(_KEY, b"\x00" * 204800, wait=False)
     with pytest.raises(TransportError):
-        app.send(_KEY, b"\x00" * 204800)       # drain the ten
+        app.senders.send(_KEY, b"\x00" * 204800)       # drain the ten
     assert seen == [_KEY]
 
 
@@ -220,7 +220,7 @@ def test_a_fire_and_forget_frame_announces_the_loss(app: App) -> None:
 
     transport.send_cdb = gone
     transport.open = lambda: False
-    app.send(_KEY, b"\x00" * 204800, wait=False)
+    app.senders.send(_KEY, b"\x00" * 204800, wait=False)
 
     deadline = time.monotonic() + 5
     while not seen and time.monotonic() < deadline:
@@ -279,7 +279,7 @@ def test_a_panel_handed_back_without_an_event_is_reconnected(tmp_path: Path) -> 
         raise TransportError("No SCSI device node found for 0402:3922")
 
     app.platform.open_transport = no_node
-    app.send(_KEY, b"\x00" * 204800, wait=False)
+    app.senders.send(_KEY, b"\x00" * 204800, wait=False)
     for now in range(0, 30):                   # the VM keeps it for 30 s
         clock.tick(float(now))
     assert not (_KEY in app.devices and app.devices[_KEY].is_connected)
@@ -373,16 +373,16 @@ def test_a_lost_panel_raises_no_error_event_per_frame(app: App) -> None:
 
     def record(key: str, exc: BaseException | None) -> None:
         failures.append(key)
-        app._on_sender_failure(key, exc)
+        app.senders._on_failure(key, exc)
     sender._on_failure = record
     for _ in range(10):
-        app.send(_KEY, b"\x00" * 204800, wait=False)
+        app.senders.send(_KEY, b"\x00" * 204800, wait=False)
         deadline = time.monotonic() + 2
         while sender._has_pending and time.monotonic() < deadline:
             time.sleep(0.005)
         time.sleep(0.02)
     with pytest.raises(TransportError):
-        app.send(_KEY, b"\x00" * 204800)
+        app.senders.send(_KEY, b"\x00" * 204800)
 
     assert len(failures) >= 5, "precondition: the frames reached the worker"
     assert errors == []

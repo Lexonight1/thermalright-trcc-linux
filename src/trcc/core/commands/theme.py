@@ -650,7 +650,7 @@ class LoadTheme(Command[ThemeResult]):
                 info=device.info, theme=theme, sensors=sensors,
                 profile=device.profile,
             )
-            sent = app.send(self.key, frame)
+            sent = app.senders.send(self.key, frame)
         except (TransportError, Exception) as e:
             app.events.publish(ErrorOccurred(message=str(e), kind="render",
                                              key=self.key))
@@ -2081,7 +2081,7 @@ def show_orientation_theme(app: App, key: str, degrees: int | None = None) -> No
     # hand and switches the slideshow off.  ``_drive_slideshow`` below starts
     # a fresh driver (tested); removing it first closes the window in which
     # the OLD driver ticks during the load -- a race no test can time.
-    app.remove_task(task_key(key))
+    app.senders.remove_task(task_key(key))
     _show_saved_theme(app, key, keep_overrides=degrees is not None,
                       degrees=degrees)
     if visit == "first":

@@ -1437,14 +1437,14 @@ def _count_real_work(app: App, monkeypatch: pytest.MonkeyPatch) -> dict[str, int
     measured instead of a weaker proxy for it.
     """
     n = {"build_frame": 0, "send": 0}
-    _bf, _send = app.display.build_frame, app.send
+    _bf, _send = app.display.build_frame, app.senders.send
     monkeypatch.setattr(
         app.display, "build_frame",
         lambda *a, **k: (n.__setitem__("build_frame", n["build_frame"] + 1),
                          _bf(*a, **k))[1],
     )
     monkeypatch.setattr(
-        app, "send",
+        app.senders, "send",
         lambda *a, **k: (n.__setitem__("send", n["send"] + 1),
                          _send(*a, **k))[1],
     )

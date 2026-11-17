@@ -52,6 +52,7 @@ from trcc.modules.visualizer.core.commands import (
 )
 from trcc.modules.visualizer.core.models import VISUAL_FPS, VisualSpec
 from trcc.modules.visualizer.core.ports import ranked_visuals
+from trcc.services.send_workers import SendWorkers
 from trcc.services.source_driver import cadence_owner, task_key
 
 _E = TypeVar("_E", bound=Event)
@@ -277,7 +278,7 @@ def tasks() -> list[str]:
 def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         tasks: list[str]) -> Iterator[App]:
     monkeypatch.setattr(visualizer_app, "VisualReader", _FakeReader)
-    monkeypatch.setattr(App, "add_task", lambda self, task: tasks.append(task.key))
+    monkeypatch.setattr(SendWorkers, "add_task", lambda self, task: tasks.append(task.key))
     app = App(MockPlatform([_SPEC], tmp_path), renderer=QtRenderer())
     assert app.dispatch(ConnectDevice(key=_KEY)).ok
     show_a_theme(app, _KEY)

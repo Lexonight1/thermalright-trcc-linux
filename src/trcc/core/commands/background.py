@@ -129,7 +129,7 @@ class SetMediaPlayer(Command[MediaPlayerResult]):
         app.settings.set_background(self.key, MediaPlayerBackground(uri))
         app.media.open_stream(self.key, uri, profile.resolution,
                               round(1 / STREAM_TICK_S))
-        app.add_task(SourceDriver(app, self.key, PanelSource.MEDIA, STREAM_TICK_S))
+        app.senders.add_task(SourceDriver(app, self.key, PanelSource.MEDIA, STREAM_TICK_S))
         _publish_background(app, self.key)
         log.info("SetMediaPlayer: %s streaming %s", self.key, uri)
         return MediaPlayerResult(ok=True, key=self.key, uri=uri, playing=True,

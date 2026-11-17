@@ -2286,12 +2286,12 @@ def _tick_path_rates(tmp_path: Path, *, frames: int = 30) -> _TickRun:
     # Force every submit to block until THIS frame is written -- see the
     # docstring: without it the denominator counts frames that never reached
     # the wire.
-    real_send = app.send
+    real_send = app.senders.send
 
     def sync_send(key: str, payload: Any, *, wait: bool = False) -> bool:
         return real_send(key, payload, wait=True)
 
-    app.send = sync_send
+    app.senders.send = sync_send
 
     def tick_once() -> None:
         """Exactly what ``LCDHandler._on_video_tick`` does for an active UI."""
@@ -2365,12 +2365,12 @@ def _cast_path_rates(tmp_path: Path, *, frames: int = 30) -> _TickRun:
     # What StartScreencast stores; starting one would also start the App's own
     # capture driver ticking beside this loop.
     app.settings.set_screencast_region(key, (0, 0, 320, 320, False))
-    real_send = app.send
+    real_send = app.senders.send
 
     def sync_send(key: str, payload: Any, *, wait: bool = False) -> bool:
         return real_send(key, payload, wait=True)
 
-    app.send = sync_send
+    app.senders.send = sync_send
 
     def cast_once() -> None:
         assert app.dispatch(CaptureSourceFrame(key=key, kind=PanelSource.SCREENCAST)).ok
@@ -2602,12 +2602,12 @@ def _sensor_tick_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *,
                     for v in (0xFF000000, 0xFF404040, 0xFF808080)],
             fps=_TICK_FPS,
         )
-    real_send = app.send
+    real_send = app.senders.send
 
     def sync_send(key: str, payload: Any, *, wait: bool = False) -> bool:
         return real_send(key, payload, wait=True)
 
-    app.send = sync_send
+    app.senders.send = sync_send
     sensors: Any = platform.sensors()
 
     def sensor_update() -> None:
@@ -2803,12 +2803,12 @@ def _wire_tick_rates(tmp_path: Path, spec: dict[str, Any], *,
         frames=[_encoded_frame(v) for v in (0xFF000000, 0xFF404040, 0xFF808080)],
         fps=_TICK_FPS,
     )
-    real_send = app.send
+    real_send = app.senders.send
 
     def sync_send(key: str, payload: Any, *, wait: bool = False) -> bool:
         return real_send(key, payload, wait=True)
 
-    app.send = sync_send
+    app.senders.send = sync_send
     transport: Any = app.devices[key]._transport
 
     def wire_writes() -> int:
@@ -2928,12 +2928,12 @@ def _led_tick_rates(tmp_path: Path, pm: int, state: str, *,
 
     # One wire write set per tick, as _tick_path_rates does for the LCD:
     # asynchronous sends supersede each other and would undercount.
-    real_send = app.send
+    real_send = app.senders.send
 
     def sync_send(key: str, payload: Any, *, wait: bool = False) -> bool:
         return real_send(key, payload, wait=True)
 
-    app.send = sync_send
+    app.senders.send = sync_send
 
     for _ in range(5):          # warm-up: first-tick lines are one-shot
         app.led_animation_loop.tick()

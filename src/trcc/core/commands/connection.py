@@ -258,7 +258,7 @@ class ConnectDevice(Command[ConnectResult]):
 
         # Hand the wire to a per-device send worker — it owns every write
         # from here (serialization + Bulk/LY keepalive) until disconnect.
-        app.start_sender(self.key)
+        app.senders.start(self.key)
 
         app.clear_connect_issue(self.key)   # it came up — drop any past failure
         app.events.publish(DeviceConnected(

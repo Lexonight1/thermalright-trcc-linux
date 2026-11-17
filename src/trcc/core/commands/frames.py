@@ -99,7 +99,7 @@ class SendFrame(Command[SendResult]):
                               message=str(e))
         _take_over_panel(app, self.key)
         try:
-            ok = app.send(self.key, self.data)
+            ok = app.senders.send(self.key, self.data)
         except TransportError as e:
             app.events.publish(ErrorOccurred(message=str(e), kind="transport",
                                              key=self.key))
@@ -157,7 +157,7 @@ class SendColor(Command[SendResult]):
                 color=(self.r, self.g, self.b),
                 profile=device.profile,
             )
-            ok = app.send(self.key, frame)
+            ok = app.senders.send(self.key, frame)
         except TransportError as e:
             app.events.publish(ErrorOccurred(
                 message=str(e), kind="transport", key=self.key,
@@ -301,7 +301,7 @@ class SendImage(Command[SendResult]):
             frame = app.display.build_image_frame(
                 info=device.info, path=self.path, profile=device.profile,
             )
-            ok = app.send(self.key, frame)
+            ok = app.senders.send(self.key, frame)
         except TransportError as e:
             app.events.publish(ErrorOccurred(
                 message=str(e), kind="transport", key=self.key,
@@ -379,7 +379,7 @@ class RenderAndSend(Command[RenderResult]):
             # Per-tick hot path (metrics observer, video tick): fire-and-forget
             # so producers never block on USB.  A worker write failure surfaces
             # via the sender's on_failure → DeviceDisconnected (increment 9).
-            ok = app.send(self.key, frame, wait=False)
+            ok = app.senders.send(self.key, frame, wait=False)
         except TransportError as e:
             app.events.publish(ErrorOccurred(
                 message=str(e), kind="transport", key=self.key,

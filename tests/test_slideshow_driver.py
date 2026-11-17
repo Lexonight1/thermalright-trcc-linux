@@ -132,10 +132,10 @@ def test_a_blink_keeps_the_driver(configured: App,
                                   scheduler: SyncSendScheduler) -> None:
     """A wake or a replug drops the WIRE; the slideshow keeps going.
 
-    MUTATION CHECK: remove the driver in ``stop_sender`` again and every wake
+    MUTATION CHECK: remove the driver in ``SendWorkers.stop`` again and every wake
     ends the slideshow for good, as it did until 2026-10-06.
     """
-    configured.stop_sender(_KEY)
+    configured.senders.stop(_KEY)
     assert task_key(_KEY) in scheduler._tasks
 
 
@@ -224,14 +224,14 @@ def _showing(app: App) -> str | None:
 
 
 def _driving(app: App) -> bool:
-    scheduler = app._send_scheduler        # the App's default: real threads
+    scheduler = app.senders._scheduler        # the App's default: real threads
     assert isinstance(scheduler, ThreadSendScheduler)
     return task_key(_KEY) in scheduler._threads
 
 
 def _driver_thread(app: App) -> threading.Thread:
     """The slideshow's own thread -- the only one that rotates."""
-    scheduler = app._send_scheduler
+    scheduler = app.senders._scheduler
     assert isinstance(scheduler, ThreadSendScheduler)
     return scheduler._threads[task_key(_KEY)]._thread
 
@@ -330,7 +330,7 @@ def test_a_module_visual_ends_the_slideshow(tmp_home: Path) -> None:
         # Between rotations, as a user acts: once the driver has recorded what
         # its load put up.  A source landing DURING its load is read as that
         # load's own (``_shown`` reads the sources live, by design).
-        scheduler = app._send_scheduler
+        scheduler = app.senders._scheduler
         assert isinstance(scheduler, ThreadSendScheduler)
         driver = scheduler._threads[task_key(_KEY)]._task
         assert isinstance(driver, SlideshowDriver)

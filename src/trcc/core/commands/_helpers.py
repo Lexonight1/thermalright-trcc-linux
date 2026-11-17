@@ -353,13 +353,13 @@ def _publish_if_disconnect(app: App, key: str, exc: BaseException) -> None:
     """After a Command's ``except TransportError``: announce a lost panel once.
 
     Whether the panel is gone is the device's answer (``is_connected``), not
-    the exception's type -- see :meth:`App.note_lost`, which the send worker's
+    the exception's type -- see ``SendWorkers.note_lost``, which the send worker's
     fire-and-forget failures reach too.  Nothing in the App re-runs discovery
     on ``DeviceDisconnected``; the event tells every window the panel is gone.
     """
     log.debug("_publish_if_disconnect: key=%s exc=%s",
               key, type(exc).__name__)
-    app.note_lost(key)
+    app.senders.note_lost(key)
 
 
 def _invalidate_scene(app: App, key: str) -> None:
@@ -794,10 +794,10 @@ def _drive_game_mode(app: App, key: str) -> None:
                      "row(s), it now reads %r", key, bound, row.sensor_id)
         log.info("_drive_game_mode: %s is on -- watching %r", key,
                  row.sensor_id if row is not None else None)
-        app.add_task(GameModeTask(app, key))
+        app.senders.add_task(GameModeTask(app, key))
         return
     log.info("_drive_game_mode: %s is off -- not watching", key)
-    app.remove_task(task_key(key))
+    app.senders.remove_task(task_key(key))
     if (gate := app.game_gates.get(key)) is not None and gate.engaged:
         app.dispatch(TickGameMode(key=key))
 
@@ -823,10 +823,10 @@ def _drive_slideshow(app: App, key: str) -> None:
 
     if app.settings.for_device(key).slideshow_enabled:
         log.info("_drive_slideshow: %s is on — driving it", key)
-        app.add_task(SlideshowDriver(app, key))
+        app.senders.add_task(SlideshowDriver(app, key))
     else:
         log.info("_drive_slideshow: %s is off — not driving it", key)
-        app.remove_task(task_key(key))
+        app.senders.remove_task(task_key(key))
 
 
 def _autostart_path(app: App) -> str:

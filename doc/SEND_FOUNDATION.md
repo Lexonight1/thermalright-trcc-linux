@@ -58,7 +58,7 @@ and wrong for the panel: an idle SCSI panel drops to its USB-standby screen insi
 device whose firmware holds its frame would override it, and none does.  The
 resend cadence is `Device.keepalive_interval`: 1 s by default, 150 ms
 (`FAST_REVERT_KEEPALIVE_S`, `adapters/device/_base.py`) for `BulkLcd` and
-`LyLcd`, passed to the sender by `App.start_sender`.  `dev/smoke_keepalive.py`
+`LyLcd`, passed to the sender by `SendWorkers.start`.  `dev/smoke_keepalive.py`
 now expects both to resend.
 
 **Phase 1 complete (12/12).** The freeze is fixed; the per-device send-worker actor owns every wire write, serializes by construction, keepalives volatile wires, surfaces failures, and runs uniformly across GUI/CLI/API/daemon.

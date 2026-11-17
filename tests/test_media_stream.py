@@ -40,6 +40,7 @@ from trcc.core.events import ErrorOccurred
 from trcc.core.models import PanelSource, RawFrame, ThemeBackground
 from trcc.core.ports import CaptureNotReady, FrameSource
 from trcc.services.media import MediaService
+from trcc.services.send_workers import SendWorkers
 from trcc.services.source_driver import cadence_owner, task_key
 
 _KEY = "0402:3922"
@@ -100,7 +101,7 @@ def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     # The real threaded scheduler, so a queued send reaches the wire on the
     # sender's thread (``_wire_grows`` waits for it); the stream DRIVER is recorded instead of run, so each test
     # dispatches its own ticks and nothing races it.
-    monkeypatch.setattr(App, "add_task", lambda self, task: tasks.append(task.key))
+    monkeypatch.setattr(SendWorkers, "add_task", lambda self, task: tasks.append(task.key))
     app = App(MockPlatform([_SPEC], tmp_path), renderer=QtRenderer(),
               video_tool=_FakeStreams())
     assert app.dispatch(ConnectDevice(key=_KEY)).ok
@@ -271,13 +272,13 @@ def test_disconnect_ends_the_stream(app: App) -> None:
 def test_a_blink_keeps_the_stream(app: App) -> None:
     """A panel that blinks -- a wake, a replug -- loses its wire, not its source.
 
-    MUTATION CHECK: close the stream in ``stop_sender`` again and every wake
+    MUTATION CHECK: close the stream in ``SendWorkers.stop`` again and every wake
     ends the stream for good, as it did until 2026-10-06.
     """
     app.dispatch(SetMediaPlayer(key=_KEY, uri=_URL))
     reader = _reader(app)
 
-    app.stop_sender(_KEY)
+    app.senders.stop(_KEY)
 
     assert _reader(app) is reader and not reader.closed
 
@@ -553,7 +554,7 @@ def test_the_cli_text_says_what_is_showing(
 
     fake_web_streams(monkeypatch)
     monkeypatch.setattr(toolchain, "present", lambda tool: True)
-    monkeypatch.setattr(App, "add_task", lambda self, task: None)
+    monkeypatch.setattr(SendWorkers, "add_task", lambda self, task: None)
     _ctx.set_platform(MockPlatform([_SPEC], tmp_path))
     _ctx.set_renderer(_CliRenderer())
     try:

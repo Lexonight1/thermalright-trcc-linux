@@ -196,7 +196,7 @@ def test_a_warframe_se_that_left_the_bus_is_announced_lost(
 
     app.get(_407_KEY)._transport.write = gone
     with pytest.raises(DeviceDisconnectedError):
-        app.send(_407_KEY, b"\x00" * 153600)
+        app.senders.send(_407_KEY, b"\x00" * 153600)
 
     assert seen == [DeviceDisconnected(key=_407_KEY)]
     assert not app.get(_407_KEY).is_connected

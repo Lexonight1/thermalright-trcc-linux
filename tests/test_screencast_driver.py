@@ -266,7 +266,7 @@ def test_driving_does_not_evict_the_device_sender(
     casting: App, scheduler: SyncSendScheduler,
 ) -> None:
     """The same trap, proved through the scheduler rather than by inspection."""
-    casting.start_sender(_KEY)
+    casting.senders.start(_KEY)
     assert _KEY in scheduler._tasks
 
     assert casting.dispatch(StartScreencast(key=_KEY, **_REGION)).ok
@@ -370,13 +370,13 @@ def test_a_cast_frame_is_queued_not_waited_for(
 
     MUTATION CHECK: send with the default ``wait=True`` -- this fails."""
     waits: list[bool] = []
-    real = casting.send
+    real = casting.senders.send
 
     def spy(key: str, payload: object, *, wait: bool = True) -> bool:
         waits.append(wait)
         return real(key, payload, wait=wait)
 
-    monkeypatch.setattr(casting, "send", spy)
+    monkeypatch.setattr(casting.senders, "send", spy)
 
     assert casting.dispatch(CaptureSourceFrame(key=_KEY, kind=PanelSource.SCREENCAST)).ok
     assert waits == [False]
@@ -488,10 +488,10 @@ def test_a_pushed_picture_is_not_painted_over_by_the_cast(casting: App) -> None:
 def test_a_blink_keeps_the_cast(casting: App, scheduler: SyncSendScheduler) -> None:
     """A wake or a replug drops the WIRE; the cast keeps going.
 
-    MUTATION CHECK: remove the driver in ``stop_sender`` again and every wake
+    MUTATION CHECK: remove the driver in ``SendWorkers.stop`` again and every wake
     freezes the panel on its last frame while every window says "casting".
     """
-    casting.stop_sender(_KEY)
+    casting.senders.stop(_KEY)
     assert task_key(_KEY) in scheduler._tasks
 
 
@@ -828,7 +828,7 @@ def threaded(tmp_home: Path, monkeypatch: pytest.MonkeyPatch):
 
 
 def _driving(app: App) -> bool:
-    scheduler = app._send_scheduler
+    scheduler = app.senders._scheduler
     assert isinstance(scheduler, ThreadSendScheduler)
     return task_key(_KEY) in scheduler._threads
 

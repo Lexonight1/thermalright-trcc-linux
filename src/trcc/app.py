@@ -10,7 +10,7 @@ import dataclasses
 import logging
 import threading
 from collections.abc import Callable, Mapping
-from contextlib import AbstractContextManager, nullcontext
+from contextlib import AbstractContextManager
 from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
@@ -39,8 +39,6 @@ from .core.events import (
     DeviceAttached,
     DeviceConnected,
     DeviceDetached,
-    DeviceDisconnected,
-    ErrorOccurred,
     Event,
     EventBus,
     FitModeChanged,
@@ -104,7 +102,6 @@ from .core.ports import (
     Renderer,
     RgbHardware,
     SendScheduler,
-    SendTask,
     SmBus,
     SoundInput,
     TlsIdentity,
@@ -119,7 +116,6 @@ from .services.audio import AudioCapture
 from .services.background import BackgroundSlot
 from .services.clip_preview import ClipPreviews
 from .services.cloud_theme import CloudThemeService
-from .services.device_sender import DeviceSender
 from .services.display import DisplayService
 from .services.first_run import FirstRunService
 from .services.game_mode import GameModeGate
@@ -134,6 +130,7 @@ from .services.modules import ModuleRunner, ModuleSpec
 from .services.overlay import OverlayService
 from .services.quickstart import QuickstartService
 from .services.reconnect_watcher import ReconnectWatcher
+from .services.send_workers import SendWorkers
 from .services.settings import Settings
 from .services.slideshow import SlideshowService
 from .services.update_watch import UpdateWatch
@@ -306,17 +303,13 @@ class App(CommandBus, ModuleServices):
         # bar.  Started by ``StartScreencast``, stopped by ``StopScreencast``
         # once no device still wants it.
         self.audio = AudioCapture()
-        # Per-device send workers (actors) — one owns each device's wire,
+        # Per-device send workers (``SendWorkers``) — one owns each device's wire,
         # serializing every write + keepalive-resending volatile (Bulk/LY)
         # firmware (absorbing the former KeepaliveService cache).  Created on
         # connect, dropped on disconnect.  The
         # scheduler (execution) is injected so tests drive it deterministically
         # (``SyncSendScheduler``); production defaults to a thread per device.
         # See ``doc/SEND_FOUNDATION.md``.
-        self.senders: dict[str, DeviceSender] = {}
-        # Panels a send found unusable since their last connect -- so the loss
-        # is announced ONCE, however many frames were still in flight.
-        self._lost: set[str] = set()
         # Panels worth waiting for: every one a scan found or that connected,
         # minus one the user let go (DisconnectDevice).  A permanent failure --
         # a denied open, a missing library -- is not retried (``_unretryable``):
@@ -333,7 +326,11 @@ class App(CommandBus, ModuleServices):
         if send_scheduler is None:
             from .adapters.infra.send_scheduler import ThreadSendScheduler
             send_scheduler = ThreadSendScheduler()
-        self._send_scheduler: SendScheduler = send_scheduler
+        # Reconnecting is the App's: a worker taking a panel's wire makes the
+        # panel worth waiting for, and a panel its sends lost is watched for.
+        self.senders = SendWorkers(send_scheduler, self.devices, self.events,
+                                   on_started=self._note_connected,
+                                   on_lost=self.watch_for_return)
         # One-time library migration: early cutover builds saved user
         # content directly under user_content_dir (`theme{w}{h}`, `web`);
         # the current layout roots it under `data/` (mirroring the shipped
@@ -677,20 +674,20 @@ class App(CommandBus, ModuleServices):
             log.info("show_source: %s's module element <- %s (%s, %g fps)", key,
                      source.name, module, fps)
             self.media.open_element(key, source)
-            self.add_task(InsetDriver(self, key, 1.0 / fps))
+            self.senders.add_task(InsetDriver(self, key, 1.0 / fps))
             return
         if self._box(key, module) is not None:
             log.info("show_source: %s's box <- %s (%s, %g fps)", key,
                      source.name, module, fps)
             self.media.open_inset(key, source)
-            self.add_task(InsetDriver(self, key, 1.0 / fps))
+            self.senders.add_task(InsetDriver(self, key, 1.0 / fps))
             return
         log.info("show_source: %s <- %s (%s, %g fps)", key, source.name,
                  module, fps)
         self.dispatch(StopVideo(key=key, keep_override=True))   # the module is next
         self.settings.set_background(key, ModuleBackground(module))
         self.media.open_live(key, PanelSource.MODULE, source)
-        self.add_task(SourceDriver(self, key, PanelSource.MODULE, 1.0 / fps))
+        self.senders.add_task(SourceDriver(self, key, PanelSource.MODULE, 1.0 / fps))
         _publish_background(self, key)
 
     def end_source(self, key: str, keep_choice: bool = False,
@@ -718,7 +715,7 @@ class App(CommandBus, ModuleServices):
             return
         log.info("end_source: %s keep_choice=%s", key, keep_choice)
         self.media.close_live(key, PanelSource.MODULE)
-        self.remove_task(task_key(key, PanelSource.MODULE))
+        self.senders.remove_task(task_key(key, PanelSource.MODULE))
         if not keep_choice:
             self.settings.end_background(key, ModuleBackground)
         _theme_background_returns(self, key)
@@ -770,7 +767,7 @@ class App(CommandBus, ModuleServices):
         from .services.source_driver import inset_task_key
         if self.media.inset(key) is None and self.media.element(key) is None:
             log.debug("_end_picture_driver: %s", key)
-            self.remove_task(inset_task_key(key))
+            self.senders.remove_task(inset_task_key(key))
 
     def _on_layout_changed(self, event: OverlayChanged | MaskApplied) -> None:
         log.debug("_on_layout_changed: %s", event)
@@ -827,7 +824,7 @@ class App(CommandBus, ModuleServices):
         drawer, kind = owner
         if self.panel_source(key) == drawer:
             self.media.close_live(key, PanelSource.MODULE)
-            self.remove_task(task_key(key, PanelSource.MODULE))
+            self.senders.remove_task(task_key(key, PanelSource.MODULE))
         if (inset := self.settings.for_device(key).inset) is not None \
                 and inset.module == drawer:
             self.media.close_inset(key)
@@ -1117,7 +1114,7 @@ class App(CommandBus, ModuleServices):
         Sender first, then close, matching :meth:`detach` — otherwise an
         in-flight write races the disconnect.
         """
-        self.stop_sender(key)
+        self.senders.stop(key)
         device = self.devices.pop(key, None)
         if device is None:
             return
@@ -1265,6 +1262,13 @@ class App(CommandBus, ModuleServices):
         log.debug("try_reconnect: %s -> %s", key, connected)
         return connected
 
+    def _note_connected(self, key: str) -> None:
+        """A send worker took *key*'s wire: the panel is worth waiting for,
+        and has been connected -- what picks a reconnect's cadence."""
+        log.debug("_note_connected: %s", key)
+        self._wanted.add(key)
+        self._was_connected.add(key)
+
     def watch_for_return(self, key: str) -> None:
         """Keep retrying *key* until it connects (see ``ReconnectWatcher``)."""
         if key not in self._wanted or key in self._unretryable:
@@ -1275,7 +1279,7 @@ class App(CommandBus, ModuleServices):
         watcher = self._watchers.get(key)
         if watcher is None:
             watcher = self._watchers[key] = ReconnectWatcher(self, key)
-            self.add_task(watcher)
+            self.senders.add_task(watcher)
         watcher.arm(slow=key not in self._was_connected)
 
     def stop_watching(self, key: str, *, forget: bool = False) -> None:
@@ -1348,7 +1352,7 @@ class App(CommandBus, ModuleServices):
                     continue
                 log.info("_on_system_resumed: %s — stale transport after "
                          "suspend, stop sender + reopen", key)
-                self.stop_sender(key)
+                self.senders.stop(key)
                 if old is not None:
                     try:
                         old.disconnect()
@@ -1793,12 +1797,12 @@ class App(CommandBus, ModuleServices):
         """Disconnect and drop a device.  Frees the scene cache + active theme."""
         log.info("detach: key=%s", key)
         self.clear_connect_issue(key)
-        self._lost.discard(key)
+        self.senders.forget_lost(key)
         was_casting = self.settings.for_device(key).screencast_region is not None
         # Stop the send worker BEFORE closing the transport so no in-flight
         # write races the disconnect (the scheduler joins the thread).
         self.stop_sources(key)
-        self.stop_sender(key)
+        self.senders.stop(key)
         device = self.devices.pop(key, None)
         if device is not None:
             device.disconnect()
@@ -1963,124 +1967,11 @@ class App(CommandBus, ModuleServices):
                 log.exception("close: SleepDevice raised for %s", key)
         for key in list(self.devices):
             self.detach(key)
-        self._send_scheduler.shutdown()
+        self.senders.shutdown()
         self.data_install_runner.shutdown()
         self.video_export_runner.shutdown()
 
     # ── Send workers ──────────────────────────────────────────────────
-
-    def start_sender(self, key: str) -> None:
-        """Create + start the per-device send worker (idempotent).
-
-        Called after a successful ``ConnectDevice`` handshake.  The worker
-        owns the device's wire from here until ``stop_sender``.
-        """
-        device = self.devices.get(key)
-        if device is None:
-            log.warning("start_sender: %s not attached", key)
-            return
-        existing = self.senders.get(key)
-        if existing is not None:
-            if existing.device is device:
-                return
-            # A sender for a device we no longer hold.  An unstable replug
-            # produces several `add` events in a row, and this method runs on
-            # the hotplug thread: one pass can register a sender just after
-            # another has released the device it was built for.  Treating
-            # "a sender exists" as "the right sender exists" then wedged the
-            # panel permanently — the stale worker logged `send() called
-            # before connect()` thousands of times while the freshly
-            # reconnected device never got a worker at all, because this
-            # returned early.  Only killing the process recovered it (#254).
-            log.warning(
-                "start_sender: %s has a sender bound to a released device — "
-                "replacing it (unstable replug)", key,
-            )
-            self.stop_sender(key)
-        sender = DeviceSender(
-            device, volatile=device.needs_keepalive,
-            keepalive_interval=device.keepalive_interval,
-            on_failure=self._on_sender_failure,
-        )
-        self._lost.discard(key)
-        self._wanted.add(key)
-        self._was_connected.add(key)
-        self.senders[key] = sender
-        self._send_scheduler.add(sender)
-        log.info("start_sender: %s volatile=%s interval=%.3fs", key,
-                 device.needs_keepalive, device.keepalive_interval)
-
-    def _on_sender_failure(self, key: str, exc: BaseException | None) -> None:
-        """A worker's fire-and-forget write failed — publish the same events a
-        Command's ``except TransportError`` would (the producer that submitted
-        it isn't waiting, so the sender routes the failure here)."""
-        if exc is None:
-            log.debug("_on_sender_failure: %s write returned False", key)
-        elif key in self._lost:
-            # Every window was told when it was lost; an error per frame
-            # after that is the same news on repeat.
-            frame_log.debug("_on_sender_failure: %s still lost: %s", key, exc)
-        else:
-            self.events.publish(ErrorOccurred(
-                message=str(exc), kind="transport", key=key,
-            ))
-        # Both: the frame that finds a re-open impossible RETURNS False, and
-        # since producers stop at the next one, it is the only one that will.
-        self.note_lost(key)
-
-    def note_lost(self, key: str) -> None:
-        """A send just failed on *key* -- if its panel is now unusable, say so ONCE.
-
-        The device decides, not the exception: a panel closes its own transport
-        both at the recovery threshold (``DeviceDisconnectedError``) and when a
-        ``_reconnect`` cannot re-open (a plain ``TransportError``, every frame
-        after).  Keying on the exception type missed the second for good, so
-        on 2026-10-06 no window was ever told the panel had gone.
-        """
-        device = self.devices.get(key)
-        if device is None or device.is_connected or key in self._lost:
-            log.debug("note_lost: %s — nothing new (attached=%s lost=%s)",
-                      key, device is not None, key in self._lost)
-            return
-        self._lost.add(key)
-        log.warning("note_lost: %s lost its connection", key)
-        self.events.publish(DeviceDisconnected(key=key))
-        self.watch_for_return(key)
-
-    def add_task(self, task: SendTask) -> None:
-        """Drive *task* on the shared scheduler.
-
-        The scheduler is not device-senders-only: its contract is
-        ``key``/``wait``/``wake``/``run_once``, which is a periodic task and
-        says nothing about writing. This is the seam for anything else that
-        needs a cadence without owning a thread — the screencast driver is the
-        first. Such a task MUST use a namespaced key: the scheduler evicts by
-        key, so a bare device key would stop that device's own sender.
-        """
-        log.info("add_task: %s", task.key)
-        self._send_scheduler.add(task)
-
-    def remove_task(self, key: str) -> None:
-        """Stop driving the task registered under *key* (idempotent)."""
-        log.info("remove_task: %s", key)
-        self._send_scheduler.remove(key)
-
-    def stop_sender(self, key: str) -> None:
-        """Stop + drop the send worker for *key* (idempotent) -- the WIRE only.
-
-        What plays on the panel is :meth:`stop_sources`.  A panel that blinks
-        -- a wake, a replug, a VM taking it -- loses its wire and keeps its
-        source, the way a monitor does: this used to drop the screencast,
-        slideshow and stream drivers too, and since a reconnect restores
-        nothing a panel still has a theme for, every wake ended a running
-        cast, slideshow or stream for good (measured 2026-10-06).
-        """
-        sender = self.senders.pop(key, None)
-        if sender is None:
-            log.debug("stop_sender: %s has no sender", key)
-            return
-        log.info("stop_sender: %s", key)
-        self._send_scheduler.remove(key)
 
     def game_engaged(self, key: str) -> bool:
         """Whether game mode holds *key*'s panel -- the C#'s ``myCpuHigh``.
@@ -2100,7 +1991,7 @@ class App(CommandBus, ModuleServices):
         module source and game mode.
 
         Only for letting the panel go (``detach``: a disconnect, quitting),
-        never for a blink -- see :meth:`stop_sender`.  While the panel is away
+        never for a blink -- see ``SendWorkers.stop``.  While the panel is away
         the drivers wait (``BaseSendTask``), so a lost panel costs no capture.
         The namespacing exists because the scheduler evicts by key and would
         otherwise kill the device's own sender; it is also why each removal is
@@ -2112,10 +2003,8 @@ class App(CommandBus, ModuleServices):
 
         log.info("stop_sources: %s", key)
         # Every kind of live picture's driver, from the one list of kinds.
-        for live in live_task_keys(key):
-            self._send_scheduler.remove(live)
-        self._send_scheduler.remove(slideshow_task(key))
-        self._send_scheduler.remove(game_task(key))
+        self.senders.drop_tasks([*live_task_keys(key), slideshow_task(key),
+                                 game_task(key)])
         self.game_gates.pop(key, None)
         # The panel's live picture, whichever it is -- its choice
         # (``background``, ``screencast_region``) stays
@@ -2123,38 +2012,6 @@ class App(CommandBus, ModuleServices):
         self.media.close_live(key)
         self.media.close_inset(key)
         self.media.close_element(key)
-
-    def send(self, key: str, payload: Any, *, wait: bool = True) -> bool:
-        """Submit a frame to a device's send worker.
-
-        The single funnel for every wire write.  ``wait=True`` (default)
-        blocks for the device's success bool — one-shot CLI/API sends;
-        ``wait=False`` is fire-and-forget for the per-frame hot path.
-        """
-        sender = self.senders.get(key)
-        if sender is None:
-            log.warning("send: no sender for %s (not connected?)", key)
-            return False
-        if not wait:
-            return sender.submit(payload, wait=False)   # failures: on_failure
-        try:
-            ok = sender.submit(payload, wait=True)
-        except TransportError:
-            self.note_lost(key)
-            raise
-        if not ok:
-            self.note_lost(key)
-        return ok
-
-    def exclusive_wire(self, key: str) -> AbstractContextManager[None]:
-        """Context manager holding a device's wire exclusively for a
-        multi-frame upload (boot animation), so the worker's frame/keepalive
-        writes can't interleave.  ``nullcontext`` when there's no sender."""
-        sender = self.senders.get(key)
-        if sender is None:
-            log.debug("exclusive_wire: no sender for %s — nullcontext", key)
-            return nullcontext()
-        return sender.exclusive()
 
     # ── Coldplug ──────────────────────────────────────────────────────
 

@@ -240,13 +240,13 @@ def _png(tmp_path: Path, name: str, rgb: tuple[int, int, int]) -> Path:
 def _wire(app: App, monkeypatch: pytest.MonkeyPatch) -> list[bytes]:
     """Every frame the app writes from here on."""
     sent: list[bytes] = []
-    real = app.send
+    real = app.senders.send
 
     def spy(key: str, payload: Any, **kw: Any) -> bool:
         sent.append(bytes(payload))
         return real(key, payload, **kw)
 
-    monkeypatch.setattr(app, "send", spy)
+    monkeypatch.setattr(app.senders, "send", spy)
     return sent
 
 
@@ -318,7 +318,7 @@ def test_a_change_made_while_the_panel_is_lost_shows_in_the_preview(
     assert app.dispatch(RenderAndSend(key=_KEY)).ok
     device = app.devices[_KEY]
     device._transport.close()             # the cable is pulled
-    app.note_lost(_KEY)
+    app.senders.note_lost(_KEY)
     assert not device.is_connected
     assert not app.dispatch(RenderAndSend(key=_KEY)).ok, "precondition: lost"
 
@@ -489,8 +489,8 @@ def test_led_colours_hold_against_the_sensor_tick_and_the_animation(
     assert led_app.dispatch(SetLedColors(
         key=_LED_KEY, colors=[(0, 0, 255)] * 4)).ok
     sent: list[Any] = []
-    real = led_app.send
-    monkeypatch.setattr(led_app, "send", lambda key, payload, **kw: (
+    real = led_app.senders.send
+    monkeypatch.setattr(led_app.senders, "send", lambda key, payload, **kw: (
         sent.append(payload), real(key, payload, **kw))[1])
 
     led_app.events.publish(SensorsUpdated(readings={}))
