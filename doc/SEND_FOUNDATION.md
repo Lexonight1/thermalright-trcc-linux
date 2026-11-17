@@ -54,7 +54,7 @@ the latest-wins slot.
 **2026-10-18: SCSI is volatile too.** The "SCSI +0" above was correct for the code
 and wrong for the panel: an idle SCSI panel drops to its USB-standby screen inside
 ~30 s (0402:3922, on glass), and the C# re-sends every ~150 ms.  The base
-`Device.needs_keepalive` now returns True for every device (`core/ports.py`); a
+`Device.needs_keepalive` now returns True for every device (`core/ports/device.py`); a
 device whose firmware holds its frame would override it, and none does.  The
 resend cadence is `Device.keepalive_interval`: 1 s by default, 150 ms
 (`FAST_REVERT_KEEPALIVE_S`, `adapters/device/_base.py`) for `BulkLcd` and

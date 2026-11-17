@@ -69,7 +69,7 @@ Shared terminology so everyone uses the same names.
 ## Directories
 | Term | Meaning |
 |------|---------|
-| **`Paths`** | ABC in `core/ports.py` — every location below is one of its methods. Each `Platform` returns its concrete `Paths`; the examples are Linux's |
+| **`Paths`** | ABC in `core/ports/paths.py` — every location below is one of its methods. Each `Platform` returns its concrete `Paths`; the examples are Linux's |
 | **`config_dir()`** | Application config (`~/.trcc/`) — `trcc.json` (settings, `CONFIG_FILE` in `services/settings.py`), `trcc.log`, TLS certs, LED probe cache |
 | **`data_dir()`** | `config_dir()/data` (`~/.trcc/data/`) — program/cloud content downloaded at runtime |
 | **`user_content_dir()`** | `~/.trcc-user/` — what the user authored |
@@ -96,4 +96,4 @@ Shared terminology so everyone uses the same names.
 | **services/** | Core hexagon — pure Python business logic, no framework deps. Strict DI — RuntimeError if deps not injected. |
 | **Composition root** | `_boot.trcc()` returns the App every UI dispatches on — an `AppProxy` to the shared App, or an in-process `App` when `_boot._local_reason` names a reason. `App` (`app.py`) builds the services with their adapters and owns the one Command bus |
 | **Strict DI** | Service and device constructors raise `RuntimeError` if required adapter dependencies are missing. No lazy fallback imports. No deferred adapter imports in core/. |
-| **Platform** | ABC in `core/ports.py`; per-OS subclass in `adapters/system/`, picked by `current_platform()`. Its `paths()` returns the OS's `Paths` (see Directories) |
+| **Platform** | ABC in `core/ports/platform.py`; per-OS subclass in `adapters/system/`, picked by `current_platform()`. Its `paths()` returns the OS's `Paths` (see Directories) |

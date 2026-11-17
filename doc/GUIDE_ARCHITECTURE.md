@@ -38,7 +38,7 @@ imports no adapter, ever.
 | Path | What lives there |
 |---|---|
 | `core/models.py` | domain data — enums, VID/PID types, constants. No logic, no I/O. |
-| `core/ports.py` | the ABCs: `Platform`, `Renderer`, `Paths`, `Device` transports, `SensorEnumerator`, … See [`REFERENCE_PORTS.md`](REFERENCE_PORTS.md). |
+| `core/ports/` | the ABCs, one module per port family: `Platform`, `Renderer`, `Paths`, `Device` transports, `SensorEnumerator`, … See [`REFERENCE_PORTS.md`](REFERENCE_PORTS.md). |
 | `core/commands/` | every Command and Query. One file per domain; `__init__.py` re-exports them all. |
 | `core/results.py` | every Result dataclass. All carry `ok` and `message`. |
 | `core/events.py` | the `Event` hierarchy and `EventBus`. |
@@ -182,7 +182,7 @@ changes.
 `DisplayService` orchestrates rendering: composite background and mask, draw
 overlay elements, apply brightness and split, then hand the frame to the device.
 The pure pieces it reuses (`bg_fit`, `encode_payload`) are concrete methods on
-the `Renderer` port in `core/ports.py`.
+the `Renderer` port in `core/ports/render.py`.
 
 Geometry is per-device and rotation-aware: the canvas, the rotation and the
 theme/mask directories all derive from the device's profile and its orientation

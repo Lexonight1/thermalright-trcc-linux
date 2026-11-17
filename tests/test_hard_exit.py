@@ -104,8 +104,8 @@ def test_the_qtgui_launcher_resolves_this_host_and_reaps(
 
 def test_posix_ends_with_os_exit(monkeypatch: pytest.MonkeyPatch) -> None:
     from trcc.adapters.system.linux import LinuxOS
-    from trcc.core import ports
-    _no_os_exit(monkeypatch, ports)
+    from trcc.core.ports import platform as platform_port
+    _no_os_exit(monkeypatch, platform_port)
     with pytest.raises(_Exited) as ended:
         LinuxOS().hard_exit(2)
     assert ended.value.code == 2

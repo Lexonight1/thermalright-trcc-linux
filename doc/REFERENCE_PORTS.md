@@ -142,7 +142,7 @@ execute(app: 'App') -> R_co
 
 ## CpuSource
 
-`core/ports.py`
+`core/ports/sensors.py`
 
 Primary CPU.  usage/freq nearly always present; temp/power may be None.
 
@@ -158,7 +158,7 @@ name() -> str
 
 ## DataInstaller
 
-`core/ports.py`
+`core/ports/data.py`
 
 Port for installing on-demand data archives (themes / web / masks).
 
@@ -172,7 +172,7 @@ install(archive_name: 'str', target_dir: 'Path', subpath: 'str' = '') -> bool
 
 ## HttpFetcher
 
-`core/ports.py`
+`core/ports/platform.py`
 
 Tiny port for "fetch bytes from URL" used by cloud-theme adapters.
 
@@ -186,7 +186,7 @@ fetch(url: 'str', timeout_s: 'float' = 30.0, max_bytes: 'int | None' = None, all
 
 ## MetricsPort
 
-`core/ports.py`
+`core/ports/modules.py`
 
 The ``metrics`` capability: readings the module adds, each declared in its ``module.json`` (``ModuleMetric``).  A theme shows one like any sensor's, by its id: ``<module>:<name>``, or ``<module>:<name>:temp`` for a °C one -- which then shows in °F for a user who chose it.
 
@@ -244,7 +244,7 @@ run(module: 'M') -> R_co
 
 ## NetworkPort
 
-`core/ports.py`
+`core/ports/modules.py`
 
 The ``network`` capability: fetching from the internet sites the module's manifest names (``network_hosts``) -- https, the default port, every redirect held to the same rule, at most ``MODULE_FETCH_MAX_BYTES``.
 
@@ -258,7 +258,7 @@ fetch(url: 'str') -> bytes
 
 ## PasswordPort
 
-`core/ports.py`
+`core/ports/modules.py`
 
 The ``password`` capability: system access the user grants once.
 
@@ -286,7 +286,7 @@ execute(app: 'App') -> R_co
 
 ## ReadingsPort
 
-`core/ports.py`
+`core/ports/modules.py`
 
 The ``readings`` capability: the computer's sensor readings.
 
@@ -300,7 +300,7 @@ latest() -> Mapping[str, float] | None
 
 ## ScreenCapture
 
-`core/ports.py`
+`core/ports/modules.py`
 
 Port for "grab a rectangle off the desktop right now".
 
@@ -316,7 +316,7 @@ grab_region(x: 'int', y: 'int', width: 'int', height: 'int') -> RawFrame
 
 ## SignatureChecker
 
-`core/ports.py`
+`core/ports/modules.py`
 
 Checks one signature, so the module index's trust rules (``services/module_trust.py``) stay free of a crypto library.
 
@@ -330,7 +330,7 @@ verify(key: 'bytes', message: 'bytes', signature: 'bytes') -> bool
 
 ## ThemesPort
 
-`core/ports.py`
+`core/ports/modules.py`
 
 The ``themes`` capability: backgrounds themes carry.
 
@@ -425,7 +425,7 @@ _enable(host: 'ModuleHost') -> None
 
 ## DataInstallRunner
 
-`core/ports.py`
+`core/ports/sending.py`
 
 Runs per-resolution data installs OFF the caller's thread.
 
@@ -440,7 +440,7 @@ submit(resolution: 'tuple[int, int]', variant: 'str' = '', mask_variant: 'str' =
 
 ## FrameSource
 
-`core/ports.py`
+`core/ports/modules.py`
 
 A panel's live picture -- its background, made by someone other than the App: a module's audio visual, a web stream.  The App takes the newest each tick, puts the theme's mask and metrics on top, and sends it.  A source keeps only its newest picture; ``latest`` raises ``CaptureNotReady`` for a passing gap and ``OSError`` once it has failed for good.  One per panel at a time (``MediaService.open_live``).
 
@@ -455,7 +455,7 @@ latest() -> RawFrame
 
 ## FramesPort
 
-`core/ports.py`
+`core/ports/modules.py`
 
 The ``frames`` capability: the pictures the LCD panels are sent.
 
@@ -470,7 +470,7 @@ watch(handler: 'Callable[[PanelPicture], None]') -> None
 
 ## GpuPort
 
-`core/ports.py`
+`core/ports/modules.py`
 
 The ``gpu`` capability: the graphics card.
 
@@ -485,7 +485,7 @@ surface() -> type[GlSurface] | None
 
 ## IdentifiedSource
 
-`core/ports.py`
+`core/ports/sensors.py`
 
 A sensor the OS can enumerate SEVERAL of, each one identifiable.
 
@@ -515,7 +515,7 @@ key() -> Hashable
 
 ## LedSource
 
-`core/ports.py`
+`core/ports/modules.py`
 
 Colours another program sends for a cooler's LEDs -- shown OVER the cooler's own mode while they arrive, and gone the moment they stop, the way WLED takes realtime colours (#160, #333).  A module registers one (``ModuleHost.lights``); the LED render asks it every tick.
 
@@ -530,7 +530,7 @@ live(key: 'str', count: 'int') -> list[tuple[int, int, int]] | None
 
 ## LightsPort
 
-`core/ports.py`
+`core/ports/modules.py`
 
 The ``lights`` capability: colours on a cooler's LEDs.
 
@@ -545,7 +545,7 @@ coolers() -> tuple[CoolerLights, ...]
 
 ## Module
 
-`core/ports.py`
+`core/ports/modules.py`
 
 One feature a user switches on or off on the Modules page -- in every UI, through ``SetModuleEnabled``.
 
@@ -562,7 +562,7 @@ _enable(host: 'ModuleHost') -> None
 
 ## PanelsPort
 
-`core/ports.py`
+`core/ports/modules.py`
 
 The ``panels`` capability: the LCD panels attached.
 
@@ -577,7 +577,7 @@ size(key: 'str') -> tuple[int, int] | None
 
 ## RgbHardware
 
-`core/ports.py`
+`core/ports/rgb.py`
 
 What Find reads to spot RGB controllers.
 
@@ -592,7 +592,7 @@ hid_interfaces() -> tuple[HidInterface, ...]
 
 ## SingleFileTheme
 
-`core/ports.py`
+`core/ports/content.py`
 
 A one-file theme directory being assembled — yielded by :meth:`ContentStore.single_file_theme`.
 
@@ -607,7 +607,7 @@ install(source: 'Path', filename: 'str') -> Path
 
 ## TlsIdentity
 
-`core/ports.py`
+`core/ports/diagnostics.py`
 
 Port for the LAN API's TLS files.  Concrete: ``CryptographyTls`` (``adapters/infra/tls.py``).
 
@@ -622,7 +622,7 @@ supplied(cert: 'Path', key: 'Path') -> TlsFiles
 
 ## VideoExportRunner
 
-`core/ports.py`
+`core/ports/sending.py`
 
 Encodes ``Theme.zt`` clips OFF the caller's thread.
 
@@ -667,7 +667,7 @@ read(offset: 'int', length: 'int') -> bytes
 
 ## AppService
 
-`core/ports.py`
+`core/ports/rgb.py`
 
 The App as this user's OS service -- when one is installed, the one owner of the App: a UI that finds no App starts it, rather than spawning one of its own in whatever terminal or editor launched the UI.
 
@@ -683,7 +683,7 @@ stop() -> bool
 
 ## BackgroundKind
 
-`core/ports.py`
+`core/ports/modules.py`
 
 A kind of panel background a module draws, as a theme names it: a background ref ``<prefix>/<id>`` whose folder holds its settings (``config.json``), not a picture.  The module registers one (``ModuleHost.add_background_kind``); themes load, save and restore it through here, never knowing what draws it.
 
@@ -735,7 +735,7 @@ _write_frame(frame: 'bytes') -> bool
 
 ## BoardTempSource
 
-`core/ports.py`
+`core/ports/sensors.py`
 
 One motherboard / super-I/O temperature input.
 
@@ -751,7 +751,7 @@ temp() -> float | None
 
 ## CommandBus
 
-`core/ports.py`
+`core/ports/sending.py`
 
 What every UI talks to: send a Command, observe the bus.
 
@@ -769,7 +769,7 @@ remote() -> bool
 
 ## Device
 
-`core/ports.py`
+`core/ports/device.py`
 
 A physical USB device we control.
 
@@ -795,7 +795,7 @@ send(payload: 'Any') -> bool
 
 ## DiskSource
 
-`core/ports.py`
+`core/ports/sensors.py`
 
 One storage device's thermal sensor (NVMe / SATA SSD / HDD).
 
@@ -811,7 +811,7 @@ temp() -> float | None
 
 ## DramSource
 
-`core/ports.py`
+`core/ports/sensors.py`
 
 One memory module's SPD-hub thermal sensor.
 
@@ -827,7 +827,7 @@ temp() -> float | None
 
 ## FanSource
 
-`core/ports.py`
+`core/ports/sensors.py`
 
 One fan — may be role-mapped (cpu/gpu/sys1) or anonymous.
 
@@ -845,7 +845,7 @@ rpm() -> int | None
 
 ## FilesPort
 
-`core/ports.py`
+`core/ports/modules.py`
 
 The ``files`` capability: TRCC's data folder, and pictures.
 
@@ -861,7 +861,7 @@ fit_png(png: 'bytes', size: 'tuple[int, int]') -> bytes
 
 ## GpuSource
 
-`core/ports.py`
+`core/ports/sensors.py`
 
 One GPU — NVIDIA/AMD/Intel/Apple, discrete or integrated.
 
@@ -879,7 +879,7 @@ name() -> str
 
 ## HotplugMonitor
 
-`core/ports.py`
+`core/ports/platform.py`
 
 Background listener that pushes hardware events onto the EventBus.
 
@@ -895,7 +895,7 @@ stop() -> None
 
 ## IpcChannel
 
-`core/ports.py`
+`core/ports/platform.py`
 
 The channel every UI uses to reach the one App (``ipc.py``).
 
@@ -913,7 +913,7 @@ listen() -> Any
 
 ## ModuleDevices
 
-`core/ports.py`
+`core/ports/rgb.py`
 
 Letting this user reach an installed module's USB devices -- what its ``devices`` ask needs of the OS once the user accepted them.
 
@@ -929,7 +929,7 @@ revoke(key: 'str') -> None
 
 ## ModuleHost
 
-`core/ports.py`
+`core/ports/modules.py`
 
 What a module may do to the App -- and nothing more.
 
@@ -947,7 +947,7 @@ unsubscribe(event_type: 'type[_E]', handler: 'Callable[[_E], None]') -> None
 
 ## RamAccess
 
-`core/ports.py`
+`core/ports/rgb.py`
 
 The opt-in grant that lets this user reach RGB memory's bus.
 
@@ -981,7 +981,7 @@ show(device: 'RgbMirrorDevice', colors: 'Sequence[tuple[int, int, int]]') -> Non
 
 ## SendScheduler
 
-`core/ports.py`
+`core/ports/sending.py`
 
 Drives :class:`SendTask` instances.  One impl per execution model.
 
@@ -997,7 +997,7 @@ shutdown() -> None
 
 ## SoundInput
 
-`core/ports.py`
+`core/ports/modules.py`
 
 What an audio visual hears: the computer's sound, live.
 
@@ -1013,7 +1013,7 @@ read(frames: 'int') -> bytes
 
 ## SoundPort
 
-`core/ports.py`
+`core/ports/modules.py`
 
 The ``sound`` capability: what the computer is playing.
 
@@ -1029,7 +1029,7 @@ worker_thread() -> AbstractContextManager[None]
 
 ## VoltageSource
 
-`core/ports.py`
+`core/ports/sensors.py`
 
 One motherboard / super-I/O voltage input (#259).
 
@@ -1079,7 +1079,7 @@ _release() -> None
 
 ## BackgroundPort
 
-`core/ports.py`
+`core/ports/modules.py`
 
 The ``background`` capability: drawing a panel's background.
 
@@ -1115,7 +1115,7 @@ _send(cdb: 'bytes', data: 'bytes', timeout_ms: 'int') -> CdbResult
 
 ## CloudCatalog
 
-`core/ports.py`
+`core/ports/data.py`
 
 Port for the hosted cloud theme catalog.
 
@@ -1132,7 +1132,7 @@ list_themes(category: 'str' = 'all') -> list[CloudThemeEntry]
 
 ## GlSurface
 
-`core/ports.py`
+`core/ports/modules.py`
 
 An OpenGL context with nowhere on screen to draw: current on the thread that made it, until :meth:`close`.  Each OS names its kind (``Platform.GL_SURFACE``: EGL, WGL, CGL); a module draws on it through ``host.gpu`` and never imports one.
 
@@ -1149,7 +1149,7 @@ open() -> GlSurface
 
 ## HardwarePort
 
-`core/ports.py`
+`core/ports/modules.py`
 
 The ``hardware`` capability: lighting chips TRCC does not drive as a panel -- each reached through the OS, so a stand-in platform's scripted twin is all a test or a mock run touches.
 
@@ -1166,7 +1166,7 @@ substitute(cls: '_C') -> _C
 
 ## MemorySource
 
-`core/ports.py`
+`core/ports/sensors.py`
 
 System RAM.
 
@@ -1183,7 +1183,7 @@ used() -> float | None
 
 ## ModuleStore
 
-`core/ports.py`
+`core/ports/modules.py`
 
 The folder the user's installed modules live in, one folder each.
 
@@ -1219,7 +1219,7 @@ feed(pcm: 'bytes') -> None
 
 ## Paths
 
-`core/ports.py`
+`core/ports/paths.py`
 
 Filesystem locations.  Each OS resolves these differently.
 
@@ -1240,7 +1240,7 @@ user_content_dir() -> Path
 
 ## SendTask
 
-`core/ports.py`
+`core/ports/sending.py`
 
 One unit of work a :class:`SendScheduler` drives on its own cadence.
 
@@ -1259,7 +1259,7 @@ wake() -> None
 
 ## SmBus
 
-`core/ports.py`
+`core/ports/rgb.py`
 
 One SMBus: byte reads and writes, and block writes, to one address.
 
@@ -1313,7 +1313,7 @@ render() -> RawFrame
 
 ## BulkTransport
 
-`core/ports.py`
+`core/ports/transports.py`
 
 Abstract USB bulk/interrupt transport.  One per open device handle.
 
@@ -1369,7 +1369,7 @@ render() -> RawFrame
 
 ## PreviewRun
 
-`core/ports.py`
+`core/ports/video.py`
 
 One run of the trimmer's preview: the :class:`VideoTool` writing a clip's frames -- composed as the export encodes them, shrunk into the preview box -- in the background, as the C#'s ``UCVideoCut`` does (``UCVideoCut.cs:1507-1537``).
 
@@ -1405,7 +1405,7 @@ show(device: 'RgbMirrorDevice', colors: 'Sequence[tuple[int, int, int]]') -> Non
 
 ## ScsiTransport
 
-`core/ports.py`
+`core/ports/transports.py`
 
 Abstract SCSI transport.  One per open device handle.
 
@@ -1423,7 +1423,7 @@ send_cdb(cdb: 'bytes', data: 'bytes', timeout_ms: 'int' = 5000) -> bool
 
 ## SettingsPort
 
-`core/ports.py`
+`core/ports/modules.py`
 
 The ``settings`` capability: the module's own saved settings.
 
@@ -1459,7 +1459,7 @@ name(chip_id: 'int') -> str | None
 
 ## VideoDecode
 
-`core/ports.py`
+`core/ports/video.py`
 
 A decode the :class:`VideoTool` is running on its own thread, filling the frames it was handed (#264: playback starts on the first frames, the rest arrives behind).  A decode that fails partway keeps what it decoded; one that fails before any frame leaves :attr:`error` for the caller.
 
@@ -1495,7 +1495,7 @@ render() -> RawFrame
 
 ## AutostartManager
 
-`core/ports.py`
+`core/ports/platform.py`
 
 Start-with-the-computer, per OS.
 
@@ -1514,7 +1514,7 @@ refresh() -> None
 
 ## Diagnostics
 
-`core/ports.py`
+`core/ports/diagnostics.py`
 
 Port for system diagnostics.  Concrete: ``DiagnosticsAdapter`` (``adapters/diagnostics/adapter.py``).
 
@@ -1534,7 +1534,7 @@ write_debug_report(rendered: 'str', path: 'Path') -> Path
 
 ## PackageManager
 
-`core/ports.py`
+`core/ports/platform.py`
 
 What the OS's package manager can tell us about a missing tool.
 
@@ -1554,7 +1554,7 @@ run(steps: 'tuple[tuple[str, ...], ...]') -> int
 
 ## VideoTool
 
-`core/ports.py`
+`core/ports/video.py`
 
 The tool TRCC hands video work to: today the ``ffmpeg`` and ``ffprobe`` programs (``adapters/media/ffmpeg.py``), injected into the App as the renderer is.  Services ask it; none runs a program itself.  It grows one capability per increment of the port: probe, decode, stream, the export's frames, the cloud tiles and the trimmer's preview.
 
@@ -1597,7 +1597,7 @@ send(plan: 'ApplyPlan') -> Command[Any]
 
 ## SensorEnumerator
 
-`core/ports.py`
+`core/ports/sensors.py`
 
 OS-level sensor root.  Each OS has one implementation.
 
@@ -1650,7 +1650,7 @@ setup(dry_run: 'bool' = False) -> int
 
 ## Renderer
 
-`core/ports.py`
+`core/ports/render.py`
 
 Rendering backend.  Concrete: QtRenderer (adapters/render/qt.py).
 
@@ -1679,7 +1679,7 @@ surface_size(surface: 'Any') -> tuple[int, int]
 
 ## Platform
 
-`core/ports.py`
+`core/ports/platform.py`
 
 OS abstraction.  DI'd into App at startup.
 
@@ -1727,7 +1727,7 @@ worker_thread_context() -> AbstractContextManager[None]
 
 ## ContentStore
 
-`core/ports.py`
+`core/ports/content.py`
 
 Where themes, masks, backgrounds and capture configs are kept.
 
@@ -1774,7 +1774,7 @@ write_preview(theme_dir: 'Path', png: 'bytes') -> Path
 
 ## ModuleServices
 
-`core/ports.py`
+`core/ports/modules.py`
 
 The App's side of every :class:`ModuleHost`: the same calls, each told which module is asking where it matters.  ``ModuleScope`` binds the key, checks the capability, and takes back on switch-off what the module still holds.  The App implements it; a test passes a fake.
 
