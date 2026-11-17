@@ -1169,7 +1169,7 @@ def test_a_cast_frame_writes_nothing_to_the_log(
     """
     import logging
 
-    from trcc.app import PREVIEW_BACKFILL_THREAD
+    from trcc.services.preview_backfill import PREVIEW_BACKFILL_THREAD
 
     _cast_frame(casting, {"cpu:temp": 41.0})
     with caplog.at_level(logging.DEBUG):

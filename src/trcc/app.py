@@ -7,7 +7,6 @@ Holds one Platform (the OS), one dict of live Devices keyed by their
 from __future__ import annotations
 
 import logging
-import threading
 from collections.abc import Callable, Mapping
 from datetime import datetime, timezone
 from functools import partial
@@ -93,6 +92,7 @@ from .services.modules import ModuleRunner, ModuleSpec
 from .services.overlay import OverlayService
 from .services.panel_drawing import PanelDrawing
 from .services.panel_prime import PanelPrime
+from .services.preview_backfill import PreviewBackfill
 from .services.quickstart import QuickstartService
 from .services.reconnect_watcher import ReconnectWatcher
 from .services.settings import Settings
@@ -102,11 +102,6 @@ from .services.video_loop import VideoLoop
 
 log = logging.getLogger(__name__)
 frame_log = per_frame(__name__)
-
-#: The thread that gives downloaded cloud videos their tile GIFs -- it starts on
-#: its own after a data install, so a log watcher can tell its lines apart.
-PREVIEW_BACKFILL_THREAD = "trcc-cloud-previews"
-
 
 R = TypeVar("R", bound=Result)
 
@@ -375,8 +370,8 @@ class App(CommandBus):
         # Cloud tiles: a video downloaded while ffmpeg was missing, or whose
         # GIF failed, had a static tile for good.  Each landed install gives
         # its resolution's videos their GIFs, off every caller's thread.
-        self._preview_backfill_lock = threading.Lock()
-        self.events.subscribe(DataInstalled, self._on_data_installed)
+        self.preview_backfill = PreviewBackfill(self.cloud_themes)
+        self.events.subscribe(DataInstalled, self.preview_backfill.on_data_installed)
         # Whether a newer TRCC exists: asked here, for every window, from
         # start_session on -- never by a window (services/update_watch.py).
         self.update_watch = UpdateWatch(self._check_for_update,
@@ -447,25 +442,6 @@ class App(CommandBus):
         App, so the App builds it; ``Connections`` only asks for one."""
         log.debug("_new_watcher: %s", key)
         return ReconnectWatcher(self, key)
-
-    def _on_data_installed(self, event: DataInstalled) -> None:
-        """``DataInstalled`` -> backfill that resolution's cloud tile GIFs."""
-        log.debug("_on_data_installed: %s ok=%s", event.resolution, event.ok)
-        if not event.ok:
-            return
-        threading.Thread(target=self._backfill_previews,
-                         args=(event.resolution,), daemon=True,
-                         name=PREVIEW_BACKFILL_THREAD).start()
-
-    def _backfill_previews(self, resolution: tuple[int, int]) -> None:
-        """Both orientations' cloud videos; one backfill at a time."""
-        w, h = resolution
-        with self._preview_backfill_lock:
-            for size in dict.fromkeys(((w, h), (h, w))):
-                try:
-                    self.cloud_themes.backfill_previews(size)
-                except Exception:
-                    log.exception("_backfill_previews: %dx%d failed", *size)
 
     def libraries(self, key: str) -> DeviceLibraries:
         """The artwork libraries the device at *key* reads from.
