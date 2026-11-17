@@ -1642,7 +1642,7 @@ watch_frames(handler: 'Callable[[PanelPicture], None]') -> None
 withdraw_metrics(module: 'str') -> None
 ```
 
-**Implementations (1):** `App`
+**Implementations (1):** `ModuleFeeds`
 
 ## SensorEnumerator
 

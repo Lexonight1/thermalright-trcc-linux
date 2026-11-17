@@ -270,7 +270,7 @@ def _live_app(fake_platform: FakePlatform, pm: int,
 
     app = App(fake_platform, renderer=_CliRenderer())
     _attach_and_connect(app, fake_platform, pm=pm)
-    app.add_led_source("probe", source)
+    app.module_services.feeds.add_led_source("probe", source)
     app.dispatch(SetLedBrightness(key=_LED_KEY, percent=100))
     return app
 
@@ -331,11 +331,11 @@ def test_a_module_gives_live_colours_through_lights_and_takes_them_back(
     scope = ModuleScope(app.module_services, ModuleManifest(key="rgb", title="RGB", summary="s",
                                             capabilities=("lights",)))
     scope.lights.add_source(source)
-    shown = app.live_led_colors(_LED_KEY, 2)
+    shown = app.feeds.live_led_colors(_LED_KEY, 2)
 
     scope.release(end_sources=False)
 
-    assert (shown, app.live_led_colors(_LED_KEY, 2), source.closed) == (
+    assert (shown, app.feeds.live_led_colors(_LED_KEY, 2), source.closed) == (
         [(4, 5, 6)] * 2, None, 1)
 
 
@@ -388,7 +388,7 @@ def test_the_query_names_each_connected_coolers_port_and_leds(
     app = App(fake_platform, renderer=_CliRenderer())
     _attach_and_connect(app, fake_platform, pm=1)
     lights = rgb_module(app).lights
-    lights.watch(app.led_coolers())
+    lights.watch(app.module_services.feeds.led_coolers())
     try:
         result = app.dispatch(OpenRgbPorts())
     finally:

@@ -776,7 +776,7 @@ def test_a_module_sees_each_picture_and_reads_pixels_only_when_it_asks(
         tmp_home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Each sent frame reaches the watcher as that panel's picture; the
     pixels are converted only for the one it reads.  MUTATION CHECK: read
-    ``renderer.raw_argb32(surface)`` eagerly in ``App._picture_sent``."""
+    ``renderer.raw_argb32(surface)`` eagerly in ``ModuleFeeds._picture_sent``."""
     app, renderer, _ = _watching(tmp_home, monkeypatch)
     shown, read = object(), object()
     app.events.publish(FrameSent(key="shown", bytes_sent=1, surface=shown))
@@ -871,7 +871,7 @@ def test_the_readings_are_the_last_sweep_and_read_only(tmp_home: Path) -> None:
     """MUTATION CHECK: return ``self.last_raw_readings`` itself."""
     app = App(platform=FakePlatform(tmp_home), modules={})
     app.last_raw_readings = {"cpu:temp": 41.0}
-    latest = app.latest_readings()
+    latest = app.module_services.feeds.latest_readings()
     assert latest == {"cpu:temp": 41.0}
     with pytest.raises(TypeError):
         cast("dict[str, float]", latest)["cpu:temp"] = 99.0

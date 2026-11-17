@@ -13,7 +13,6 @@ from collections.abc import Callable, Mapping
 from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
-from types import MappingProxyType
 from typing import Any, TypeVar
 
 from . import modules as module_folders
@@ -39,7 +38,6 @@ from .core.events import (
     Event,
     EventBus,
     FitModeChanged,
-    FrameSent,
     LedSettingsChanged,
     MaskApplied,
     MaskPositionChanged,
@@ -60,14 +58,10 @@ from .core.libraries import DeviceLibraries
 from .core.logs import current_origin, per_frame, recurring_warning, sink_for
 from .core.models import (
     Capability,
-    CoolerLights,
     HardwareMetrics,
     InsetChoice,
     ModuleBackground,
-    ModuleMetric,
-    PanelPicture,
     PanelSource,
-    SensorReading,
     Theme,
     WantedModule,
     is_module_ref,
@@ -80,9 +74,7 @@ from .core.ports import (
     Device,
     Diagnostics,
     DrawingServices,
-    FeedServices,
     FrameSource,
-    LedSource,
     Module,
     ModuleServices,
     Platform,
@@ -107,6 +99,7 @@ from .services.led_effects import LEDEffectEngine
 from .services.media import MediaService
 from .services.metrics_loop import MetricsLoop
 from .services.migration import LibraryMigration, ModuleThemeMove
+from .services.module_feeds import ModuleFeeds
 from .services.module_install import ModuleInstaller
 from .services.module_resources import ModuleResources
 from .services.module_trust import ModuleTrust
@@ -138,7 +131,7 @@ R = TypeVar("R", bound=Result)
 # =========================================================================
 
 
-class App(CommandBus, DrawingServices, FeedServices):
+class App(CommandBus, DrawingServices):
     """Application hub.
 
     * `platform` — the OS (Linux/Windows/macOS/BSD), DI'd at construction.
@@ -185,11 +178,16 @@ class App(CommandBus, DrawingServices, FeedServices):
         # cleared by DisconnectDevice.  Not persisted — these are tick
         # phase counters, not user prefs.
         self.led_runtime: dict[str, LedRuntimeState] = {}
-        # Live colours modules receive for a cooler (``LedSource``): shown over
-        # its own mode while they arrive -- OpenRGB's, through the RGB module
-        # (#160).  Before the engine, which asks them.
-        self._led_sources: dict[str, LedSource] = {}
-        self.led_effects = LEDEffectEngine(live=self.live_led_colors)
+        # What every module's host reaches: the App draws on its panels; what
+        # flows between a module and the App, and what a module may borrow,
+        # are services of their own.  Before the LED engine, which asks the
+        # modules' live colours for a cooler (#160).
+        # ``feeds`` is the App's own handle: the LED engine asks it for the
+        # coolers' live colours, which no module calls.
+        self.feeds = ModuleFeeds(self)
+        self.module_services = ModuleServices(
+            drawing=self, feeds=self.feeds, resources=ModuleResources(self))
+        self.led_effects = LEDEffectEngine(live=self.feeds.live_led_colors)
         # Latest RAW sensor sample, cached from the MetricsLoop broadcast
         # (once per refresh_interval_s).  Per-tick consumers — RenderLed driven
         # by the 150 ms LedAnimationLoop — read THIS instead of re-polling the
@@ -199,10 +197,6 @@ class App(CommandBus, DrawingServices, FeedServices):
         # own temp-unit conversion exactly as a fresh read did.  ``None`` until
         # the first broadcast — consumers fall back to a one-off read.
         self.last_raw_readings: dict[str, float] | None = None
-        # What modules watch the panels' pictures (``watch_frames``): the App
-        # hears frames for them only while one does.
-        self._picture_watchers: list[Callable[[PanelPicture], None]] = []
-        self._watchers_lock = threading.Lock()
         self.last_raw_snapshot: HardwareMetrics | None = None
         # Each panel's game-mode hysteresis -- whether a busy CPU holds it and
         # how far the count has run.  The App's, not the task's, because
@@ -440,10 +434,6 @@ class App(CommandBus, DrawingServices, FeedServices):
         #: Letting this user reach each module's USB devices -- one for the
         #: App: its tiles read it, installing and switching on ask it.
         self.module_devices = platform.module_devices()
-        #: What every module's host reaches: the App draws and feeds it;
-        #: what a module may borrow is a service of its own.
-        self.module_services = ModuleServices(
-            drawing=self, feeds=self, resources=ModuleResources(self))
         self.modules = ModuleRunner(
             {key: self._as_installed(spec) for key, spec in module_catalog.specs(
                 user_root=platform.paths().user_modules_dir(),
@@ -569,24 +559,7 @@ class App(CommandBus, DrawingServices, FeedServices):
         log.debug("_built_in_module: %s -> %s", key, built_in)
         return built_in
 
-    # ── DrawingServices + FeedServices: what every module's host reaches ─
-
-    def publish(self, event: Any) -> None:
-        """A module tells every UI something happened."""
-        level = type(event).LOG_LEVEL
-        sink = sink_for(level, log, frame_log)
-        sink.log(level, "publish (module): %s", type(event).__name__)
-        self.events.publish(event)
-
-    def subscribe(self, event_type: Any, handler: Any) -> None:
-        """A module hears an event the App publishes."""
-        log.info("subscribe (module): %s", event_type.__name__)
-        self.events.subscribe(event_type, handler)
-
-    def unsubscribe(self, event_type: Any, handler: Any) -> None:
-        """A module stops hearing an event."""
-        log.info("unsubscribe (module): %s", event_type.__name__)
-        self.events.unsubscribe(event_type, handler)
+    # ── DrawingServices: what a module draws on a panel ────────────────────
 
     def panel_keys(self) -> tuple[str, ...]:
         """The attached devices a background can be drawn on."""
@@ -809,44 +782,6 @@ class App(CommandBus, DrawingServices, FeedServices):
         """Themes may play, save and resume *kind* -- *module*'s."""
         log.info("add_background_kind: %s draws %s", module, kind.prefix)
         self._background_kinds[kind.prefix] = (module, kind)
-
-    def add_led_source(self, module: str, source: LedSource) -> None:
-        """*module*'s live colours show on the coolers it has them for."""
-        log.info("add_led_source: %s (%s)", module, type(source).__name__)
-        self._led_sources[module] = source
-
-    def remove_led_source(self, module: str) -> None:
-        """*module* stopped: its source closes and its coolers show their
-        own mode again."""
-        source = self._led_sources.pop(module, None)
-        log.info("remove_led_source: %s (%s)", module,
-                 "closed" if source is not None else "none held")
-        if source is not None:
-            source.close()
-
-    def led_coolers(self) -> tuple[CoolerLights, ...]:
-        """The coolers connected now, each with the LED count it renders."""
-        from .services.led_segment import rendered_led_count
-        coolers = tuple(
-            CoolerLights(key=key, name=handshake.model_name or key,
-                         led_count=rendered_led_count(handshake.style))
-            for key, device in list(self.devices.items())
-            if device.is_connected
-            and (handshake := device.led_handshake) is not None
-            and handshake.style is not None)
-        log.debug("led_coolers: %s", [(c.key, c.led_count) for c in coolers])
-        return coolers
-
-    def live_led_colors(self, key: str,
-                        count: int) -> list[tuple[int, int, int]] | None:
-        """Cooler *key*'s live colours from the first module that has them,
-        or None -- and the cooler shows its own mode."""
-        for module, source in list(self._led_sources.items()):
-            if (colors := source.live(key, count)) is not None:
-                frame_log.debug("live_led_colors: %s from %s", key, module)
-                return colors
-        frame_log.debug("live_led_colors: %s none", key)
-        return None
 
     def remove_background_kind(self, prefix: str) -> None:
         log.info("remove_background_kind: %s", prefix)
@@ -1127,70 +1062,6 @@ class App(CommandBus, DrawingServices, FeedServices):
         """Whether a Renderer is attached -- an LED-only App has none (#299)."""
         frame_log.debug("App.has_renderer: %s", self._renderer is not None)
         return self._renderer is not None
-
-    # ── what modules see and reach (FeedServices) ──────────────────────────
-
-    def watch_frames(self, handler: Callable[[PanelPicture], None]) -> None:
-        """*handler* gets each panel's picture -- the App hears frames only
-        while someone watches, so with none it does no work per frame."""
-        with self._watchers_lock:
-            first = not self._picture_watchers
-            self._picture_watchers.append(handler)
-        log.info("watch_frames: %d watcher(s)", len(self._picture_watchers))
-        if first:
-            self.events.subscribe(FrameSent, self._picture_sent)
-
-    def unwatch_frames(self, handler: Callable[[PanelPicture], None]) -> None:
-        with self._watchers_lock:
-            if handler in self._picture_watchers:
-                self._picture_watchers.remove(handler)
-            last = not self._picture_watchers
-        log.info("unwatch_frames: %d watcher(s) left", len(self._picture_watchers))
-        if last:
-            self.events.unsubscribe(FrameSent, self._picture_sent)
-
-    def _picture_sent(self, event: Event) -> None:
-        """A sent frame to every watcher, as the picture under the theme's
-        text -- or, for a frame drawn on no theme (an image, a cast), as
-        sent.  Pixels are read only by a watcher that asks."""
-        renderer = self._renderer
-        if not isinstance(event, FrameSent) or renderer is None:
-            frame_log.debug("App._picture_sent: nothing to read")
-            return
-        surface = self.display.background_surface(event.key)
-        if surface is None:
-            surface = event.surface
-        if surface is None:
-            frame_log.debug("App._picture_sent: %s has no picture", event.key)
-            return
-        picture = PanelPicture(event.key, partial(renderer.raw_argb32, surface))
-        with self._watchers_lock:
-            watchers = tuple(self._picture_watchers)
-        frame_log.debug("App._picture_sent: %s to %d", event.key, len(watchers))
-        for watcher in watchers:
-            watcher(picture)
-
-    def latest_readings(self) -> Mapping[str, float] | None:
-        """The metrics loop's last raw sample (°C, %), read-only."""
-        raw = self.last_raw_readings
-        frame_log.debug("App.latest_readings: %s", raw is not None)
-        return None if raw is None else MappingProxyType(raw)
-
-    def publish_metric(self, module: str, metric: ModuleMetric,
-                       value: float | None) -> None:
-        """*module*'s *metric* reads *value* now -- in the one enumerator
-        every reader asks, so the render, the pickers and the report see it."""
-        frame_log.debug("publish_metric: %s %s = %s", module, metric.name, value)
-        reading = SensorReading(sensor_id=metric.sensor_id(module),
-                                category=f"module:{module}", value=value or 0.0,
-                                unit=metric.unit, label=metric.label,
-                                explanation=metric.explanation)
-        self.platform.sensors().add_reading(module, reading, value)
-
-    def withdraw_metrics(self, module: str) -> None:
-        """Every reading *module* added is gone -- it was switched off."""
-        log.info("withdraw_metrics: %s", module)
-        self.platform.sensors().withdraw_readings(module)
 
     def set_renderer(self, renderer: Renderer) -> None:
         """Attach a Renderer (headless modes can defer until needed)."""

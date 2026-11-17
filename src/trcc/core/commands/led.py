@@ -379,7 +379,7 @@ class RenderLed(Command[LedColorsResult]):
                 key=self.key,
             )
         if (display.digit_groups is not None
-                and app.live_led_colors(self.key, 1) is None):
+                and app.feeds.live_led_colors(self.key, 1) is None):
             colors = app.led_effects.cohere_digit_groups(
                 colors, display.digit_groups,
             )

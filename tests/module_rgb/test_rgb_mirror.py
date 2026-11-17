@@ -883,7 +883,7 @@ def test_a_follow_tick_logs_only_through_the_per_frame_family(
     """Following runs ~18 ticks a second.  Every line one tick writes goes
     through ``trcc.frame``: on his desk six emitters wrote 109 lines a second
     to the file a report is read from (one at INFO), and it rotated every
-    minute.  MUTATION CHECK: log ``App.publish`` with ``log.info`` again."""
+    minute.  MUTATION CHECK: log ``ModuleFeeds.publish`` with ``log.info`` again."""
     import logging
 
     from PySide6.QtGui import QColor, QImage
