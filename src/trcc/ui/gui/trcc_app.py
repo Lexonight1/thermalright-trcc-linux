@@ -217,12 +217,6 @@ class TRCCApp(QMainWindow):
         # settings.active_gpu) — no GUI-local hook needed.
         self._decorated = decorated
         self._drag_pos: Any = None
-        # System tray (shared TrayController): a window-close hides to the
-        # tray and keeps the LCD running; Exit quits.  ``install()`` runs below.
-        _tray_icon = Path(__file__).resolve().parents[2] / 'assets' / 'icons' / 'trcc.png'
-        self._tray = TrayController(
-            self, icon=QIcon(str(_tray_icon)) if _tray_icon.exists() else QIcon(),
-        )
         self._data_dir = Path(platform_info.user_content_dir)
 
         self.setWindowTitle("TRCC-Linux - Thermalright LCD Control Center")
@@ -311,8 +305,7 @@ class TRCCApp(QMainWindow):
         self.uc_about._autostart = autostart_state
         self.uc_about.startup_btn.setChecked(autostart_state)
 
-        # System tray — controller built above; show it now.
-        self._tray.install()
+        self._install_tray(qconn)
 
         # Raise-existing-window (second launch) — see ``raise_requested``.
         # QueuedConnection: the emit comes from SingleInstance's accept thread,
@@ -321,6 +314,20 @@ class TRCCApp(QMainWindow):
             self._on_raise_requested,
             type=Qt.ConnectionType.QueuedConnection,
         )
+
+    def _install_tray(self, qconn: Qt.ConnectionType) -> None:
+        """Build the tray and show the App's current LCD switch.
+
+        A window-close hides to the tray and keeps the LCD running.  Exit
+        closes this window, and on macOS stops the background App.  The
+        check is the App's, so a second window opens agreeing with the first.
+        """
+        log.info("_install_tray")
+        icon_path = Path(__file__).resolve().parents[2] / 'assets' / 'icons' / 'trcc.png'
+        self._tray = TrayController(
+            self, icon=QIcon(str(icon_path)) if icon_path.exists() else QIcon(),
+        )
+        self._tray.install(app=self._app, bus=self._bus, connection=qconn)
 
     def _on_raise_requested(self) -> None:
         """Surface the window for a second ``trcc gui`` launch.

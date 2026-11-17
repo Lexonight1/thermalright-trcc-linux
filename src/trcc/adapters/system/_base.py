@@ -247,7 +247,7 @@ class BaseOS(Platform):
 
     # ── Shared answers to port questions ─────────────────────────────────
     #
-    # The port asks every OS all 21 of its questions (``core/ports.py``); these
+    # The port asks every OS all 22 of its questions (``core/ports.py``); these
     # are the ones with a real shared answer, so they live here — one MRO step
     # below the contract.  A new OS inherits them and overrides only what
     # genuinely differs, which is the whole point of this class.

@@ -24,6 +24,7 @@ from ..events import (
     DataInstalled,
     ErrorOccurred,
     FrameSent,
+    PanelOutputChanged,
     ThemeDeleted,
     ThemeExported,
     ThemeImported,
@@ -322,6 +323,10 @@ class LoadTheme(Command[ThemeResult]):
         frame's hold and stop the previous video.  Returns the theme's own
         video, which decides the stop here and the play in :meth:`_show`.
 
+        Loading a theme asks to show it, so a picture that was switched off
+        comes back on, and every other panel that switch had blanked is
+        restored.  ``held`` stays the one-shot push hold.
+
         Active BEFORE ``StopVideo``: its ``VideoStopped`` re-renders at once
         from ``active_themes``, and with the old theme still there its video
         was decoded back into the cache and shown instead of the new
@@ -335,6 +340,14 @@ class LoadTheme(Command[ThemeResult]):
             log.info("LoadTheme: %s released from a pushed frame's hold",
                      self.key)
             app.held.discard(self.key)
+        if not app.panel_output:
+            log.info("LoadTheme: %s turns the LCD picture on", self.key)
+            app.panel_output = True
+            app.events.publish(PanelOutputChanged(enabled=True))
+            for other in [key for key in app.held if key != self.key]:
+                log.info("LoadTheme: restoring %s now the picture is on", other)
+                app.held.discard(other)
+                app.dispatch(RestoreDeviceState(key=other))
         video_path = app.themes.video_path(theme)
         if self.reset_overrides and video_path is None:
             # Unload only: a picked load ends the choice itself, in

@@ -342,6 +342,205 @@ def test_closing_after_a_taskbar_restore_still_hides_to_the_tray(
     assert quits == [1]
 
 
+def test_macos_exit_stops_the_background_app(
+    qtbot: Any, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The menu bar is the program on macOS. Exit dispatches StopDaemon.
+
+    The window holds the UI, whose dispatch runs that Command in this
+    process. Sending it through the proxy would run it inside the daemon,
+    which then waits for its own socket to disappear."""
+    import sys
+
+    from PySide6.QtGui import QIcon
+    from PySide6.QtWidgets import QWidget
+
+    from trcc.ui.qt_tray import TrayController
+
+    monkeypatch.setattr(sys, "platform", "darwin")
+    dispatched: list[str] = []
+
+    class _App:
+        def dispatch(self, cmd: object) -> object:
+            dispatched.append(type(cmd).__name__)
+            return type("R", (), {"message": "shown", "enabled": True, "ok": True})()
+
+    window = QWidget()
+    qtbot.addWidget(window)
+    tray = TrayController(window, icon=QIcon())
+    tray.install(app=_App())
+    tray.request_quit()
+    assert dispatched == ["PanelOutput", "GetAutostartStatus", "StopDaemon"]
+
+
+def test_other_platforms_leave_the_app_running_on_exit(
+    qtbot: Any, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import sys
+
+    from PySide6.QtGui import QIcon
+    from PySide6.QtWidgets import QWidget
+
+    from trcc.ui.qt_tray import TrayController
+
+    monkeypatch.setattr(sys, "platform", "linux")
+    dispatched: list[str] = []
+
+    class _App:
+        def dispatch(self, cmd: object) -> object:
+            dispatched.append(type(cmd).__name__)
+            return type("R", (), {"message": "shown", "enabled": True, "ok": True})()
+
+    window = QWidget()
+    qtbot.addWidget(window)
+    tray = TrayController(window, icon=QIcon())
+    tray.install(app=_App())
+    tray.request_quit()
+    assert dispatched == ["PanelOutput", "GetAutostartStatus"]
+
+
+def test_macos_menu_bar_quit_is_a_real_quit(
+    qtbot: Any, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Cmd+Q is a Quit event.  Hide-to-tray would cancel it and leave the
+    process up with no window."""
+    import sys
+
+    from PySide6.QtCore import QEvent
+    from PySide6.QtGui import QIcon
+    from PySide6.QtWidgets import QApplication, QSystemTrayIcon, QWidget
+
+    from trcc.ui.qt_tray import TrayController
+
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(QSystemTrayIcon, "isSystemTrayAvailable",
+                        staticmethod(lambda: True))
+    monkeypatch.setattr(QSystemTrayIcon, "isVisible", lambda self: True)
+    quits: list[int] = []
+
+    class Window(QWidget):
+        def closeEvent(self, event: QCloseEvent) -> None:
+            if tray.intercept_close(event):
+                return
+            quits.append(1)
+            event.accept()
+
+    class _App:
+        def dispatch(self, cmd: object) -> object:
+            return type("R", (), {"message": "stopped", "enabled": True, "ok": True})()
+
+    window = Window()
+    qtbot.addWidget(window)
+    tray = TrayController(window, icon=QIcon())
+    tray.install(app=_App())
+    window.show()
+    qapp = QApplication.instance()
+    assert qapp is not None
+    qapp.sendEvent(qapp, QEvent(QEvent.Type.Quit))
+    assert quits == [1]
+
+
+def test_the_tray_display_switch_reports_the_check_once(
+        qtbot: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Unchecking dispatches once.  Putting the check back from an event
+    must not dispatch again, or the command and the signal loop."""
+    from PySide6.QtGui import QIcon
+    from PySide6.QtWidgets import QSystemTrayIcon, QWidget
+
+    from trcc.ui.qt_tray import TrayController
+
+    monkeypatch.setattr(QSystemTrayIcon, "isSystemTrayAvailable",
+                        staticmethod(lambda: True))
+    window = QWidget()
+    qtbot.addWidget(window)
+    from trcc.core.commands import GetAutostartStatus, PanelOutput, SetPanelOutput
+    from trcc.core.results import PanelOutputResult
+
+    seen: list[bool] = []
+
+    class _App:
+        def dispatch(self, cmd: object) -> PanelOutputResult:
+            if isinstance(cmd, (PanelOutput, GetAutostartStatus)):
+                return PanelOutputResult(
+                    ok=True, enabled=True, message="LCD display on")
+            assert isinstance(cmd, SetPanelOutput)
+            seen.append(cmd.enabled)
+            return PanelOutputResult(
+                ok=True, enabled=cmd.enabled,
+                message="LCD display on" if cmd.enabled else "LCD display off",
+            )
+
+    class _Bus:
+        def __init__(self) -> None:
+            self.panel_output_changed = type("S", (), {"connect": lambda *a, **k: None})()
+            self.app_settings_changed = type("S", (), {"connect": lambda *a, **k: None})()
+
+    tray = TrayController(window, icon=QIcon())
+    tray.install(app=_App(), bus=_Bus())
+    action = tray._display_action
+    assert action is not None and action.isChecked()
+
+    action.setChecked(False)
+    assert seen == [False]
+
+    tray.show_lcd_display(True)
+    assert seen == [False]
+    assert action.isChecked()
+
+
+def test_open_at_login_installs_and_removes_the_entry(
+        qtbot: Any) -> None:
+    """The check is the App's login entry.  On installs it, off removes it,
+    and a change from another window moves the check without asking again."""
+    from PySide6.QtCore import QObject, Qt, Signal
+    from PySide6.QtGui import QIcon
+    from PySide6.QtWidgets import QWidget
+
+    from trcc.core.commands import (
+        DisableAutostart,
+        EnableAutostart,
+        GetAutostartStatus,
+        PanelOutput,
+    )
+    from trcc.core.events import AutostartChanged
+    from trcc.ui.qt_tray import TrayController
+
+    seen: list[object] = []
+
+    class _App:
+        def dispatch(self, cmd: object) -> object:
+            seen.append(cmd)
+            enabled = isinstance(cmd, EnableAutostart)
+            if isinstance(cmd, GetAutostartStatus):
+                enabled = False
+            elif isinstance(cmd, PanelOutput):
+                enabled = True
+            return type("R", (), {
+                "ok": True, "enabled": enabled, "message": type(cmd).__name__,
+            })()
+
+    class _Bus(QObject):
+        panel_output_changed = Signal(object)
+        app_settings_changed = Signal(object)
+
+    window = QWidget()
+    qtbot.addWidget(window)
+    bus = _Bus()
+    tray = TrayController(window, icon=QIcon())
+    tray.install(app=_App(), bus=bus, connection=Qt.ConnectionType.DirectConnection)
+    action = tray._login_action
+    assert action is not None and not action.isChecked()
+
+    action.setChecked(True)
+    assert isinstance(seen[-1], EnableAutostart)
+    action.setChecked(False)
+    assert isinstance(seen[-1], DisableAutostart)
+
+    bus.app_settings_changed.emit(AutostartChanged(enabled=True))
+    assert action.isChecked()
+    assert isinstance(seen[-1], DisableAutostart)
+
+
 @pytest.mark.parametrize(("face", "module", "factory"), [
     ("GuiUI", "trcc.ui.gui.splash", "run_bootstrap_with_splash"),
     ("QtGuiUI", "trcc.ui.qtgui.splash", "show_splash"),
@@ -427,3 +626,51 @@ def test_the_gui_exe_defaults_to_gui_only_when_no_subcommand_is_named(
     from trcc._entry import with_default_gui
 
     assert with_default_gui(given) == runs
+
+
+@pytest.mark.parametrize(
+    ("frozen", "platform", "console", "name", "given", "runs"), [
+        (True, "darwin", False, "TRCC", [], ["gui"]),
+        (True, "darwin", True, "TRCC", [], []),
+        (True, "darwin", False, "TRCC", ["daemon"], ["daemon"]),
+        (True, "darwin", False, "TRCC", ["-vvv", "kill"], ["-vvv", "kill"]),
+        (True, "darwin", False, "TRCC", ["version"], ["version"]),
+        (True, "darwin", False, "TRCC", ["--version"], ["--version", "gui"]),
+        (True, "darwin", False, "TRCC", ["-psn_0_12345"], ["gui"]),
+        (True, "darwin", True, "TRCC", ["-psn_0_1"], []),
+        (True, "win32", False, "trcc-gui.exe", [], ["gui"]),
+        (True, "win32", True, "trcc.exe", [], []),
+        (False, "darwin", False, "python", [], []),
+    ])
+def test_a_mac_app_opens_the_gui_only_without_a_console(
+        frozen: bool, platform: str, console: bool, name: str,
+        given: list[str], runs: list[str]) -> None:
+    """Finder launches ``TRCC`` with no arguments and no terminal.  That used
+    to print the CLI help into nowhere and exit.  A terminal run of the same
+    binary still prints the help.  ``--version`` stays an eager root option:
+    the ``gui`` that follows it never starts, because the callback exits first.
+
+    MUTATION CHECK: treat every frozen darwin launch as the GUI — the console
+    cases fail.  Keep the ``trcc-gui`` name check only — the Finder case fails."""
+    from trcc._entry import argv_for_this_executable
+
+    assert argv_for_this_executable(
+        given, executable=name, frozen=frozen, platform=platform,
+        console=console) == runs
+
+
+def test_a_missing_stdout_is_not_a_console(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """PyInstaller's windowed bootloader sets ``sys.stdout`` to ``None``."""
+    import sys
+
+    from trcc._entry import has_a_console
+
+    class _TTY:
+        def isatty(self) -> bool:
+            return True
+
+    monkeypatch.setattr(sys, "stdout", None)
+    assert has_a_console() is False
+    assert has_a_console(_TTY()) is True
+    assert has_a_console(object()) is False
