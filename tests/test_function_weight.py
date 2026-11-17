@@ -32,9 +32,10 @@ instead be permanent blindness if the deletion slips.
 ``memory/project_function_weight_verdicts.md`` after reading every candidate:
 ``build_frame`` IS the render pipeline (linear, and the cutover already paid
 for fragmenting it — #136), ``_coerce`` IS recursive type dispatch, and
-``App.__init__`` waits for the App split: re-read 2026-11-17 at 344 lines, it
-holds state and wiring that belong to collaborators ``App`` does not have yet,
-so splitting the constructor alone would move the lines and keep the sprawl.
+``App.__init__`` IS the composition root: after the App split (2026-11-17) it
+is 289 lines, 121 of them code -- it builds each collaborator and wires the
+subscriptions, whose order is behaviour -- and 168 the reason each is owned
+here.  Splitting it into builder helpers would move the lines and keep them.
 The baseline counts them precisely because it does not demand they change.
 """
 from __future__ import annotations

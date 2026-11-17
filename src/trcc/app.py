@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Mapping
-from datetime import datetime, timezone
 from functools import partial
 from typing import Any, TypeVar
 
@@ -41,7 +40,6 @@ from .core.events import (
     SplitModeChanged,
     SystemResumed,
     TempUnitChanged,
-    UpdateChecked,
     VideoStarted,
     VideoStopped,
 )
@@ -69,7 +67,7 @@ from .core.ports import (
     VideoTool,
 )
 from .core.protocol import background_variant, mask_variant, theme_variant
-from .core.results import Result, UpdateCheckResult
+from .core.results import Result
 from .module_catalog import ModuleCatalog
 from .orientation_reload import OrientationReload
 from .services.audio import AudioCapture
@@ -97,6 +95,7 @@ from .services.quickstart import QuickstartService
 from .services.reconnect_watcher import ReconnectWatcher
 from .services.settings import Settings
 from .services.slideshow import SlideshowService
+from .services.update_check import UpdateCheck
 from .services.update_watch import UpdateWatch
 from .services.video_loop import VideoLoop
 
@@ -374,8 +373,9 @@ class App(CommandBus):
         self.events.subscribe(DataInstalled, self.preview_backfill.on_data_installed)
         # Whether a newer TRCC exists: asked here, for every window, from
         # start_session on -- never by a window (services/update_watch.py).
-        self.update_watch = UpdateWatch(self._check_for_update,
-                                        self._update_checked)
+        self.update_check = UpdateCheck(self)
+        self.update_watch = UpdateWatch(self.update_check.check,
+                                        self.update_check.report)
         # Session prime: inside a long-lived session (daemon / gui / qtgui /
         # api) a panel that connects, or whose themes finish installing,
         # shows its saved display — decided HERE, once, instead of by each UI
@@ -619,26 +619,6 @@ class App(CommandBus):
         self.video_loop.start()
         self.update_watch.start()
         self.modules.start_session()
-
-    def _check_for_update(self) -> UpdateCheckResult:
-        """The watch's check: the one Command every UI's check goes through.
-        The module index rides along -- read once a day at most, and only
-        when a module is installed -- so a module taken back stops."""
-        log.debug("App._check_for_update")
-        self.module_installer.check_daily(datetime.now(timezone.utc))
-        from .core.commands import CheckForUpdate
-        return self.dispatch(CheckForUpdate())
-
-    def _update_checked(self, result: UpdateCheckResult) -> None:
-        """Each answer, for every window."""
-        log.info("App._update_checked: ok=%s available=%s latest=%s",
-                 result.ok, result.update_available, result.latest_version)
-        self.events.publish(UpdateChecked(
-            ok=result.ok, local_version=result.local_version,
-            latest_version=result.latest_version,
-            release_url=result.release_url,
-            update_available=result.update_available,
-            message=result.message))
 
     @property
     def events(self) -> EventBus:

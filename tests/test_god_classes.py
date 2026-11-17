@@ -39,7 +39,13 @@ import class_census  # noqa: E402
 #: widget) became ``panels/system/`` — one ``SystemBox`` per concern and a
 #: two-method host — the same split ``panels/led/`` applies to LED control.
 #: It was qtgui's only entry on this list, and a 65% outlier in its own skin.
-MAX_GOD_CLASSES = 11
+#:
+#: 11 -> 10 on 2026-11-17: ``App`` (90 methods when the split began) left the
+#: list at 24.  What it held moved to one class per job -- ``Connections``,
+#: ``SendWorkers``, ``PanelDrawing``, ``ModuleFeeds``, ``ModuleResources``,
+#: ``ModuleCatalog``, ``PanelPrime``, ``OrientationReload``,
+#: ``PreviewBackfill``, ``UpdateCheck`` -- each moved verbatim and proven.
+MAX_GOD_CLASSES = 10
 
 #: Passed explicitly so the gate's meaning lives HERE, not in the tool.
 THRESHOLD = 25
