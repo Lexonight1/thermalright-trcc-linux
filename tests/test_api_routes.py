@@ -1367,7 +1367,7 @@ def test_display_tick_dispatches_only_the_animation_tick(
     * No restore: it used to self-prime with ``RestoreDeviceState`` on EVERY
       poll — a push lasted one poll, and a failing restore cost 22 log records
       per request.  The API runs a session now, and the session primes a panel
-      on connect (``App._prime``), once.
+      on connect (``PanelPrime.prime``), once.
     * the tick itself must be ``TickDisplay``; with ``RenderAndSend`` the
       cursor never moves and a polled video sits on frame 0 (#239).
     """

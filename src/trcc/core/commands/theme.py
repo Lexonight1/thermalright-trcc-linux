@@ -2097,13 +2097,13 @@ class RestoreDeviceState(Command[ThemeResult]):
     Every "restore" in every UI is this: the CLI ``restore-theme`` / ``resume``
     / ``play`` / ``keepalive``, the API ``restore-theme``, qtgui's button,
     ``ResetDevice``, and the session's own prime on connect
-    (``App._prime``).  It used to be two — this and ``RestoreLastTheme`` —
+    (``PanelPrime.prime``).  It used to be two — this and ``RestoreLastTheme`` —
     and the UIs picked differently, so ``restore-theme`` reloaded in the CLI
     and did nothing over the API.
 
     It ALWAYS restores: a user who asks gets their theme back, even over a
     pushed image (the theme load releases the hold).  "Only if the panel is
-    blank" is the automatic caller's rule, and lives there (``App._prime``).
+    blank" is the automatic caller's rule, and lives there (``PanelPrime.prime``).
 
       1. The persisted theme, with its mask + overlay edits + bundled video.
       2. Nothing persisted → the fallback theme (shipped ``Theme1``).

@@ -635,7 +635,7 @@ def test_a_device_that_draws_no_frames_is_neither_primed_nor_rendered(
 
         def drive() -> None:
             app.active_themes.pop(key, None)
-            app._prime(key)
+            app.panel_prime.prime(key)
             app.active_themes[key] = Theme(name="T", path=Path("/nonexistent"),
                                            resolution=(320, 320))
             app.events.publish(SensorsUpdated(readings={}))

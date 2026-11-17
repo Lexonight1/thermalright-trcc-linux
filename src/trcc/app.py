@@ -93,6 +93,7 @@ from .services.module_resources import ModuleResources
 from .services.modules import ModuleRunner, ModuleSpec
 from .services.overlay import OverlayService
 from .services.panel_drawing import PanelDrawing
+from .services.panel_prime import PanelPrime
 from .services.quickstart import QuickstartService
 from .services.reconnect_watcher import ReconnectWatcher
 from .services.settings import Settings
@@ -387,10 +388,10 @@ class App(CommandBus):
         # is primed before any UI hears DeviceConnected, and no UI races it.
         # A one-shot CLI never starts a session, so ``trcc color`` does not
         # load a theme first.
-        self._session = False
-        self._prime_lock = threading.Lock()
-        self.events.subscribe(DeviceConnected, self._prime_all)
-        self.events.subscribe(DataInstalled, self._prime_all)
+        self.panel_prime = PanelPrime(self, self.devices, self.active_themes,
+                                      self.held)
+        self.events.subscribe(DeviceConnected, self.panel_prime.prime_all)
+        self.events.subscribe(DataInstalled, self.panel_prime.prime_all)
         # Seed the persisted GPU choice into the (singleton) enumerator so a
         # restart / CLI / API / daemon honours it, not just an in-session GUI
         # click — the composition root applies persisted state to the port.
@@ -691,7 +692,7 @@ class App(CommandBus):
         Without this, a daemon on those three comes up owning USB with
         nothing connected until the user physically replugs.
 
-        It also switches on the session prime (:meth:`_prime`): from here on a
+        It also switches on the session prime (``PanelPrime``): from here on a
         panel that connects, or whose themes finish installing, shows its saved
         display.  Every UI used to do that its own way — the API not at all.
 
@@ -701,14 +702,14 @@ class App(CommandBus):
         """
         log.info("start_session: coldplug_done=%s devices=%d",
                  self.connections.coldplug_done, len(self.devices))
-        self._session = True
+        self.panel_prime.start()
         if self.connections.coldplug_done:
             log.info("start_session: coldplug already ran — skipping it")
         else:
             self.connections.discover_and_connect(on_progress)
         # The gui's splash coldplug ran before the session existed, so its
         # connects primed nothing.  Idempotent for everything already primed.
-        self._prime_all()
+        self.panel_prime.prime_all()
         self.connections.start_hotplug()
         self.metrics_loop.start()
         self.led_animation_loop.start()
@@ -735,40 +736,6 @@ class App(CommandBus):
             release_url=result.release_url,
             update_available=result.update_available,
             message=result.message))
-
-    def _prime_all(self, _event: Any = None) -> None:
-        """Session-only: prime every attached panel (see :meth:`_prime`)."""
-        if not self._session:
-            frame_log.debug("_prime_all: no session — one-shot app, not priming")
-            return
-        log.info("_prime_all: %d device(s)", len(self.devices))
-        for key in list(self.devices):
-            self._prime(key)
-
-    def _prime(self, key: str) -> None:
-        """Show *key*'s saved display if the panel shows nothing.
-
-        The automatic restore, so it never overrides: a panel with an active
-        theme, or held by a pushed frame, is left alone.  The lock makes the
-        blank check and the restore one step — ``DataInstalled`` arrives on the
-        install worker while the coldplug primes on the caller's thread.
-        """
-        from .core.commands import RestoreDeviceState
-        with self._prime_lock:
-            device = self.devices.get(key)
-            # What is restored is a rendered display, so only a device that
-            # draws frames has one — not "anything that is not an LED".
-            draws = (device is not None
-                     and Capability.FRAME_RENDER in device.info.capabilities)
-            if (device is None or not device.is_connected or not draws
-                    or key in self.active_themes or key in self.held):
-                log.debug("_prime: %s skipped (connected=%s frames=%s "
-                          "active=%s held=%s)", key, device is not None
-                          and device.is_connected, draws,
-                          key in self.active_themes, key in self.held)
-                return
-            log.info("_prime: %s is blank — restoring its saved display", key)
-            self.dispatch(RestoreDeviceState(key=key))
 
     @property
     def events(self) -> EventBus:

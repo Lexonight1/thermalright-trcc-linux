@@ -4,7 +4,7 @@
 ``_restore_theme_and_preview`` used to LOAD the saved theme on first connect
 (and a gui-only first-install auto-load before that), while qtgui, the API and
 the daemon each primed their own way or not at all (#148).  Loading is now the
-session's, once, for every UI (``App._prime``, run before any UI hears
+session's, once, for every UI (``PanelPrime.prime``, run before any UI hears
 ``DeviceConnected``); the handler only shows what the device is rendering.
 
 What must survive the move: a restart brings back the saved theme AND the

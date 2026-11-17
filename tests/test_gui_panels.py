@@ -1337,7 +1337,7 @@ def _spy_on_dispatch(app: App) -> list[str]:
 
 
 def test_the_window_restores_nothing_itself(make_window, gui_app: App) -> None:
-    """Loading the saved display is the SESSION's (``App._prime``), for every
+    """Loading the saved display is the SESSION's (``PanelPrime.prime``), for every
     UI.  qtgui restored its coldplug fleet in ``__init__`` and each hotplug in
     ``_on_connected`` — a second loader, which on the hotplug thread raced the
     session's for the same panel."""

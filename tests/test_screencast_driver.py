@@ -1416,10 +1416,10 @@ def test_a_stream_whose_sends_keep_failing_tells_every_ui_once(app: App) -> None
 def _reconnect(app: App) -> None:
     """Let the panel go and connect it again, as an unplug and replug do, in a
     SESSION: the connect's own ``DeviceConnected`` primes the blank panel
-    (``App._prime`` -> ``RestoreDeviceState``), as in a running App.  Only the
+    (``PanelPrime.prime`` -> ``RestoreDeviceState``), as in a running App.  Only the
     flag is switched on -- ``start_session`` would start the hotplug and
     metrics threads too."""
-    app._session = True
+    app.panel_prime.start()
     app.detach(_KEY)
     assert _KEY not in app.active_themes, "detach left the panel not blank"
     resp = bytearray(0xE100)
