@@ -22,7 +22,7 @@ from typing import Any
 
 import pytest
 
-from tests.conftest import show_a_theme
+from tests.conftest import FakeMic, show_a_theme
 from tests.mock_platform import MockPlatform
 from trcc.adapters.media.ffmpeg import FfmpegTool
 from trcc.adapters.media.stream import StreamReader, explain_failure
@@ -103,7 +103,7 @@ def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     # dispatches its own ticks and nothing races it.
     monkeypatch.setattr(SendWorkers, "add_task", lambda self, task: tasks.append(task.key))
     app = App(MockPlatform([_SPEC], tmp_path), renderer=QtRenderer(),
-              video_tool=_FakeStreams())
+              video_tool=_FakeStreams(), audio=FakeMic())
     assert app.dispatch(ConnectDevice(key=_KEY)).ok
     show_a_theme(app, _KEY)
     yield app
@@ -494,12 +494,10 @@ def test_qtgui_plays_a_url_and_says_so(app: App, qtgui_panel: Any, qtbot: Any) -
 
 
 def test_qtgui_shows_a_cast_another_ui_started(
-    app: App, qtgui_panel: Any, qtbot: Any, monkeypatch: pytest.MonkeyPatch,
+    app: App, qtgui_panel: Any, qtbot: Any,
 ) -> None:
-    from tests.conftest import FakeMic
     from trcc.core.commands import StartScreencast
 
-    monkeypatch.setattr(app, "audio", FakeMic())
     assert app.dispatch(StartScreencast(key=_KEY, x=0, y=0, w=32, h=32)).ok
     qtbot.wait(50)
 

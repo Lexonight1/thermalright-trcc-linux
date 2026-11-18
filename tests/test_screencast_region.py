@@ -86,8 +86,7 @@ def tasks() -> list[str]:
 def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         tasks: list[str]) -> Iterator[App]:
     monkeypatch.setattr(SendWorkers, "add_task", lambda self, task: tasks.append(task.key))
-    app = App(MockPlatform([_SPEC], tmp_path), renderer=QtRenderer())
-    monkeypatch.setattr(app, "audio", FakeMic())
+    app = App(MockPlatform([_SPEC], tmp_path), renderer=QtRenderer(), audio=FakeMic())
     assert app.dispatch(ConnectDevice(key=_KEY)).ok
     profile = app.devices[_KEY].profile
     assert profile is not None

@@ -79,7 +79,7 @@ def scheduler() -> SyncSendScheduler:
 def app(tmp_home: Path, scheduler: SyncSendScheduler) -> App:
     platform = FakePlatform(tmp_home)
     a = App(platform=platform, send_scheduler=scheduler,
-            renderer=_CliRenderer())
+            renderer=_CliRenderer(), audio=FakeMic())
     resp = bytearray(0xE100)
     resp[0] = 100                      # FBL=100 → 320x320
     platform.scsi.read_script.append(bytes(resp))
@@ -958,16 +958,12 @@ def test_a_broken_capture_warns_once_not_every_tick(
 
 
 @pytest.fixture
-def mic(app: App, monkeypatch: pytest.MonkeyPatch) -> FakeMic:
-    """Replace ``App.audio`` — a plain attribute (``app.py:216``).
-
-    Assigned HERE and not on ``_audio``: a probe that wrote ``app._audio``
-    silently measured the real ``AudioCapture`` instead and its reading
-    depended on whether the box running it had a microphone.
-    """
-    fake = FakeMic()
-    monkeypatch.setattr(app, "audio", fake)
-    return fake
+def mic(app: App) -> FakeMic:
+    """The fake microphone this file's App was built with (``App(audio=...)``)
+    -- never the real ``AudioCapture``, whose reading would depend on whether
+    the box running it has a microphone."""
+    assert isinstance(app.audio, FakeMic)
+    return app.audio
 
 
 def test_audio_off_mid_cast_releases_the_microphone(
@@ -1009,7 +1005,7 @@ def test_re_issuing_the_same_flag_does_not_churn_the_microphone(
 
 
 def test_stopping_one_cast_keeps_the_microphone_for_another(
-    tmp_home: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_home: Path,
 ) -> None:
     """Two panels, one microphone — the reason demand is asked per FLEET.
 
@@ -1019,6 +1015,7 @@ def test_stopping_one_cast_keeps_the_microphone_for_another(
     about the device in hand; this is the one that does not.
     """
     other = "87ad:70db"
+    mic = FakeMic()
     app = App(
         platform=MockPlatform(
             [{"vid": "0402", "pid": "3922", "fbl": 100},
@@ -1026,13 +1023,12 @@ def test_stopping_one_cast_keeps_the_microphone_for_another(
             tmp_home,
         ),
         send_scheduler=SyncSendScheduler(), renderer=_CliRenderer(),
+        audio=mic,
     )
     app.connections.attach(0x0402, 0x3922)
     app.connections.attach(0x87AD, 0x70DB)
     assert app.dispatch(ConnectDevice(key=_KEY)).ok
     assert app.dispatch(ConnectDevice(key=other)).ok
-    mic = FakeMic()
-    monkeypatch.setattr(app, "audio", mic)
 
     assert app.dispatch(StartScreencast(key=_KEY, audio=True, **_REGION)).ok
     assert app.dispatch(StartScreencast(key=other, audio=True, **_REGION)).ok
@@ -1502,7 +1498,7 @@ def test_a_cast_over_a_video_theme_resumes_without_the_video_taking_over(
 
 
 def test_a_cast_theme_comes_back_with_ONE_cast(
-    tmp_home: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_home: Path,
 ) -> None:
     """A theme saved while casting starts its own cast when it loads; the
     restore after it must not start a second one over it (a second
@@ -1520,8 +1516,7 @@ def test_a_cast_theme_comes_back_with_ONE_cast(
     # The real renderer: a save encodes the theme's thumbnail.
     platform = FakePlatform(tmp_home)
     app = App(platform=platform, send_scheduler=SyncSendScheduler(),
-              renderer=QtRenderer())
-    monkeypatch.setattr(app, "audio", FakeMic())
+              renderer=QtRenderer(), audio=FakeMic())
     resp = bytearray(0xE100)
     resp[0] = 100                      # FBL=100 → 320x320
     platform.scsi.read_script.append(bytes(resp))
@@ -1543,7 +1538,7 @@ def test_a_cast_theme_comes_back_with_ONE_cast(
 
 
 def test_a_cast_the_user_started_resumes_after_a_restart(
-    tmp_home: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_home: Path,
 ) -> None:
     """The restart half of the same decision: the App closes, a new one reads
     ``trcc.json`` and restores -- and the cast is there again, mic and all."""
@@ -1554,10 +1549,9 @@ def test_a_cast_the_user_started_resumes_after_a_restart(
     def started() -> tuple[App, FakeMic, SyncSendScheduler]:
         platform = FakePlatform(tmp_home)
         scheduler = SyncSendScheduler()
-        a = App(platform=platform, send_scheduler=scheduler,
-                renderer=_CliRenderer())
         fake = FakeMic()
-        monkeypatch.setattr(a, "audio", fake)
+        a = App(platform=platform, send_scheduler=scheduler,
+                renderer=_CliRenderer(), audio=fake)
         resp = bytearray(0xE100)
         resp[0] = 100                  # FBL=100 → 320x320
         platform.scsi.read_script.append(bytes(resp))

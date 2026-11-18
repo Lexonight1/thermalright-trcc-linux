@@ -54,6 +54,7 @@ from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, NoReturn, Optional, Tuple
 
+import numpy as np
 import pytest
 
 from trcc.core.models import (
@@ -82,6 +83,7 @@ from trcc.core.ports import (
     Transport,
     WriteBuffer,
 )
+from trcc.services.audio import AudioCapture
 
 # ── Transport fakes ──────────────────────────────────────────────────
 
@@ -352,7 +354,7 @@ class FakeScreenCapture(ScreenCapture):
         )
 
 
-class FakeMic:
+class FakeMic(AudioCapture):
     """``App.audio`` without PortAudio — counts the lifecycle calls.
 
     **Not a convenience.**  The real :class:`~trcc.services.audio.AudioCapture`
@@ -361,9 +363,8 @@ class FakeMic:
     leaves that stream open for the rest of the session.  Measured
     2026-09-23: one such test killed an xdist worker with ``Fatal Python
     error: Illegal instruction``, and the test that DIED was a different one
-    each run — whichever happened to follow it.  Assign this over
-    ``app.audio`` (a plain attribute, ``app.py:216``) in any test that turns
-    screencast audio on.
+    each run — whichever happened to follow it.  Pass it as ``App(audio=...)``
+    in any test that turns screencast audio on.
 
     The counts are the point: a fake that never stops still reads
     ``running=True``, so only ``starts``/``stops`` can prove that nothing
@@ -371,21 +372,22 @@ class FakeMic:
     """
 
     def __init__(self) -> None:
-        self.running = False
+        super().__init__()
         self.starts = 0
         self.stops = 0
 
-    def start(self) -> bool:
-        self.running = True
+    def start(self, device: int | None = None, samplerate: int = 44100,
+              blocksize: int = 1024) -> bool:
+        self._running = True
         self.starts += 1
         return True
 
     def stop(self) -> None:
-        self.running = False
+        self._running = False
         self.stops += 1
 
-    def get_spectrum(self) -> tuple[float, ...]:
-        return (0.0, 0.5, 1.0, 0.5)
+    def get_spectrum(self) -> np.ndarray:
+        return np.array((0.0, 0.5, 1.0, 0.5), dtype=np.float32)
 
 
 def register_shipped_modules() -> None:
@@ -1588,8 +1590,8 @@ def _no_real_microphone_in_a_test(monkeypatch: pytest.MonkeyPatch) -> None:
     2026-09-26, when auto-connect let ``SaveTheme``'s reload of a screencast
     theme reach ``_sync_audio`` in ``test_theme_persistence``.  The
     :class:`FakeMic` docstring asked every author to remember; this does not
-    ask.  Assign ``FakeMic()`` over ``app.audio`` in a test that turns
-    screencast audio on.
+    ask.  Pass ``App(audio=FakeMic())`` in a test that turns screencast
+    audio on.
     """
     from trcc.services.audio import AudioCapture
 
@@ -1597,7 +1599,7 @@ def _no_real_microphone_in_a_test(monkeypatch: pytest.MonkeyPatch) -> None:
         raise AssertionError(
             "a test started the REAL microphone (AudioCapture.start) -- its "
             "PortAudio callback outlives the test and kills the worker later. "
-            "Assign conftest.FakeMic() over app.audio in this test.")
+            "Pass App(audio=conftest.FakeMic()) in this test.")
 
     monkeypatch.setattr(AudioCapture, "start", _refuse)
 

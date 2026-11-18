@@ -127,6 +127,7 @@ class App(CommandBus):
                  video_export_runner: VideoExportRunner | None = None,
                  modules: Mapping[str, type[Module] | ModuleSpec] | None = None,
                  video_tool: VideoTool | None = None,
+                 audio: AudioCapture | None = None,
                  ) -> None:
         log.debug("__init__: platform=%s renderer=%s", platform, renderer)
         self.platform = platform
@@ -236,7 +237,9 @@ class App(CommandBus):
         # ``audio=True``, persist it in ``screencast_region``, and never see a
         # bar.  Started by ``StartScreencast``, stopped by ``StopScreencast``
         # once no device still wants it.
-        self.audio = AudioCapture()
+        # Injected by a test that turns screencast audio on: the real one
+        # opens the microphone on a native thread that outlives the test.
+        self.audio = audio if audio is not None else AudioCapture()
         # Per-device send workers (``SendWorkers``, built by ``Connections``) —
         # one owns each device's wire,
         # serializing every write + keepalive-resending volatile (Bulk/LY)

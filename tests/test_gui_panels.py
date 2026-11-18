@@ -2017,8 +2017,7 @@ def test_screencast_build_frame_returns_bytes(gui_app: App) -> None:
 
 
 @pytest.fixture
-def cast_app(fake_platform: FakePlatform, qapp: object,
-             monkeypatch: pytest.MonkeyPatch) -> App:
+def cast_app(fake_platform: FakePlatform, qapp: object) -> App:
     """``gui_app`` with a SYNCHRONOUS send scheduler.
 
     Not a style preference.  ``ConnectDevice`` registers the device with the
@@ -2035,10 +2034,9 @@ def cast_app(fake_platform: FakePlatform, qapp: object,
     from trcc.adapters.render.qt import QtRenderer
 
     app = App(platform=fake_platform, renderer=QtRenderer(),
-              send_scheduler=SyncSendScheduler())
+              send_scheduler=SyncSendScheduler(), audio=FakeMic())
     # And NEVER a real microphone: ``StartScreencast(audio=True)`` would open
     # an ``sd.InputStream`` that outlives the test.  See ``FakeMic``.
-    monkeypatch.setattr(app, "audio", FakeMic())
     return app
 
 
