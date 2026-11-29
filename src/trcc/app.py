@@ -130,6 +130,7 @@ class App(CommandBus):
                  modules: Mapping[str, type[Module] | ModuleSpec] | None = None,
                  video_tool: VideoTool | None = None,
                  audio: AudioCapture | None = None,
+                 diagnostics: Diagnostics | None = None,
                  ) -> None:
         log.debug("__init__: platform=%s renderer=%s", platform, renderer)
         self.platform = platform
@@ -288,8 +289,11 @@ class App(CommandBus):
         # Diagnostics port — health / doctor / debug-report / package-manager /
         # gpu-reader, bound to this platform.  Core Commands + quickstart reach
         # diagnostics through this injected port (never importing the adapter).
-        from .adapters.diagnostics.adapter import DiagnosticsAdapter
-        self.diagnostics: Diagnostics = DiagnosticsAdapter(platform)
+        # Injected by a test that must tell its answers from the real suite's.
+        if diagnostics is None:
+            from .adapters.diagnostics.adapter import DiagnosticsAdapter
+            diagnostics = DiagnosticsAdapter(platform)
+        self.diagnostics: Diagnostics = diagnostics
         # TLS for the LAN API — ``ProvideApiTls`` reaches it through this port,
         # so no UI imports the adapter or does network I/O of its own.
         from .adapters.infra.tls import CryptographyTls
