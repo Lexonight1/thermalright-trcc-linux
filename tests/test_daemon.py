@@ -405,20 +405,28 @@ def test_the_app_starts_in_root_not_in_the_first_uis_directory(
 def test_the_app_answers_before_its_coldplug_finishes(
     monkeypatch: pytest.MonkeyPatch, fake_platform,
 ) -> None:
-    """MUTATION CHECK: bind in ``run`` again (after bring_up) -> fails."""
+    """The REAL session start, held inside its coldplug -- which then runs for
+    real -- and the socket must already answer.  It holds the coldplug, not
+    the USB scan: ``compose`` scans too (``_led_coolers_only``), before the
+    socket is bound.
+    MUTATION CHECK: bind in ``run`` again (after bring_up) -> fails."""
     import threading
     import time
 
-    from trcc.app import App
+    from trcc.services.connections import Connections
     from trcc.ui._uis import DaemonUI
 
     coldplug, finish = threading.Event(), threading.Event()
+    held: list[Connections] = []
+    real = Connections.discover_and_connect
 
-    def slow_session(self) -> None:
+    def slow_coldplug(self: Connections, on_progress=None) -> None:
+        held.append(self)
         coldplug.set()
         finish.wait(10)
+        real(self, on_progress)
 
-    monkeypatch.setattr(App, "start_session", slow_session)
+    monkeypatch.setattr(Connections, "discover_and_connect", slow_coldplug)
     ui = DaemonUI()
     worker = threading.Thread(target=ui.start, args=(fake_platform,), daemon=True)
     worker.start()
@@ -436,6 +444,7 @@ def test_the_app_answers_before_its_coldplug_finishes(
         ui.stop()
         worker.join(10)
     assert not worker.is_alive()
+    assert [c.coldplug_done for c in held] == [True], "the real coldplug never ran"
 
 
 def test_a_second_app_refuses_while_one_holds_the_lock() -> None:
