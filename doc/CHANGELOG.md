@@ -1,5 +1,45 @@
 # Changelog
 
+## v9.12.3
+
+### Added
+
+- **Windows: memory-module and GPU hot-spot temperatures.** With HWiNFO
+  running (Shared Memory Support on), each memory module is listed ("DIMM 1",
+  "DIMM 3") from its SPD hub, Memory → TEMP shows the hotter one, and the GPU
+  gets its Hot Spot and Memory Junction temperatures. These were Linux-only
+  until now. Per-core CPU temperatures on Windows are still to come (#344).
+- **`trcc theme create` and the API's create-theme take the same inputs** --
+  a picture or a video, a mask, an overlay file, `--metric` shorthands -- and
+  both can save the result under a name. A video becomes a theme of its own,
+  as a picture already did.
+
+### Fixed
+
+- **Trofeo Vision 360 (1280x480, firmware 4.07) shows a picture again.**
+  Since 9.10 it connected, took every frame and stayed blank: it needs its
+  frame sent turned 90°, as TRCC did up to 9.9.8. Other panels on the same
+  firmware are unchanged (#343, #267).
+- **Releasing a unit another program drives.** `trcc device disconnect` and
+  `POST /devices/{key}/disconnect` now let go of a unit TRCC sees but could
+  not attach -- it stops retrying, remembers the release, and sends that
+  panel nothing. It used to answer "Not attached" (#317).
+- **The API's `/docs` page can send your token.** With `trcc api --token`,
+  every call made from `/docs` failed as unauthorised; it now has an
+  Authorize button. `sleep`'s help also says what wakes the panel:
+  `restore-theme` (#334).
+- **A picture, video or mask that will not decode is refused** instead of
+  being saved -- one that slipped through left the panel failing to render,
+  across restarts.
+- **create-theme files a mask in the mask library**, where every GUI's mask
+  browser finds it, and **files an upload under its own name**, so the same
+  picture uploaded again no longer leaves another copy behind.
+- **A colour must have three channels**, and **a device key must name a real
+  product**: both were accepted, and some commands saved them or failed with
+  an error instead of a clear answer.
+- **The API's `GET /` lists every route the app serves** -- it listed a
+  hand-written 28 of 167.
+
 ## v9.12.2
 
 ### Added
