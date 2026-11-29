@@ -14,7 +14,7 @@ from typing import Any, cast
 import pytest
 
 from trcc.core.models import OverlayElement
-from trcc.core.ports import Renderer
+from trcc.core.ports import Module, ModuleHost, Renderer
 from trcc.services.layers import Mask, Split
 
 
@@ -210,8 +210,10 @@ class _Alternates:
         self.closed += 1
 
 
-def _boxed(tmp_path: Path, source: _Alternates) -> tuple[Any, Any, Any]:
-    """A 320x320 panel with *source* in a medium box, bottom right."""
+def _boxed(tmp_path: Path, source: _Alternates,
+           modules: dict[str, Any] | None = None) -> tuple[Any, Any, Any]:
+    """A 320x320 panel with *source* in a medium box, bottom right -- and,
+    given *modules*, those installed instead of the built-in ones."""
     from trcc.adapters.render.qt import QtRenderer
     from trcc.app import App
     from trcc.core.models import InsetChoice
@@ -221,7 +223,7 @@ def _boxed(tmp_path: Path, source: _Alternates) -> tuple[Any, Any, Any]:
 
     key = "0402:3922"
     app = App(MockPlatform([{"vid": "0402", "pid": "3922", "fbl": 100}], tmp_path),
-              renderer=QtRenderer())
+              renderer=QtRenderer(), modules=modules)
     app.connections.discover_and_connect()
     app.settings.for_device(key).inset = InsetChoice("viz")
     app.media.open_inset(key, cast(Any, source))
@@ -378,11 +380,10 @@ def test_set_inset_moves_a_background_module_into_the_box(tmp_path: Path) -> Non
     from trcc.core.commands import ClearInset, LcdSnapshot, SetInset
     from trcc.core.models import ModuleBackground, ThemeBackground
 
-    app, device, _ = _boxed(tmp_path, _Alternates())
+    app, device, _ = _boxed(tmp_path, _Alternates(), _MODULES)
     key = device.info.key
     app.settings.for_device(key).inset = None
     app.media.close_inset(key)
-    app.catalog.modules = cast(Any, _Modules())
     app.settings.set_background(key, ModuleBackground("viz"))
     result = app.dispatch(SetInset(key=key, module="viz", corner="top-left",
                                    size="large"))
@@ -406,27 +407,36 @@ def test_set_inset_refuses_what_cannot_be_a_box(tmp_path: Path, module: str,
                                                 says: str) -> None:
     from trcc.core.commands import SetInset
 
-    app, device, _ = _boxed(tmp_path, _Alternates())
-    app.catalog.modules = cast(Any, _Modules())
+    app, device, _ = _boxed(tmp_path, _Alternates(), _MODULES)
     result = app.dispatch(SetInset(key=device.info.key, module=module,
                                    corner=corner, size=size))
     assert not result.ok and result.message.startswith(says), result.message
 
 
-class _Modules:
-    """Two installed modules: ``viz`` draws pictures, ``lights`` does not."""
+class _Installed(Module):
+    """An installed module that is never switched on: SetInset reads only
+    what its manifest declares."""
+    default_on = False
 
-    def __contains__(self, key: str) -> bool:
-        return key in ("viz", "lights")
+    def _enable(self, host: ModuleHost) -> None:
+        """Never reached: the module stays off."""
 
-    def manifest(self, key: str) -> Any:
-        from types import SimpleNamespace
+    def _disable(self, host: ModuleHost) -> None:
+        """Never reached: the module stays off."""
 
-        return SimpleNamespace(title=key.capitalize(), capabilities=(
-            ("background",) if key == "viz" else ("lights",)))
 
-    def close(self) -> None:
-        """``App.close`` ends the module runner."""
+class _Viz(_Installed):
+    """Draws pictures -- what a box can hold."""
+    key, title, capabilities = "viz", "Viz", ("background",)
+
+
+class _Lights(_Installed):
+    """Drives lights and draws nothing."""
+    key, title, capabilities = "lights", "Lights", ("lights",)
+
+
+#: Two installed modules: ``viz`` draws pictures, ``lights`` does not.
+_MODULES: dict[str, Any] = {"viz": _Viz, "lights": _Lights}
 
 
 # ── Full panel, over the metrics, transparency (#335, Alex Shutov) ─────────
@@ -517,9 +527,8 @@ def test_set_inset_over_the_metrics_reaches_every_ui(tmp_path: Path) -> None:
     answer says where the module went."""
     from trcc.core.commands import LcdSnapshot, SetInset
 
-    app, device, _ = _boxed(tmp_path, _Alternates())
+    app, device, _ = _boxed(tmp_path, _Alternates(), _MODULES)
     key = device.info.key
-    app.catalog.modules = cast(Any, _Modules())
     result = app.dispatch(SetInset(key=key, module="viz", size="full",
                                    over_metrics=True))
     assert result.ok, result.message
