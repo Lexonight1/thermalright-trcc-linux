@@ -264,6 +264,11 @@ class App(CommandBus):
         # Read-only views of what ``connections`` owns, for the many readers.
         self.devices: Mapping[str, Device] = self.connections.devices
         self.senders = self.connections.senders
+        # The coldplug, under the name ``AppProxy`` also answers to
+        # (proxy.py): the gui splash calls it on whichever it holds, so it
+        # must stay on the App's own surface -- the proxy has no
+        # ``connections``.  An alias, not a method: the work is Connections'.
+        self.discover_and_connect = self.connections.discover_and_connect
         # One-time library migration: early cutover builds saved user
         # content directly under user_content_dir (`theme{w}{h}`, `web`);
         # the current layout roots it under `data/` (mirroring the shipped

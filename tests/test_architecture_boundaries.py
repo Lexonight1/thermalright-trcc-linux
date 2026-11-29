@@ -2735,3 +2735,35 @@ def test_a_shared_wording_is_written_in_one_place(literal: str, home: str) -> No
     the file."""
     others = _literal_sites(literal, _SRC) - {home} - _SKIN_FONT_FILES
     assert others == set(), f"{literal} is typed out again -- import it from {home}"
+
+
+# ── The App answers everything its proxy does ────────────────────────────────
+#
+# A UI holds an App in-process and an ``AppProxy`` against the shared App, and
+# calls the members they share without knowing which it has.  ``CommandBus`` is
+# most of that surface; ``start_session``, ``discover_and_connect`` and
+# ``close`` are the rest, and nothing declared them.  The App split
+# (refactor/app-collaborators) moved ``discover_and_connect`` into
+# ``Connections`` and pointed the gui splash at ``app.connections`` -- which a
+# proxy has not got -- so ``trcc gui`` died at its splash against the shared
+# App on 2026-11-29, on his panel, while every test (each one in-process) was
+# green.
+
+
+def test_the_app_answers_everything_its_proxy_does(fake_platform) -> None:
+    """MUTATION CHECK: drop ``App.discover_and_connect`` -- this names it."""
+    import inspect
+
+    from trcc.app import App
+    from trcc.proxy import AppProxy
+
+    shared = {name for name, _ in inspect.getmembers(AppProxy)
+              if not name.startswith("_")}
+    probe = App(fake_platform)
+    try:
+        missing = sorted(name for name in shared if not hasattr(probe, name))
+    finally:
+        probe.close()
+    assert missing == [], (
+        f"AppProxy answers {missing} and the App does not: a UI that holds an "
+        "in-process App calls these too -- keep them on the App's own surface")

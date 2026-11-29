@@ -153,7 +153,7 @@ class BootstrapWorker(QThread):
     def run(self) -> None:
         """Discover + connect every attached device (the shared coldplug).
 
-        Delegates to ``Connections.discover_and_connect`` — the UI-agnostic coldplug
+        Delegates to ``App.discover_and_connect`` — the UI-agnostic coldplug
         loop (``DiscoverDevices`` → ``ConnectDevice`` per product) shared with
         the qtgui skin — passing ``self.progress.emit`` so the splash still
         shows live per-device status.  ``progress`` is a Qt Signal, so emitting
@@ -162,7 +162,7 @@ class BootstrapWorker(QThread):
         step populates.
         """
         try:
-            self._app.connections.discover_and_connect(on_progress=self.progress.emit)
+            self._app.discover_and_connect(on_progress=self.progress.emit)
         except Exception as exc:
             log.exception("Bootstrap error")
             self.failed.emit(str(exc))
