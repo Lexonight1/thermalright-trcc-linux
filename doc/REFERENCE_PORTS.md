@@ -35,7 +35,7 @@ Ordered **cheapest to extend first** — the ports at the top are where this cod
 | [`FrameSource`](#framesource) | 2 | 0 | 3 |
 | [`FramesPort`](#framesport) | 2 | 0 | 1 |
 | [`GpuPort`](#gpuport) | 2 | 0 | 1 |
-| [`IdentifiedSource`](#identifiedsource) | 2 | 0 | 25 |
+| [`IdentifiedSource`](#identifiedsource) | 2 | 0 | 26 |
 | [`Layer`](#layer) | 2 | 0 | 9 |
 | [`LedSource`](#ledsource) | 2 | 0 | 1 |
 | [`LightsPort`](#lightsport) | 2 | 0 | 1 |
@@ -55,7 +55,7 @@ Ordered **cheapest to extend first** — the ports at the top are where this cod
 | [`CommandBus`](#commandbus) | 3 | 1 | 8 |
 | [`Device`](#device) | 3 | 15 | 5 |
 | [`DiskSource`](#disksource) | 3 | 0 | 3 |
-| [`DramSource`](#dramsource) | 3 | 0 | 1 |
+| [`DramSource`](#dramsource) | 3 | 0 | 2 |
 | [`FanSource`](#fansource) | 3 | 2 | 4 |
 | [`FilesPort`](#filesport) | 3 | 0 | 1 |
 | [`GpuSource`](#gpusource) | 3 | 10 | 14 |
@@ -498,7 +498,7 @@ key() -> str
 name() -> str
 ```
 
-**Implementations (25):** `AdlGpu` · `AmdGpu` · `D3dkmtGpu` · `GpuSourceChain` · `HwinfoGpu` · `HwmonDisk` · `HwmonDram` · `HwmonFan` · `HwmonVoltage` · `IgclGpu` · `IntelGpu` · `LhmDisk` · `LhmGpu` · `MacosHidGpu` · `NouveauGpu` · `NvidiaGpu` · `PowermetricsGpu` · `PsutilBoardTemp` · `SmcFan` · `SmcGpu` · `SuperIoFan` · `SuperIoTemp` · `SysctlFan` · `WindowsDisk` · `WmiVideoControllerGpu`
+**Implementations (26):** `AdlGpu` · `AmdGpu` · `D3dkmtGpu` · `GpuSourceChain` · `HwinfoDram` · `HwinfoGpu` · `HwmonDisk` · `HwmonDram` · `HwmonFan` · `HwmonVoltage` · `IgclGpu` · `IntelGpu` · `LhmDisk` · `LhmGpu` · `MacosHidGpu` · `NouveauGpu` · `NvidiaGpu` · `PowermetricsGpu` · `PsutilBoardTemp` · `SmcFan` · `SmcGpu` · `SuperIoFan` · `SuperIoTemp` · `SysctlFan` · `WindowsDisk` · `WmiVideoControllerGpu`
 
 ## Layer
 
@@ -825,7 +825,7 @@ name() -> str
 temp() -> float | None
 ```
 
-**Implementations (1):** `HwmonDram`
+**Implementations (2):** `HwinfoDram` · `HwmonDram`
 
 ## FanSource
 

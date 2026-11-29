@@ -27,6 +27,7 @@ from trcc.adapters.sensors._hwinfo import (
     HwinfoCpu,
     _parse_header,
     _snapshot_from_bytes,
+    encode_mmf,
 )
 from trcc.adapters.sensors._lhm import LhmCpu, discover_lhm_disks, discover_lhm_gpus
 from trcc.adapters.sensors._msacpi import WmiAcpiCpu
@@ -322,53 +323,12 @@ def _build_hwinfo_mmf(
     entries: list[tuple[int, int, str, float]],
     sensors: list[str] | None = None,
 ) -> bytes:
-    """Build a minimal MMF byte buffer matching the HWiNFO format.
+    """A minimal HWiNFO block -- the one encoder, ``_hwinfo.encode_mmf``.
 
     *entries* is a list of (entry_type, sensor_index, entry_name, value).
-    *sensors* is a list of sensor section row names (each becomes one
-    Sensor record).
+    *sensors* is a list of sensor section row names.
     """
-    sensors = sensors or []
-    sec_size = 8 + _NAME_LEN * 2            # id+instance + 2× name fields
-    ent_size = 12 + _NAME_LEN * 2 + _UNIT_LEN + 4 * 8
-
-    sec_count = len(sensors)
-    ent_count = len(entries)
-    sec_off = _HEADER_SIZE
-    ent_off = sec_off + sec_count * sec_size
-
-    header = struct.pack(
-        _HEADER_FMT,
-        _HWINFO_MAGIC,        # magic
-        2,                    # version
-        0,                    # version2
-        0,                    # last_update (int64)
-        sec_off, sec_size, sec_count,
-        ent_off, ent_size, ent_count,
-    )
-
-    sensor_section = b""
-    for s_name in sensors:
-        block = struct.pack("<II", 0, 0)
-        block += _name_pad(s_name)              # name_orig
-        block += _name_pad(s_name)              # name_user
-        sensor_section += block
-
-    entry_section = b""
-    for entry_type, sensor_index, name, value in entries:
-        block = struct.pack("<III", entry_type, sensor_index, 0)
-        block += _name_pad(name)                # name_orig
-        block += _name_pad(name)                # name_user
-        block += b"\x00" * _UNIT_LEN            # unit
-        block += struct.pack("<dddd", value, value, value, value)
-        entry_section += block
-
-    return header + sensor_section + entry_section
-
-
-def _name_pad(name: str) -> bytes:
-    raw = name.encode("latin-1")
-    return raw + b"\x00" * (_NAME_LEN - len(raw))
+    return encode_mmf(sensors or [], entries)
 
 
 def test_hwinfo_parse_header_decodes_magic() -> None:
@@ -509,6 +469,112 @@ def test_hwinfo_value_offset_constant_matches_layout() -> None:
 # =========================================================================
 # Windows factory composes the chain correctly
 # =========================================================================
+
+
+# -- #344: the sensors only HWiNFO has on Windows ----------------------------
+#
+# The rows and the two DIMM readings are the reporter's (Misakivn, Ryzen 7
+# 9800X3D, RTX 5070 Ti, 2x DDR5): "DDR5 DIMM [#1]/[#3] -> SPD Hub Temperature,
+# 42.8 / 41.2 degC", "GPU Memory Junction Temperature".  The rows' full names
+# carry more after the "[#n]" in HWiNFO; the reader keys on "DIMM" and "[#n]".
+_HIS_ROWS = ["CPU [#0]: AMD Ryzen 7 9800X3D",
+             "GPU [#0]: NVIDIA GeForce RTX 5070 Ti",
+             "DDR5 DIMM [#1]", "DDR5 DIMM [#3]"]
+_HIS_ENTRIES = [
+    (TYPE_TEMP, 0, "CPU (Tctl/Tdie)", 63.6),
+    (TYPE_TEMP, 1, "GPU Temperature", 34.0),
+    (TYPE_TEMP, 1, "GPU Memory Junction Temperature", 46.0),
+    (TYPE_TEMP, 1, "GPU Hot Spot Temperature", 44.0),
+    (TYPE_TEMP, 2, "SPD Hub Temperature", 42.8),
+    (TYPE_TEMP, 3, "SPD Hub Temperature", 41.2),
+]
+
+
+def _his_snapshot():
+    return _snapshot_from_bytes(_build_hwinfo_mmf(_HIS_ENTRIES, _HIS_ROWS))
+
+
+def test_hwinfo_lists_each_memory_module_it_publishes() -> None:
+    """Windows had no DIMM temperature at all: only Linux's spd5118 driver fed
+    the "DIMM n" sensors.  MUTATION CHECK: skip the "dimm" rows -> []."""
+    from trcc.adapters.sensors._hwinfo import discover_hwinfo_dram
+
+    snap = _his_snapshot()
+    dram = discover_hwinfo_dram(snapshot_factory=lambda: snap)
+
+    assert [(d.name, d.key, d.temp()) for d in dram] == [
+        ("DIMM 1", "dimm:hwinfo1", 42.8), ("DIMM 3", "dimm:hwinfo3", 41.2)]
+
+
+def test_a_module_reads_its_spd_hub_before_any_other_temperature() -> None:
+    """A DDR5 row's SPD hub is the module's temperature; a row with no hub
+    (DDR4) falls back to the temperature it does carry."""
+    from trcc.adapters.sensors._hwinfo import discover_hwinfo_dram
+
+    snap = _snapshot_from_bytes(_build_hwinfo_mmf(
+        [(TYPE_TEMP, 0, "PMIC Temperature", 55.0),
+         (TYPE_TEMP, 0, "SPD Hub Temperature", 42.0),
+         (TYPE_TEMP, 1, "Temperature", 39.0)],
+        ["DDR5 DIMM [#1]", "DDR4 DIMM [#2]"]))
+
+    assert [d.temp() for d in discover_hwinfo_dram(snapshot_factory=lambda: snap)] == [
+        42.0, 39.0]
+
+
+def test_a_dimm_row_without_a_temperature_is_not_a_module() -> None:
+    from trcc.adapters.sensors._hwinfo import TYPE_VOLTAGE, discover_hwinfo_dram
+
+    snap = _snapshot_from_bytes(_build_hwinfo_mmf(
+        [(TYPE_VOLTAGE, 0, "VDD", 1.1)], ["DDR5 DIMM [#1]"]))
+
+    assert discover_hwinfo_dram(snapshot_factory=lambda: snap) == []
+    assert discover_hwinfo_dram(snapshot_factory=lambda: None) == []
+
+
+def test_hwinfo_gpu_reads_its_hot_spot_and_memory_junction() -> None:
+    """NVML has neither on a GeForce; HWiNFO names both (#344)."""
+    from trcc.adapters.sensors._hwinfo import HwinfoGpu
+
+    snap = _his_snapshot()
+    gpu = HwinfoGpu(_HIS_ROWS[1], discrete=True, snapshot_factory=lambda: snap)
+
+    assert (gpu.temp(), gpu.hotspot(), gpu.mem_temp()) == (34.0, 44.0, 46.0)
+
+
+def test_a_gpu_with_a_plain_memory_temperature_still_reads_it() -> None:
+    from trcc.adapters.sensors._hwinfo import HwinfoGpu
+
+    row = "GPU [#0]: AMD Radeon RX 7800 XT"
+    snap = _snapshot_from_bytes(_build_hwinfo_mmf(
+        [(TYPE_TEMP, 0, "GPU Memory Temperature", 70.0)], [row]))
+    gpu = HwinfoGpu(row, discrete=True, snapshot_factory=lambda: snap)
+
+    assert (gpu.hotspot(), gpu.mem_temp()) == (None, 70.0)
+
+
+def test_windows_offers_his_modules_and_gpu_temperatures(monkeypatch) -> None:
+    """His machine end to end: HWiNFO's block in, the sensor list out --
+    what the picker lists and the overlay reads.  MUTATION CHECK: drop
+    ``dram=`` in build_windows_sensors -> no DIMM ids."""
+    from trcc.adapters.sensors import _hwinfo as hwmod
+    from trcc.adapters.sensors import windows as win_factory
+
+    monkeypatch.setattr(hwmod, "_shared_snapshot", _his_snapshot())
+    for other in ("discover_nvidia_gpus", "discover_adl_gpus", "discover_igcl_gpus",
+                  "discover_lhm_gpus", "discover_d3dkmt_gpus"):
+        monkeypatch.setattr(win_factory, other, lambda: [])
+
+    sensors = win_factory.build_windows_sensors()
+    readings = sensors.read_all()
+    names = {r.sensor_id: r.label for r in sensors.discover()}
+
+    assert {k: readings[k] for k in (
+        "memory:dimm:hwinfo1:temp", "memory:dimm:hwinfo3:temp", "memory:temp",
+        "gpu:primary:hotspot:temp", "gpu:primary:mem:temp")} == {
+        "memory:dimm:hwinfo1:temp": 42.8, "memory:dimm:hwinfo3:temp": 41.2,
+        "memory:temp": 42.8,
+        "gpu:primary:hotspot:temp": 44.0, "gpu:primary:mem:temp": 46.0}
+    assert "DIMM 1" in names["memory:dimm:hwinfo1:temp"]
 
 
 def test_build_windows_sensors_constructs_chain(monkeypatch) -> None:

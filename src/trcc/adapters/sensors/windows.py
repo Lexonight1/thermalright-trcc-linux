@@ -26,7 +26,7 @@ from typing import Any
 from ...core.ports import CpuSource, DiskSource, GpuSource
 from ._adl import discover_adl_gpus
 from ._d3dkmt import discover_d3dkmt_gpus
-from ._hwinfo import HwinfoCpu, discover_hwinfo_gpus
+from ._hwinfo import HwinfoCpu, discover_hwinfo_dram, discover_hwinfo_gpus
 from ._igcl import discover_igcl_gpus
 from ._lhm import LhmCpu, discover_lhm_disks, discover_lhm_gpus
 from ._msacpi import WmiAcpiCpu
@@ -68,11 +68,16 @@ def build_windows_sensors(
     gpus = _build_windows_gpu_chains()
     disks = _build_windows_disks()
     fans, board = discover_superio(superio)
-    log.info("Windows sensors: cpu chain ready, gpus=%d, disks=%d, fans=%d, board=%d",
-             len(gpus), len(disks), len(fans), len(board))
+    # Each memory module's temperature: HWiNFO's DIMM rows, the one source
+    # Windows has -- Linux reads the spd5118 / jc42 drivers instead (#344).
+    dram = discover_hwinfo_dram()
+    log.info("Windows sensors: cpu chain ready, gpus=%d, disks=%d, fans=%d, "
+             "board=%d, dram=%d", len(gpus), len(disks), len(fans), len(board),
+             len(dram))
     return BaselineSensors(
         cpu=cpu, memory=PsutilMemory(), gpus=gpus, fans=fans, disks=disks,
-        board_temps=board, thread_context=thread_context, cpu_name=windows_cpu_model(),
+        dram=dram, board_temps=board, thread_context=thread_context,
+        cpu_name=windows_cpu_model(),
     )
 
 

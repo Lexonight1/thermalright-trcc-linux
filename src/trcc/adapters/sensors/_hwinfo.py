@@ -30,6 +30,7 @@ user already has running.
 from __future__ import annotations
 
 import logging
+import re
 import struct
 import sys
 import time
@@ -38,7 +39,7 @@ from collections.abc import Callable
 from typing import Any, NamedTuple
 
 from ...core.logs import Blob, per_frame
-from ...core.ports import CpuSource, GpuSource
+from ...core.ports import CpuSource, DramSource, GpuSource
 
 log = logging.getLogger(__name__)
 #: Per-tick readers — their records must never be CONSTRUCTED at
@@ -113,6 +114,40 @@ def _parse_header(buf: bytes) -> _Header:
             f"0x{_HWINFO_MAGIC:08x} (HWiNFO not running or wrong MMF)",
         )
     return header
+
+
+def encode_mmf(sensors: list[str],
+               entries: list[tuple[int, int, str, float]]) -> bytes:
+    """The shared-memory block HWiNFO would publish: :func:`_parse_header` and
+    :class:`_Snapshot` read back exactly this, so the layout is written once.
+
+    *sensors* are the sensor rows' names; *entries* are (entry_type,
+    sensor_index, entry_name, value).  The tests build their fixtures with it,
+    and ``dev/tools/win_vm/hwinfo_fake.py`` publishes it on Windows to stand in
+    for a running HWiNFO.
+    """
+    log.debug("encode_mmf: %d sensor(s), %d entr(ies)", len(sensors), len(entries))
+    sec_size = 8 + _NAME_LEN * 2                         # id, instance, 2 names
+    ent_size = _ENTRY_VALUE_OFFSET + 4 * 8               # + value, min, max, avg
+    sec_off = _HEADER_SIZE
+    ent_off = sec_off + len(sensors) * sec_size
+    block = bytearray(struct.pack(
+        _HEADER_FMT, _HWINFO_MAGIC, 2, 0, 0,
+        sec_off, sec_size, len(sensors), ent_off, ent_size, len(entries)))
+    for name in sensors:
+        block += struct.pack("<II", 0, 0) + _padded(name) + _padded(name)
+    for entry_type, sensor_index, name, value in entries:
+        block += struct.pack("<III", entry_type, sensor_index, 0)
+        block += _padded(name) + _padded(name) + b"\x00" * _UNIT_LEN
+        block += struct.pack("<dddd", value, value, value, value)
+    return bytes(block)
+
+
+def _padded(name: str) -> bytes:
+    """*name* as one fixed-length NUL-padded field (latin-1, like the reader)."""
+    raw = name.encode("latin-1")
+    log.debug("_padded: %r (%d bytes)", name, len(raw))
+    return raw + b"\x00" * (_NAME_LEN - len(raw))
 
 
 # =========================================================================
@@ -582,6 +617,20 @@ class HwinfoGpu(GpuSource):
         frame_log.debug("power")
         return self._find(TYPE_POWER, entry_name_contains="gpu power")
 
+    def hotspot(self) -> float | None:
+        """HWiNFO's "GPU Hot Spot Temperature" -- NVIDIA and AMD alike (#344)."""
+        frame_log.debug("hotspot")
+        return self._find(TYPE_TEMP, entry_name_contains="hot spot")
+
+    def mem_temp(self) -> float | None:
+        """HWiNFO's "GPU Memory Junction Temperature", else a plain "GPU Memory
+        Temperature" (#344).  NVML has neither on a GeForce."""
+        frame_log.debug("mem_temp")
+        junction = self._find(TYPE_TEMP, entry_name_contains="memory junction")
+        if junction is not None:
+            return junction
+        return self._find(TYPE_TEMP, entry_name_contains="memory temperature")
+
     def fan_rpm(self) -> float | None:
         # TYPE_FAN is RPM.  No fan() here: which HWiNFO entry carries a GPU
         # fan's duty percent is unverified, so none is claimed.
@@ -629,6 +678,80 @@ def discover_hwinfo_gpus(
     return out
 
 
+# =========================================================================
+# Memory modules -- one HwinfoDram per DIMM sensor row (#344)
+# =========================================================================
+
+
+#: HWiNFO numbers its DIMM rows "DDR5 DIMM [#1] (...)": the slot it shows.
+_DIMM_NUMBER = re.compile(r"\[#(\d+)\]")
+
+
+class HwinfoDram(DramSource):
+    """One memory module's temperature as HWiNFO publishes it (#344).
+
+    Windows has no ``spd5118`` driver to read, so without this a Windows box
+    had no DIMM temperature at all -- the "each memory module" sensors were
+    Linux's (``HwmonDram``) alone.  A DDR5 module's row carries "SPD Hub
+    Temperature"; anything else falls back to the row's first temperature.
+    Named "DIMM n" from HWiNFO's own ``[#n]``, as Linux names its modules.
+    """
+
+    def __init__(self, sensor_row_name: str, number: str, *,
+                 snapshot_factory: Callable[[], _Snapshot | None] = _shared) -> None:
+        log.info("HwinfoDram: %r -> DIMM %s", sensor_row_name, number)
+        self._snapshot = snapshot_factory()
+        self._row_name = sensor_row_name
+        self._number = number
+
+    @property
+    def key(self) -> str:
+        frame_log.debug("key")
+        return f"dimm:hwinfo{self._number}"
+
+    @property
+    def name(self) -> str:
+        frame_log.debug("name")
+        return f"DIMM {self._number}"
+
+    def temp(self) -> float | None:
+        frame_log.debug("temp")
+        if self._snapshot is None:
+            return None
+        hub = self._snapshot.find(TYPE_TEMP, sensor_name_contains=self._row_name,
+                                  entry_name_contains="spd hub")
+        if hub is not None:
+            return hub
+        return self._snapshot.find(TYPE_TEMP, sensor_name_contains=self._row_name)
+
+
+def discover_hwinfo_dram(
+    *,
+    snapshot_factory: Callable[[], _Snapshot | None] = _shared,
+) -> list[DramSource]:
+    """One :class:`HwinfoDram` per HWiNFO sensor row naming a DIMM that
+    carries a temperature -- none when HWiNFO is not running."""
+    snap = snapshot_factory()
+    if snap is None:
+        log.info("discover_hwinfo_dram: HWiNFO not running -- no modules")
+        return []
+    dram: list[DramSource] = []
+    seen: set[str] = set()
+    for position, row in enumerate(snap._sensors):
+        if "dimm" not in row.lower() or row in seen:
+            continue
+        if not snap.names(TYPE_TEMP, sensor_name_contains=row):
+            log.info("discover_hwinfo_dram: %r has no temperature -- skipped", row)
+            continue
+        seen.add(row)
+        match = _DIMM_NUMBER.search(row)
+        number = match[1] if match else str(position)
+        dram.append(HwinfoDram(row, number, snapshot_factory=snapshot_factory))
+    log.info("discover_hwinfo_dram: %d module(s): %s", len(dram),
+             [d.name for d in dram])
+    return dram
+
+
 # ── Test seam exports ────────────────────────────────────────────────
 
 
@@ -645,13 +768,16 @@ __all__ = [
     "TYPE_TEMP",
     "TYPE_USAGE",
     "HwinfoCpu",
+    "HwinfoDram",
     "HwinfoGpu",
     "_BytesMapping",
     "_Header",
     "_Snapshot",
     "_parse_header",
     "_snapshot_from_bytes",
+    "discover_hwinfo_dram",
     "discover_hwinfo_gpus",
+    "encode_mmf",
 ]
 
 
