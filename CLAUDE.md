@@ -1156,6 +1156,17 @@ Non-Linux bugs get the slowest, most disciplined approach in this repo. The Linu
    bump, its output is not deterministic and that's a bug.)
 7. Update `doc/CHANGELOG.md` — **this is the version history**.  `__version__.py`
    no longer holds a history block; its docstring points here.
+7b. **Sweep the hand-written docs** — README, `doc/GUIDE_*.md`, `LEXICON.md`,
+   `METHOD*.md`, `CONTRIBUTING.md`, `doc/SEND_FOUNDATION.md`.  For each line of
+   the new CHANGELOG entry, read what they say about that area and fix what
+   the release made untrue; for each class, method or file the release renamed
+   or removed, grep them for the old name.  The generated `doc/REFERENCE_*.md`
+   and man pages keep themselves current; these do not, and they are what a
+   contributor — and the next Claude session — reads first.  Measured on
+   v9.12.3 (0e68e72a): six files stale, among them a README command that
+   exits (`trcc serve --host 0.0.0.0` without the token a LAN bind requires)
+   and a LEXICON with none of the release's 13 new class names.  Done in the
+   release's own docs commit, before step 9's lint + test.
 8. Update `release.yml` inline package specs — download URLs use fixed-name aliases, so no version appears in guide/README URLs.
 9. Lint + test again
 10. Commit + push version bump to `main`
