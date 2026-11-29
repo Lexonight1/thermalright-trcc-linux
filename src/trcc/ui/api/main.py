@@ -22,7 +22,7 @@ import hmac
 import logging
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -115,6 +115,8 @@ _api_token: str | None = None
 _pairing_code: str | None = None
 _AUTH_EXEMPT: frozenset[str] = frozenset({"/health", "/pair", "/", "/docs",
                                           "/openapi.json", "/redoc"})
+#: The name ``/docs`` shows the token under (``_declare_token``).
+_TOKEN_SCHEME = "ApiToken"
 
 
 def configure_auth(token: str | None) -> None:
@@ -323,7 +325,29 @@ def build_app(trcc: CommandBus | None = None, *, serve: bool = True) -> FastAPI:
         api.include_router(router)
     _mount_static(api, trcc)
     api.get("/", tags=["meta"])(root)
+    _declare_token(api.openapi())
     return api
+
+
+def _declare_token(schema: dict[str, Any]) -> None:
+    """Tell ``/docs`` about the ``X-API-Token`` header, so its Authorize button
+    can send it (#334).  Declaration only: ``check_token`` stays the one place
+    that enforces it, and the meta routes it exempts are marked open.
+
+    ``api.openapi()`` built and cached *schema*, so changing it in place is
+    what ``/openapi.json`` serves -- built by FastAPI from its own route list,
+    which newer FastAPI no longer keeps in ``api.routes``.
+    """
+    schema.setdefault("components", {})["securitySchemes"] = {
+        _TOKEN_SCHEME: {"type": "apiKey", "in": "header", "name": "X-API-Token"},
+    }
+    schema["security"] = [{_TOKEN_SCHEME: []}]
+    open_paths = [path for path in schema.get("paths", {}) if path in _AUTH_EXEMPT]
+    for path in open_paths:
+        for operation in schema["paths"][path].values():
+            operation["security"] = []
+    log.info("_declare_token: %s on every route but %s", _TOKEN_SCHEME,
+             sorted(open_paths))
 
 
 def run(platform: Platform | None = None, *,

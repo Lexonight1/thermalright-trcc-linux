@@ -194,6 +194,22 @@ def test_openapi_schema_loads(api_client: TestClient) -> None:
     assert "/config/temp-unit" in schema["paths"]
 
 
+def test_docs_can_send_the_token(api_client: TestClient) -> None:
+    """``/docs`` had no Authorize button, so with ``--token`` set every call
+    it made answered "invalid token" (#334).  The schema now declares the
+    header the middleware checks, on every route but the exempt ones.
+    MUTATION CHECK: drop the ``_declare_token`` call -- this fails."""
+    schema = api_client.get("/openapi.json").json()
+
+    assert schema["components"]["securitySchemes"] == {
+        "ApiToken": {"type": "apiKey", "in": "header", "name": "X-API-Token"}}
+    assert schema["security"] == [{"ApiToken": []}]
+    assert schema["paths"]["/health"]["get"]["security"] == []
+    assert schema["paths"]["/pair"]["post"]["security"] == []
+    assert "security" not in schema["paths"]["/devices"]["get"], (
+        "a protected route inherits the top-level requirement")
+
+
 # =========================================================================
 # autostart — the three routes now go through the Command bus
 #
