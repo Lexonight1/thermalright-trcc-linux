@@ -446,16 +446,33 @@ class DeviceConnectionIssues(Query[ConnectionIssuesResult]):
 class DisconnectDevice(Command[DisconnectResult]):
     """Let a device go: close the transport, drop the device, and leave it
     released -- no start-up, hotplug, wake or Command connects it again until
-    :class:`ConnectDevice` takes it back (#317)."""
+    :class:`ConnectDevice` takes it back (#317).
+
+    A unit this App waits for but could not attach -- another program holds
+    it -- is released too: nothing is sent to it, the retries stop, and the
+    release is kept.  Before, that needed the other program stopped, a
+    connect and then this (#317, Loksly's three-unit setup)."""
     key: str
 
     def execute(self, app: App) -> DisconnectResult:
         log.info("DisconnectDevice: key=%s", self.key)
         if self.key not in app.devices:
-            log.warning("DisconnectDevice %s: not attached", self.key)
+            if not app.connections.wants(self.key):
+                log.warning("DisconnectDevice %s: not attached", self.key)
+                return DisconnectResult(
+                    ok=False, key=self.key,
+                    message=f"Not attached: {self.key}",
+                )
+            log.info("DisconnectDevice %s: not attached -- releasing it "
+                     "without a write", self.key)
+            app.connections.stop_watching(self.key, forget=True)
+            # Let go on purpose is not a failure: off ``GET /devices/issues``.
+            app.connections.issues.clear(self.key)
+            app.settings.set_released(self.key, True)
             return DisconnectResult(
-                ok=False, key=self.key,
-                message=f"Not attached: {self.key}",
+                ok=True, key=self.key,
+                message=f"Released {self.key} (it was not attached, so "
+                        "nothing was sent to it)",
             )
         # Blank while the handle is still open.  ``App.close`` has sent this
         # since #143 so a panel goes dark on shutdown instead of holding its

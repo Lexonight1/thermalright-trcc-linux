@@ -400,6 +400,13 @@ class Connections:
             self.senders.add_task(watcher)
         watcher.arm(slow=key not in self._was_connected)
 
+    def wants(self, key: str) -> bool:
+        """Whether *key* is a panel this App waits for: one a scan found or
+        that connected -- attached now or not (another program may hold it)."""
+        wanted = key in self._wanted
+        log.debug("wants: %s -> %s", key, wanted)
+        return wanted
+
     def stop_watching(self, key: str, *, forget: bool = False) -> None:
         """Stop retrying *key*; *forget* also drops it from the panels it had."""
         log.info("stop_watching: %s forget=%s", key, forget)

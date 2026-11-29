@@ -923,3 +923,75 @@ def test_connect_takes_it_back_for_good(tmp_path) -> None:
     again = _twin_app(tmp_path)
     again.connections.discover_and_connect()
     assert sorted(again.devices) == ["87ad:70db@1-1", _NEWS]
+
+
+def _second_twin_held_elsewhere(tmp_path):
+    """Both twins on the bus, the second already claimed by another program --
+    its open fails the way pyusb's does ("in use by another process")."""
+    app = _twin_app(tmp_path)
+    opened: list[str] = []
+    real = app.platform.open_transport
+
+    def held(wire, vid, pid, serial=None, unit="", **kw):
+        opened.append(unit)
+        if unit == "1-2":
+            raise OSError("[Errno 16] Resource busy: interface is in use by "
+                          "another process")
+        return real(wire, vid, pid, serial, unit, **kw)
+
+    app.platform.open_transport = held
+    app.connections.discover_and_connect()
+    assert sorted(app.devices) == ["87ad:70db@1-1"]
+    return app, opened
+
+
+def test_a_unit_another_program_holds_can_still_be_released(tmp_path) -> None:
+    """#317: ``disconnect`` answered "Not attached" for the very units it most
+    needs to let go of -- the ones another program drives.  MUTATION CHECK:
+    drop the ``wants`` branch in ``DisconnectDevice`` -> this fails."""
+    from trcc.core.commands import DisconnectDevice
+
+    app, opened = _second_twin_held_elsewhere(tmp_path)
+    tried = list(opened)
+    assert _NEWS in _issue_keys(app)
+
+    result = app.dispatch(DisconnectDevice(key=_NEWS))
+
+    assert result.ok, result.message
+    assert app.settings.for_device(_NEWS).released is True
+    assert opened == tried, "releasing it must not open it"
+    assert not app.connections.wants(_NEWS)
+    assert _NEWS not in _issue_keys(app), "let go on purpose is not a failure"
+
+
+def _issue_keys(app) -> list[str]:
+    """The keys ``GET /devices/issues`` lists, asked through the bus."""
+    from trcc.core.commands import DeviceConnectionIssues
+    return [issue.key for issue in app.dispatch(DeviceConnectionIssues()).issues]
+
+
+def test_released_while_held_it_stays_released_after_a_restart(tmp_path) -> None:
+    """The release outlives the process, exactly as for an attached unit."""
+    from trcc.core.commands import DisconnectDevice
+
+    app, _opened = _second_twin_held_elsewhere(tmp_path)
+    assert app.dispatch(DisconnectDevice(key=_NEWS)).ok
+    app.close()
+
+    again = _twin_app(tmp_path)
+    opened = _opened_units(again)
+    again.connections.discover_and_connect()
+    assert (sorted(again.devices), opened) == (["87ad:70db@1-1"], ["1-1"])
+
+
+def test_a_key_this_app_never_saw_is_still_refused(tmp_path) -> None:
+    """Not a way to write any key into trcc.json: an unknown unit is refused."""
+    from trcc.core.commands import DisconnectDevice
+
+    app, _opened = _second_twin_held_elsewhere(tmp_path)
+    stranger = "87ad:70db@9-9"
+
+    result = app.dispatch(DisconnectDevice(key=stranger))
+
+    assert (result.ok, result.message) == (False, f"Not attached: {stranger}")
+    assert app.settings.for_device(stranger).released is False
