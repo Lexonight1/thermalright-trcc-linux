@@ -254,15 +254,13 @@ def test_the_settings_switches_change_the_app_and_show_what_it_holds(
 
 
 def test_the_settings_switches_follow_a_cast_another_ui_starts(
-        window: Any, qtbot: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+        window: Any, qtbot: Any) -> None:
     """The Settings tab follows the Settings panel's events (``follow_settings``)
     -- a cast started or stopped in another UI shows.  MUTATION CHECK
     (measured 2026-11-10 on the old tab): follow only ``settings_changed`` +
     ``theme_loaded`` -- the switch never turns on."""
-    from tests.conftest import FakeMic
     from trcc.core.commands import StartScreencast, StopScreencast
 
-    monkeypatch.setattr(window._app, "audio", FakeMic())
     cast = _tab(window, qtbot, "Settings").panel.screencast_panel.toggle_btn
     assert not cast.isChecked()
     assert window._app.dispatch(StartScreencast(key=_KEY, x=0, y=0, w=200, h=100)).ok
