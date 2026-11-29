@@ -667,15 +667,12 @@ def test_connect_installs_data_for_handshake_resolution(tmp_home: Path) -> None:
     _ensure_data_background(device, w, h). (#136)
 
     Since #275 it goes through ``data_install_runner`` rather than being called
-    inline, so the runner is rebuilt around the spy too -- it captured the real
-    service when the App was constructed."""
-    from trcc.adapters.infra.data_install_runner import SyncDataInstallRunner
+    inline; the App builds that runner on the service it is given, the spy."""
     from trcc.core.commands import ConnectDevice
     from trcc.services.data_install import DataInstallService, EnsureDataResult
 
     platform = FakePlatform(tmp_home)
     platform.scsi.read_script.append(_scsi_poll_response(100))   # FBL 100 → 320×320
-    app = App(platform=platform, renderer=RecordingRenderer())
 
     installed: list[tuple[int, int]] = []
 
@@ -691,10 +688,8 @@ def test_connect_installs_data_for_handshake_resolution(tmp_home: Path) -> None:
                 themes_ok=True, web_ok=True, masks_ok=True,
             )
 
-    app.data_install = _SpyInstall()
-    app.data_install_runner = SyncDataInstallRunner(
-        app.data_install, app.events,
-    )
+    app = App(platform=platform, renderer=RecordingRenderer(),
+              data_install=_SpyInstall())
 
     assert app.dispatch(ConnectDevice(key="0402:3922")).ok
     assert installed == [(320, 320)]   # the handshake-resolved resolution

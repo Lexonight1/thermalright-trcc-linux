@@ -74,6 +74,7 @@ from .services.background import BackgroundSlot
 from .services.clip_preview import ClipPreviews
 from .services.cloud_theme import CloudThemeService
 from .services.connections import Connections
+from .services.data_install import DataInstallService
 from .services.display import DisplayService
 from .services.first_run import FirstRunService
 from .services.game_mode import GameModeGate
@@ -123,6 +124,7 @@ class App(CommandBus):
     def __init__(self, platform: Platform,
                  renderer: Renderer | None = None,
                  send_scheduler: SendScheduler | None = None,
+                 data_install: DataInstallService | None = None,
                  data_install_runner: DataInstallRunner | None = None,
                  video_export_runner: VideoExportRunner | None = None,
                  modules: Mapping[str, type[Module] | ModuleSpec] | None = None,
@@ -191,13 +193,16 @@ class App(CommandBus):
         self.github_releases = GitHubReleases(http=self.http)
         # Per-resolution data installer (themes + cloud previews +
         # masks).  Dispatched from DiscoverDevices when an attached
-        # device's resolution hasn't been seen before.
-        from .adapters.repo.data_install import HttpDataInstaller
-        from .services.data_install import DataInstallService
-        self.data_install = DataInstallService(
-            paths=platform.paths(),
-            installer=HttpDataInstaller(http=self.http),
-        )
+        # device's resolution hasn't been seen before.  Injected by a test
+        # that must see what is installed; the default runner below is built
+        # on whichever one this is, so the two can never disagree.
+        if data_install is None:
+            from .adapters.repo.data_install import HttpDataInstaller
+            data_install = DataInstallService(
+                paths=platform.paths(),
+                installer=HttpDataInstaller(http=self.http),
+            )
+        self.data_install = data_install
         # ...and the worker that runs it OFF the caller's thread.  Six
         # archives (~30 MB for a non-square panel) used to download inline
         # from ConnectDevice, which put them on the GUI's startup path — the
