@@ -48,7 +48,7 @@ imports no adapter, ever.
 | `adapters/render/qt.py` | `QtRenderer` — composites, draws text, rotates and encodes every frame. (The Audio Visualizer module's visuals, in `modules/visualizer/`, also paint with Qt.) |
 | `ui/{cli,api,gui,qtgui}/` | the four front-ends. Thin. |
 | `ui/presentation/` | toolkit-free presentation models shared by the graphical UIs. |
-| `app.py` | the `App`: owns devices, services, the bus, and `dispatch`. |
+| `app.py` | the `App`: owns devices, services, the bus, and `dispatch`. Each job it does is a class of its own: `Connections` (attach, connect, hotplug, reconnect) and its `SendWorkers`, `PanelPrime` (a connecting panel shows its saved display), `PanelDrawing` / `ModuleFeeds` / `ModuleResources` (what modules draw, read and borrow), `PreviewBackfill`, `UpdateCheck` -- in `services/` -- and `ModuleCatalog` and `OrientationReload` beside `app.py`. |
 | `_boot.py` | the one factory every UI calls. |
 | `ipc.py` · `proxy.py` · `daemon.py` | the daemon and its wire. |
 

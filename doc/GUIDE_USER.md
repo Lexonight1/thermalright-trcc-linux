@@ -299,6 +299,10 @@ trcc display load-theme 0402:3922 ~/.trcc/data/theme320320/Theme1   # load a the
 trcc display set-brightness 0402:3922 80      # set brightness to 80%
 trcc display set-orientation 0402:3922 90     # rotate display
 
+# Build a theme and save it: a picture or video, an optional mask, and readings
+trcc theme create 0402:3922 MyTheme --bg photo.jpg --mask frame.png \
+     --metric 'cpu:temp:160,90:#ff8800:24'   # quote it: # starts a shell comment
+
 # LED
 trcc led color 0416:8001 ff0000               # set LED to red
 trcc led mode 0416:8001 breathing             # breathing effect
@@ -348,6 +352,8 @@ curl http://127.0.0.1:8080/system/metrics
 ```
 
 Interactive Swagger docs at `http://127.0.0.1:8080/docs` when the server is running.
+Started with `--token`, press **Authorize** on that page and enter the token once;
+every call you try from it then sends it.
 
 See the full [API Reference](REFERENCE_API.md) for every endpoint.
 

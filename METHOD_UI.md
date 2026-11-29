@@ -81,7 +81,7 @@ path:
   (`ui/cli/_ctx.py`). (#150, and
   before 2026-09-28 the CLI connected before 21 verbs, the API before 9 routes
   and 6 not at all.)
-- **A session shows each panel's saved display — `App._prime`, once, in core.**
+- **A session shows each panel's saved display — `PanelPrime.prime`, once, in core.**
   Every long-lived UI (daemon, gui, qtgui, API) runs `start_session`. From
   then on a panel that connects, or whose themes finish installing, is
   restored with `RestoreDeviceState` — unless it already shows a theme or is

@@ -196,11 +196,11 @@ Start the API server and control your devices remotely:
 ```bash
 trcc serve                    # Start on http://127.0.0.1:8080
 trcc serve --port 9876        # Custom port
-trcc serve --host 0.0.0.0     # Listen on all interfaces (LAN access)
-trcc serve --token SECRET     # Require a bearer token (see `trcc api --token`)
+trcc serve --token SECRET     # Require a token, sent as the X-API-Token header
+trcc serve --host 0.0.0.0 --token SECRET   # LAN access -- refused without a token
 ```
 
-Endpoints covering devices, display, LED, themes, and system metrics — every one listed in the **[API reference](doc/REFERENCE_API.md)**, or browse them live at `/docs` while the server runs.
+Endpoints covering devices, display, LED, themes, and system metrics — every one listed in the **[API reference](doc/REFERENCE_API.md)**, or browse them live at `/docs` while the server runs (with a token, press **Authorize** there and enter it once).
 
 Devices are addressed by **key** — the `vid:pid` string the CLI also uses.
 
@@ -256,7 +256,7 @@ Set the angle to **90°** (or 270°) in the GUI, then open **Cloud Themes** — 
 | **Themes** | Local, cloud, and masks — carousel mode, export/import as `.tr` files, custom mask upload with X/Y positioning, 5 starters + 120 masks per resolution |
 | **Media** | Video/GIF playback on LCD, video trimmer, image cropper, screen cast (X11 + Wayland), mic audio visualization |
 | **Overlay Editor** | Text, sensors, date/time overlays — font picker, dynamic scaling, color picker |
-| **Hardware Sensors** | 77+ sensors — CPU/GPU temp, fan speed, power, usage — customizable dashboard |
+| **Hardware Sensors** | 77+ sensors — CPU/GPU temp, fan speed, power, usage, each memory module, GPU hot spot — customizable dashboard. On Windows, [HWiNFO](https://www.hwinfo.com/) with Shared Memory Support adds the memory modules and GPU hot spot / memory junction |
 | **LED Control** | 13 LED styles, zone carousel, breathing/rainbow/static/wave modes, per-zone color |
 | **Modules** | Optional features you switch on and off on the **Modules** page, in every window and from the CLI and API — no restart. A module that is off is hidden and costs nothing. **RGB Lighting** is built in; the **Audio Visualizer** you install from **Get modules**. See the [Modules Guide](doc/GUIDE_MODULES.md) |
 | **Audio Visualizer** *(module, install from Get modules)* | What your computer is playing, drawn on the panel with the theme's mask and readings on top — TRCC Pipes, Spike Circle, Cavalier's eleven modes, KarmaViz and MilkDrop. **Off, Background or Box:** fill the panel, or play in a box in a corner over a theme that keeps playing |
@@ -265,7 +265,7 @@ Set the angle to **90°** (or 270°) in the GUI, then open **Cloud Themes** — 
 | **Multi-device** | Per-device config, auto-detect, multi-device with device selection |
 | **Security** | udev rules that give the devices to you and the `trcc` group only, polkit policy, SELinux support, no root required after setup |
 
-**Under the hood**: 440 source files, ~152K lines of Python, 11,000+ tests across 335 test files. Hexagonal architecture with strict dependency injection — GUI, CLI, and API all talk to the same core services. 6 USB protocols reverse-engineered from the Windows C# app.
+**Under the hood**: ~470 source files, ~150K lines of Python, 11,000+ tests. Hexagonal architecture with strict dependency injection — GUI, CLI, and API all talk to the same core services. 6 USB protocols reverse-engineered from the Windows C# app.
 
 ### Make your own module
 

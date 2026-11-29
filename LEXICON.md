@@ -83,6 +83,24 @@ Shared terminology so everyone uses the same names.
 | **Minor** | Second digit (`0.X.0`) — new features, device support, significant enhancements |
 | **Patch** | Third digit (`0.0.X`) — bug fixes, small corrections, no new features |
 
+## The App's jobs (since v9.12.3)
+The `App` owns them and keeps its bus; each job is one class. The meanings are the classes' own docstrings.
+
+| Term | Meaning |
+|------|---------|
+| **Connections** | The App's attached devices, their connections and their send workers -- attach, connect, the coldplug, hotplug, reconnect, a released unit (`services/connections.py`) |
+| **SendWorkers** | The send worker of each attached panel, by key, and their scheduler -- one thread owns each panel's wire (`services/send_workers.py`) |
+| **PanelPrime** | Shows each attached panel's saved display when it is blank, in a session only (`services/panel_prime.py`) |
+| **PanelDrawing** | What a module draws on a panel: its background, the Box over a theme, a theme's module element (`services/panel_drawing.py`) |
+| **ModuleFeeds** | What flows between a running module and the App: events, panel pictures, readings, metrics, cooler colours (`services/module_feeds.py`) |
+| **ModuleResources** | What a module may borrow: settings, sound, GPU, files, lighting hardware, memory password, network (`services/module_resources.py`) |
+| **ModuleCatalog** | Every module, the runner that switches them, and the installer (`module_catalog.py`) |
+| **OrientationReload** | Reloads a turned panel's theme, background and mask (`orientation_reload.py`) |
+| **PreviewBackfill** | Gives a landed install's cloud videos their tile GIFs (`services/preview_backfill.py`) |
+| **UpdateCheck** | The update watch's check, and its report to every window (`services/update_check.py`) |
+| **DrawingServices · FeedServices · ResourceServices** | The three narrow ports a module's host calls -- what it draws, what flows, what it borrows -- bundled as **ModuleServices** (`core/ports/modules.py`) |
+| **wire_ab** | `dev/tools/wire_ab.py`: runs two TRCC trees' real App on a mock panel and diffs every USB read and write -- how "release X drew, Y does not" is answered (#343) |
+
 ## Adapters (Hexagonal Architecture)
 | Term | Meaning |
 |------|---------|

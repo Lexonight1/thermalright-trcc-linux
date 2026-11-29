@@ -24,17 +24,21 @@ idiom: `SlideshowService` = pure cursor, `make_timer`/`MetricsLoop` = driver).
 
 | Layer | Component | Depends on | Responsibility |
 |---|---|---|---|
-| core / port | `SendTask` ABC (`ports.py`) | — | unit of work the scheduler drives (`run_once(now)`, `wait`, `key`) |
-| core / port | `SendScheduler` ABC (`ports.py`) | `SendTask` | execution abstraction (`add`/`remove`/`shutdown`) |
+| core / port | `SendTask` ABC (`core/ports/sending.py`) | — | unit of work the scheduler drives (`run_once(now)`, `wait`, `key`) |
+| core / port | `SendScheduler` ABC (`core/ports/sending.py`) | `SendTask` | execution abstraction (`add`/`remove`/`shutdown`) |
 | services | `DeviceSender(SendTask)` (`services/device_sender.py`) | `Device` port | serialize writes · cache last · keepalive policy. Told `volatile=bool` (no Wire knowledge) |
 | adapters/infra | `ThreadSendScheduler`, `SyncSendScheduler` (`adapters/infra/send_scheduler.py`) | `SendTask` | thread-per-task / deterministic manual tick |
-| composition | `App` | both ports | sender registry, inject scheduler, lifecycle |
+| services | `SendWorkers` (`services/send_workers.py`), built by `Connections` | both ports | sender registry, the injected scheduler, lifecycle -- the App's until the App split (v9.12.3) |
 
 Serialization is by construction: **one scheduler thread per task = single
 consumer of `device.send`** — no wire lock needed. The inbox lock only guards
 the latest-wins slot.
 
 ## Phase 1 — the foundation (all of it; nothing here is deferred)
+
+*The rows below name things as they were when each was built -- `App.senders`,
+`App.send`, `App._on_sender_failure`.  Since the App split (v9.12.3) those live
+on `SendWorkers` and `Connections`; the design table above is current.*
 
 | # | Increment | Status | Verify |
 |---|---|---|---|
