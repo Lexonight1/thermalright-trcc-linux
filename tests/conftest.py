@@ -1608,6 +1608,67 @@ def _no_real_microphone_in_a_test(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(AudioCapture, "start", _refuse)
 
 
+#: What the App is BUILT with -- each one a constructor argument, or made from
+#: the platform (``FakePlatform.http``) -- and so never swapped once it exists.
+#: Its own collaborators hold what it was built with (``PreviewBackfill`` the
+#: cloud service, ``QuickstartService`` the diagnostics, the default runner the
+#: data install), so rebinding the field after construction split the App in
+#: two.  27 test lines did that until 2026-11-29.
+_APP_BUILT_WITH = frozenset({
+    "cloud_themes", "data_install", "data_install_runner", "diagnostics",
+    "github_releases", "video_export_runner", "audio",
+})
+
+
+def _fixed_once_built(monkeypatch: pytest.MonkeyPatch, cls: type,
+                      names: frozenset[str], instead: str) -> None:
+    """Refuse rebinding *names* on a *cls* whose ``__init__`` has returned.
+
+    The writes ``__init__`` itself makes pass; so does every other attribute.
+    ``monkeypatch.setattr(obj, name, ...)`` goes through ``__setattr__`` too.
+    """
+    import weakref
+
+    finished: weakref.WeakSet[Any] = weakref.WeakSet()
+    init: Callable[..., None] = cls.__init__
+    plain_setattr: Callable[..., None] = cls.__setattr__
+
+    def tracking_init(self: Any, *args: Any, **kwargs: Any) -> None:
+        init(self, *args, **kwargs)
+        finished.add(self)
+
+    def guarded_setattr(self: Any, name: str, value: Any) -> None:
+        if name in names and self in finished:
+            raise AssertionError(
+                f"a test rebound {cls.__name__}.{name} after construction; "
+                f"{instead}")
+        plain_setattr(self, name, value)
+
+    monkeypatch.setattr(cls, "__init__", tracking_init)
+    monkeypatch.setattr(cls, "__setattr__", guarded_setattr)
+
+
+@pytest.fixture(autouse=True)
+def _what_the_app_is_built_with_stays(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A test hands the App what it is built with; it never swaps it after.
+
+    Gated, not remembered: the inventory reached zero on 2026-11-29, and this
+    keeps it there.  The ``dispatch`` spies are not in the list -- they wrap a
+    method, and nothing holds the App's ``dispatch`` by identity.
+    """
+    from trcc.app import App
+    from trcc.module_catalog import ModuleCatalog
+
+    _fixed_once_built(
+        monkeypatch, App, _APP_BUILT_WITH,
+        "pass it to App(...) -- audio=conftest.FakeMic(), data_install=, "
+        "diagnostics=, video_tool= -- or give the platform what the App "
+        "builds it from (fake_platform.http = FakeHttp(...)).")
+    _fixed_once_built(
+        monkeypatch, ModuleCatalog, frozenset({"modules"}),
+        "pass the modules to App(modules={...}).")
+
+
 @pytest.fixture(autouse=True)
 def _no_background_thread_outlives_its_test(
     monkeypatch: pytest.MonkeyPatch,
