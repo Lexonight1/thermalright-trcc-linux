@@ -2,7 +2,8 @@
 # user's TRCC does -- the Windows platform's own sensor list, from the tree hwinfo_fake unpacked.
 # -> inbox/hwinfo_check.txt
 $up = "http://10.0.2.2:8765"
-$py = "$env:TEMP\trccipc\venv\Scripts\python.exe"
+# C:\trccdev\venv, not %TEMP%: Windows emptied the %TEMP% venv between two drives on 2026-11-29.
+$py = "C:\trccdev\venv\Scripts\python.exe"
 $out = "C:\trccdev\hwinfo_check.txt"
 $env:PYTHONPATH = "C:\trccdev\benchtree\src"
 $probe = @'

@@ -2,7 +2,8 @@
 # Unpacks payload/src.zip (win_vm.py pack) as connect.ps1's TRCC_TREE does, so the block is encoded by THIS tree.
 # Then run hwinfo_check (NON-ADMIN) to see what TRCC reads.  -> inbox/hwinfo_fake.txt
 $up = "http://10.0.2.2:8765"
-$py = "$env:TEMP\trccipc\venv\Scripts\python.exe"
+# C:\trccdev\venv, not %TEMP%: Windows emptied the %TEMP% venv between two drives on 2026-11-29.
+$py = "C:\trccdev\venv\Scripts\python.exe"
 $tree = "C:\trccdev\benchtree"
 $out = "C:\trccdev\hwinfo_fake.txt"
 & {
