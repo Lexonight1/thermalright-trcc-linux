@@ -465,16 +465,10 @@ def test_download_cloud_theme_caches_without_applying(
     from trcc.core.commands import DownloadCloudTheme
 
     w, h = resolution
-    app = App(fake_platform)
     http = FakeHttp()
     http.responses[f"http://www.czhorde.com/tr/bj{w}{h}/a004.mp4"] = MP4 + b"mp4-bytes"
-    cache = app.platform.paths().data_dir() / "web"
-    cache.mkdir(parents=True, exist_ok=True)
-    app.cloud_themes = CloudThemeService(
-        catalog=CzhordeCatalog(http=http, cache_dir=cache,
-                               resolution=f"{w}x{h}"),
-        paths=app.platform.paths(), video_tool=app.video_tool,
-    )
+    fake_platform.http = http
+    app = App(fake_platform)
 
     result = app.dispatch(
         DownloadCloudTheme(theme_id="a004", resolution=resolution),
@@ -504,14 +498,8 @@ def test_download_cloud_theme_reports_a_failed_fetch(fake_platform) -> None:
     from trcc.app import App
     from trcc.core.commands import DownloadCloudTheme
 
+    fake_platform.http = FakeHttp()
     app = App(fake_platform)
-    cache = app.platform.paths().data_dir() / "web"
-    cache.mkdir(parents=True, exist_ok=True)
-    app.cloud_themes = CloudThemeService(
-        catalog=CzhordeCatalog(http=FakeHttp(), cache_dir=cache,
-                               resolution="320x320"),
-        paths=app.platform.paths(), video_tool=app.video_tool,
-    )
 
     result = app.dispatch(
         DownloadCloudTheme(theme_id="nope", resolution=(320, 320)),
@@ -645,15 +633,10 @@ def test_the_explicit_download_still_makes_the_thumbnails(fake_platform,
     from trcc.app import App
     from trcc.core.commands import DownloadCloudTheme
 
-    app = App(fake_platform)
     http = FakeHttp()
     http.responses["http://www.czhorde.com/tr/bj320320/a004.mp4"] = MP4 + b"v"
-    app.cloud_themes = CloudThemeService(
-        catalog=CzhordeCatalog(http=http,
-                               cache_dir=app.platform.paths().data_dir() / "web",
-                               resolution="320x320"),
-        paths=app.platform.paths(), video_tool=tiles,
-    )
+    fake_platform.http = http
+    app = App(fake_platform, video_tool=tiles)
     assert app.dispatch(DownloadCloudTheme(theme_id="a004",
                                            resolution=(320, 320))).ok
     assert sorted(tiles.made) == ["a004.gif", "a004.png"]

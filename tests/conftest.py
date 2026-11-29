@@ -432,12 +432,16 @@ class FakePlatform(Platform):
         return stand_in(cls)
 
     def http_fetcher(self) -> HttpFetcher:
-        """Offline: a test reaches the network only through a fetcher it
-        injects itself."""
-        from trcc.adapters.repo.http import OfflineHttpFetcher
-        return OfflineHttpFetcher()
+        """Offline unless the test sets ``self.http`` before building its
+        App: the one fetcher the App shares across the cloud catalog, the
+        release check and the data installer."""
+        logging.getLogger(__name__).debug("http_fetcher: %s", self.http)
+        return self.http
 
     def __init__(self, tmp_home: Path) -> None:
+        from trcc.adapters.repo.http import OfflineHttpFetcher
+        #: What ``http_fetcher`` hands an App -- replace it before ``App(...)``.
+        self.http: HttpFetcher = OfflineHttpFetcher()
         self.bulk = FakeBulkTransport()
         self.scsi = FakeScsiTransport()
         self._paths = FakePaths(tmp_home)
