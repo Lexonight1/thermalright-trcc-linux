@@ -121,7 +121,7 @@ So mode 5 belongs with the rest of this subsystem: implementing it would
 **invent** behaviour rather than reproduce it, exactly as `2560x720` would.
 
 Our `OverlayElement.type` is `text` / `metric` / `clock`
-(`core/commands/device.py`, `AddOverlayElement.execute` guard) and
+(`core/commands/overlay.py`, `AddOverlayElement.execute` guard) and
 `core.models.OverlayMode` stops at `CUSTOM = 4`. `services/_dc.py`
 `_build_dd_element` ends in `case _: return None`, so a mode-5 element in a
 Windows-authored DC is skipped — which **already matches what the C# puts on

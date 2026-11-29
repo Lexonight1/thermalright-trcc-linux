@@ -6,7 +6,7 @@ it.  The counting itself is ``test_game_mode.py``.
 
 Ticks are dispatched by hand -- the cadence is ``GameModeTask``'s, tested
 here for registration only -- and the CPU reading is set on
-``app.last_raw_readings``, where the metrics loop leaves it.
+``app.metrics_loop.raw_readings``, where the metrics loop keeps it.
 """
 from __future__ import annotations
 
@@ -86,7 +86,7 @@ def app(tmp_home: Path, scheduler: _Scheduler) -> App:
 
 
 def _cpu(app: App, percent: float) -> None:
-    app.last_raw_readings = {"cpu:usage": percent}
+    app.metrics_loop.remember({"cpu:usage": percent}, None)
 
 
 def _ticks(app: App, n: int) -> list[str]:
@@ -196,7 +196,7 @@ def test_a_row_the_c_sharp_cannot_parse_never_engages(app: App) -> None:
     assert app.dispatch(SetGameMode(key=_KEY, enabled=True, threshold=75)).ok
     row = app.sysinfo.panels[0].sensors[1]
     row.sensor_id, row.unit = "cpu:temp", "°C"
-    app.last_raw_readings = {"cpu:temp": 90.0}
+    app.metrics_loop.remember({"cpu:temp": 90.0}, None)
 
     results = [app.dispatch(TickGameMode(key=_KEY)) for _ in range(30)]
 

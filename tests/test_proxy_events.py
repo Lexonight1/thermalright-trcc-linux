@@ -224,14 +224,14 @@ def test_close_does_not_disconnect_the_daemons_devices(daemon) -> None:
     one window was shut.
     """
     app, _srv, proxy = daemon
-    app.devices["0402:3922"] = object()   # pretend something is attached
+    app.connections.devices["0402:3922"] = object()   # pretend something is attached
     try:
         proxy.close()
         assert "0402:3922" in app.devices, "a client closed the daemon's devices"
     finally:
         # Not a real Device; leaving it would break teardown for whatever
         # runs next in this worker.
-        app.devices.pop("0402:3922", None)
+        app.connections.devices.pop("0402:3922", None)
 
 
 def test_start_session_does_not_start_a_second_metrics_loop(daemon) -> None:

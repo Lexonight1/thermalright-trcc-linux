@@ -18,7 +18,10 @@ import threading
 import time
 from pathlib import Path
 
+import pytest
+
 from tests.mock_platform import MockPlatform
+from trcc.adapters.infra import data_install_runner as runners
 from trcc.adapters.infra.data_install_runner import (
     SyncDataInstallRunner,
     ThreadDataInstallRunner,
@@ -122,7 +125,8 @@ def test_submit_returns_before_a_slow_install_finishes() -> None:
         runner.shutdown()
 
 
-def test_connect_does_not_wait_for_the_download(tmp_path: Path) -> None:
+def test_connect_does_not_wait_for_the_download(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The end-to-end guard: a slow install must not delay ConnectDevice.
 
     The GUI splash blocks on connect, so any time spent here is time the
@@ -130,18 +134,18 @@ def test_connect_does_not_wait_for_the_download(tmp_path: Path) -> None:
     MUTATION CHECK: call ``app.data_install.ensure_all`` inline in
     ``ConnectDevice`` (the #275 shape) → this fails.
     """
-    app = App(MockPlatform(_SPECS, tmp_path))
     order: list[str] = []
     service = _GatedService(order)
-    # BOTH seams point at the gated install: the runner (where the work belongs)
-    # and app.data_install (where it used to happen inline).  Without the
-    # second, conftest's noop ``ensure_all`` makes an inline call free and this
-    # test passes even with the bug reintroduced -- verified by mutation.
-    app.data_install = service
-    app.data_install_runner.shutdown()          # drop the fixture's runner
-    app.data_install_runner = ThreadDataInstallRunner(
-        service, app.events,
-    )
+    # conftest makes every App's runner synchronous; this test is about the
+    # real worker, so it puts that one back before the App builds its own.
+    monkeypatch.setattr(runners, "ThreadDataInstallRunner",
+                        ThreadDataInstallRunner)
+    # The gated install is BOTH seams at once: app.data_install (where the
+    # work used to happen inline) and the runner the App builds on it (where
+    # it belongs).  Were it only the runner's, conftest's noop ``ensure_all``
+    # would make an inline call free and this test would pass with the bug
+    # reintroduced.
+    app = App(MockPlatform(_SPECS, tmp_path), data_install=service)
     _seen, arrived = _listen(app.events)
     try:
         result = app.dispatch(ConnectDevice(key=_SCSI))

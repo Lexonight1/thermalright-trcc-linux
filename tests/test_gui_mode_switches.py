@@ -47,8 +47,7 @@ def window(tmp_path: Path, qtbot: Any, monkeypatch: pytest.MonkeyPatch) -> Itera
         return playback
     monkeypatch.setattr(MediaService, "load_video", fake_load)
 
-    app = App(MockPlatform([_SPEC], tmp_path), renderer=QtRenderer())
-    monkeypatch.setattr(app, "audio", FakeMic())
+    app = App(MockPlatform([_SPEC], tmp_path), renderer=QtRenderer(), audio=FakeMic())
     assert app.dispatch(ConnectDevice(key=_KEY)).ok
     show_a_theme(app, _KEY)
     win = TRCCApp(app=app)

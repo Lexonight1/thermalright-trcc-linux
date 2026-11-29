@@ -47,6 +47,7 @@ from trcc.core.errors import HttpFetchError
 from trcc.core.events import ModuleChanged, ModuleInstalled, ModuleRemoved
 from trcc.core.models import ModuleAsks, ModuleInstall
 from trcc.core.ports import HttpFetcher, ModuleDevices
+from trcc.module_catalog import ModuleCatalog
 from trcc.services.module_install import ModuleInstaller
 from trcc.services.module_trust import ModuleTrust
 from trcc.services.settings import config_path
@@ -200,17 +201,17 @@ def shop(cli_app: App, tmp_path: Path) -> Iterator[Shop]:
     shop = Shop(tmp_path / "shop", web)
     search = list(module_folders.__path__)
     users = set(module_folders._USERS)
-    cli_app.module_installer = ModuleInstaller(
+    cli_app.catalog.installer = ModuleInstaller(
         trust=shop.trust, http=web,
         store=FolderModuleStore(cli_app.platform.paths().user_modules_dir()),
         settings=cli_app.settings, runner=cli_app.modules,
-        load_spec=cli_app._installed_spec, forget=App._forget_module,
-        built_in=App._built_in_module, publish=cli_app.events.publish,
+        load_spec=cli_app.catalog._installed_spec, forget=ModuleCatalog._forget_module,
+        built_in=ModuleCatalog._built_in_module, publish=cli_app.events.publish,
         devices=shop.devices, trcc_version="9.12.0", index_url=INDEX)
     yield shop
     if KEY in cli_app.modules:
         cli_app.modules.remove(KEY)
-    App._forget_module(KEY)
+    ModuleCatalog._forget_module(KEY)
     module_folders.__path__[:] = search
     module_folders._USERS.clear()
     module_folders._USERS.update(users)
@@ -600,7 +601,7 @@ def test_a_module_copied_in_by_hand_is_listed_and_never_run(
         cli_app: App, shop: Shop) -> None:
     """Listed, saying why -- never imported, never on (its manifest asks to
     be), claiming nothing.  MUTATION CHECK: drop the refusal in
-    ``App._not_installed`` and its core is imported and it switches on."""
+    ``ModuleCatalog._not_installed`` and its core is imported and it switches on."""
     folder = _copy_in_by_hand(cli_app, shop)
     again = _restart(cli_app)
     tile = _tile(again, KEY)
@@ -610,7 +611,7 @@ def test_a_module_copied_in_by_hand_is_listed_and_never_run(
     assert tile.problem == ("greeter was copied into TRCC's modules folder by hand, "
                             "not installed through TRCC -- TRCC does not run it")
     assert (switched.ok, switched.message) == (False, tile.problem)
-    assert again.background_owner("greeter_bg") is None
+    assert again.catalog.background_owner("greeter_bg") is None
     assert _ran(folder) == []
     assert [n for n in sys.modules if n.startswith(f"trcc.modules.{KEY}")] == []
 
@@ -635,7 +636,7 @@ def test_an_installed_module_runs_after_a_restart(cli_app: App, shop: Shop) -> N
     as installed, with its version and its reviewed author, and on."""
     shop.list("1")
     assert _install(cli_app).ok
-    App._forget_module(KEY)
+    ModuleCatalog._forget_module(KEY)
     tile = _tile(_restart(cli_app), KEY)
     assert (tile.origin, tile.allowed, tile.enabled, tile.version, tile.author,
             tile.problem) == ("installed", True, True, "1", AUTHOR, "")
@@ -956,7 +957,7 @@ def test_a_folder_installs_unsigned_and_off_and_stays_off_after_a_restart(
         True, "", "", ModuleAsks(("events",)))
     tile = _tile(cli_app, KEY)
     assert (tile.origin, tile.allowed, tile.enabled) == ("unsigned", True, False)
-    App._forget_module(KEY)
+    ModuleCatalog._forget_module(KEY)
     again = _restart(cli_app)
     tile = _tile(again, KEY)
     assert (tile.origin, tile.enabled) == ("unsigned", False)
@@ -1052,7 +1053,7 @@ def test_every_start_warns_which_unsigned_modules_are_on(
     cli_app.dispatch(SetDeveloperMode(on=True))
     assert _install_folder(cli_app, _folder(shop)).ok
     assert cli_app.dispatch(SetModuleEnabled(key=KEY, enabled=True)).ok
-    App._forget_module(KEY)
+    ModuleCatalog._forget_module(KEY)
     with caplog.at_level("WARNING", logger="trcc.app"):
         _restart(cli_app)
     assert ("unsigned modules ON (installed from a folder in developer mode, "

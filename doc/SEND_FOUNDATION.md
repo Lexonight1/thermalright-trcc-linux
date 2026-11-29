@@ -54,11 +54,11 @@ the latest-wins slot.
 **2026-10-18: SCSI is volatile too.** The "SCSI +0" above was correct for the code
 and wrong for the panel: an idle SCSI panel drops to its USB-standby screen inside
 ~30 s (0402:3922, on glass), and the C# re-sends every ~150 ms.  The base
-`Device.needs_keepalive` now returns True for every device (`core/ports.py`); a
+`Device.needs_keepalive` now returns True for every device (`core/ports/device.py`); a
 device whose firmware holds its frame would override it, and none does.  The
 resend cadence is `Device.keepalive_interval`: 1 s by default, 150 ms
 (`FAST_REVERT_KEEPALIVE_S`, `adapters/device/_base.py`) for `BulkLcd` and
-`LyLcd`, passed to the sender by `App.start_sender`.  `dev/smoke_keepalive.py`
+`LyLcd`, passed to the sender by `SendWorkers.start`.  `dev/smoke_keepalive.py`
 now expects both to resend.
 
 **Phase 1 complete (12/12).** The freeze is fixed; the per-device send-worker actor owns every wire write, serializes by construction, keepalives volatile wires, surfaces failures, and runs uniformly across GUI/CLI/API/daemon.

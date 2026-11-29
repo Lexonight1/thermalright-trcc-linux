@@ -173,7 +173,7 @@ class LEDEffectEngine:
     ``Platform.sensors()`` before calling here.
 
     *live* answers a cooler's live colours from a module -- OpenRGB's,
-    through the RGB module (``App.live_led_colors``): while it has some, they
+    through the RGB module (``ModuleFeeds.live_led_colors``): while it has some, they
     replace the mode.
     """
 

@@ -1337,7 +1337,7 @@ def _spy_on_dispatch(app: App) -> list[str]:
 
 
 def test_the_window_restores_nothing_itself(make_window, gui_app: App) -> None:
-    """Loading the saved display is the SESSION's (``App._prime``), for every
+    """Loading the saved display is the SESSION's (``PanelPrime.prime``), for every
     UI.  qtgui restored its coldplug fleet in ``__init__`` and each hotplug in
     ``_on_connected`` — a second loader, which on the hotplug thread raced the
     session's for the same panel."""
@@ -1345,7 +1345,7 @@ def test_the_window_restores_nothing_itself(make_window, gui_app: App) -> None:
     from trcc.core.models import Wire
 
     lcd = _StubDevice(Wire.SCSI)
-    gui_app.devices[lcd.key] = lcd
+    gui_app.connections.devices[lcd.key] = lcd
     seen = _spy_on_dispatch(gui_app)
 
     window = make_window(gui_app)
@@ -1375,7 +1375,7 @@ def _with_a_theme(app: App) -> None:
     from trcc.core.models import Theme, Wire
 
     lcd = _StubDevice(Wire.SCSI)
-    app.devices[lcd.key] = lcd
+    app.connections.devices[lcd.key] = lcd
     app.active_themes[lcd.key] = Theme(
         path=Path("/nonexistent/primed"), name="primed", resolution=(320, 320),
         config={"elements": []},
@@ -1858,7 +1858,7 @@ def test_device_picker_selected_item_yields_key_not_label(
     # touched at the time, and silently wrong the moment anything else looked.
     lcd = _StubDevice(Wire.BULK)          # the registry's first bulk LCD
     assert lcd.key == "87ad:70db"
-    gui_app.devices["87ad:70db"] = lcd
+    gui_app.connections.devices["87ad:70db"] = lcd
     picker = DevicePickerWidget(gui_app, _bus(gui_app))
     picker._populate_from_app()
     picker._combo.setCurrentIndex(0)   # SELECT the dropdown item — the bug path
@@ -2017,8 +2017,7 @@ def test_screencast_build_frame_returns_bytes(gui_app: App) -> None:
 
 
 @pytest.fixture
-def cast_app(fake_platform: FakePlatform, qapp: object,
-             monkeypatch: pytest.MonkeyPatch) -> App:
+def cast_app(fake_platform: FakePlatform, qapp: object) -> App:
     """``gui_app`` with a SYNCHRONOUS send scheduler.
 
     Not a style preference.  ``ConnectDevice`` registers the device with the
@@ -2035,10 +2034,9 @@ def cast_app(fake_platform: FakePlatform, qapp: object,
     from trcc.adapters.render.qt import QtRenderer
 
     app = App(platform=fake_platform, renderer=QtRenderer(),
-              send_scheduler=SyncSendScheduler())
+              send_scheduler=SyncSendScheduler(), audio=FakeMic())
     # And NEVER a real microphone: ``StartScreencast(audio=True)`` would open
     # an ``sd.InputStream`` that outlives the test.  See ``FakeMic``.
-    monkeypatch.setattr(app, "audio", FakeMic())
     return app
 
 
@@ -3801,7 +3799,7 @@ def _fleet_app(tmp_path: Path, specs: list[dict]):
     from .mock_platform import MockPlatform
     app = App(MockPlatform(specs, tmp_path), renderer=QtRenderer())
     for info in app.platform.scan_devices():
-        app.attach(info.vid, info.pid)
+        app.connections.attach(info.vid, info.pid)
     return app
 
 
@@ -3811,7 +3809,7 @@ def _two_device_app(tmp_path: Path):
     from .mock_platform import MockPlatform
     app = App(MockPlatform(_TWO_LCDS, tmp_path), renderer=QtRenderer())
     for info in app.platform.scan_devices():
-        app.attach(info.vid, info.pid)
+        app.connections.attach(info.vid, info.pid)
     return app
 
 
@@ -4675,7 +4673,7 @@ def _weather_on(app: App) -> object:
     from trcc.core.models import ModuleManifest, ModuleMetric
     from trcc.services.modules import ModuleScope
 
-    host = ModuleScope(app, ModuleManifest(
+    host = ModuleScope(app.module_services, ModuleManifest(
         key="weather", title="Weather", summary="s", capabilities=("metrics",),
         metrics=(ModuleMetric("outside", "Outside", "°C", "The air outside"),)))
     host.metrics.publish("outside", 21.0)

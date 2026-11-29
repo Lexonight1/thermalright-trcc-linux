@@ -32,7 +32,8 @@ from trcc.adapters.repo.http import UrllibHttpFetcher, _is_public, _PublicOnly
 from trcc.app import App
 from trcc.core.errors import HttpFetchError, ModuleUnavailable
 from trcc.core.models import MODULE_FETCH_MAX_BYTES, MODULE_FETCH_TIMEOUT_S, ModuleManifest
-from trcc.core.ports import ModuleServices
+from trcc.core.ports import ModuleServices, ResourceServices
+from trcc.services.module_resources import ModuleResources
 from trcc.services.modules import ModuleScope
 
 HOST = "api.example.com"
@@ -94,7 +95,9 @@ def _scope(capabilities: tuple[str, ...] = ("network",),
     services = _Services()
     manifest = ModuleManifest(key="weather", title="Weather", summary="s",
                               capabilities=capabilities, network_hosts=hosts)
-    return ModuleScope(cast("ModuleServices", services), manifest), services
+    unused: Any = object()           # the network port reaches only resources
+    return ModuleScope(ModuleServices(unused, unused, cast("ResourceServices", services)),
+                       manifest), services
 
 
 @pytest.mark.parametrize(("url", "allowed"), [
@@ -152,7 +155,7 @@ def test_the_app_fetches_capped_and_checked() -> None:
         return True
 
     app = cast("App", SimpleNamespace(http=SimpleNamespace(fetch=fetch)))
-    assert App.fetch(app, f"https://{HOST}/v1", allow) == b"ok"
+    assert ModuleResources(app).fetch(f"https://{HOST}/v1", allow) == b"ok"
     assert asked == [{"url": f"https://{HOST}/v1", "timeout_s": MODULE_FETCH_TIMEOUT_S,
                       "max_bytes": MODULE_FETCH_MAX_BYTES, "allow": allow,
                       "public_only": True}]

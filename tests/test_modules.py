@@ -776,7 +776,7 @@ def test_a_module_sees_each_picture_and_reads_pixels_only_when_it_asks(
         tmp_home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Each sent frame reaches the watcher as that panel's picture; the
     pixels are converted only for the one it reads.  MUTATION CHECK: read
-    ``renderer.raw_argb32(surface)`` eagerly in ``App._picture_sent``."""
+    ``renderer.raw_argb32(surface)`` eagerly in ``ModuleFeeds._picture_sent``."""
     app, renderer, _ = _watching(tmp_home, monkeypatch)
     shown, read = object(), object()
     app.events.publish(FrameSent(key="shown", bytes_sent=1, surface=shown))
@@ -822,7 +822,7 @@ def test_readings_hardware_and_the_password_come_from_the_platform(
     """Each is the Platform's own answer -- a stand-in's scripted twin under
     test, so a module never reaches real hardware.  The HID transport is a
     lighting controller's: HID reports, its report id.  MUTATION CHECK:
-    drop ``hid_reports=True`` from ``App.open_hid``."""
+    drop ``hid_reports=True`` from ``ModuleResources.open_hid``."""
     platform = FakePlatform(tmp_home)
     opened: list[tuple[Any, ...]] = []
 
@@ -868,10 +868,10 @@ def test_a_module_never_opens_a_trcc_panel(tmp_home: Path, monkeypatch: pytest.M
 
 
 def test_the_readings_are_the_last_sweep_and_read_only(tmp_home: Path) -> None:
-    """MUTATION CHECK: return ``self.last_raw_readings`` itself."""
+    """MUTATION CHECK: return ``metrics_loop.raw_readings`` itself."""
     app = App(platform=FakePlatform(tmp_home), modules={})
-    app.last_raw_readings = {"cpu:temp": 41.0}
-    latest = app.latest_readings()
+    app.metrics_loop.remember({"cpu:temp": 41.0}, None)
+    latest = app.module_services.feeds.latest_readings()
     assert latest == {"cpu:temp": 41.0}
     with pytest.raises(TypeError):
         cast("dict[str, float]", latest)["cpu:temp"] = 99.0
@@ -879,7 +879,7 @@ def test_the_readings_are_the_last_sweep_and_read_only(tmp_home: Path) -> None:
 
 def test_a_module_draws_in_the_users_unit_and_language(tmp_home: Path) -> None:
     """A weather card says 72°F and "MI" when the overlays above it do.
-    MUTATION CHECK: ``App.preferences`` returning ``"C"``, or the language of
+    MUTATION CHECK: ``ModuleResources.preferences`` returning ``"C"``, or the language of
     a fresh ``AppSettings``, fails here."""
     seen: list[Preferences] = []
 
@@ -1217,7 +1217,7 @@ def _weather(tmp_path: Path) -> tuple[App, Any]:
 
     app = App(MockPlatform([{"vid": "0402", "pid": "3922", "fbl": 100}], tmp_path),
               renderer=QtRenderer())
-    host = ModuleScope(app, ModuleManifest(
+    host = ModuleScope(app.module_services, ModuleManifest(
         key="weather", title="Weather", summary="s", capabilities=("metrics",),
         metrics=(ModuleMetric("outside", "Outside", "°C", "The air outside"),
                  ModuleMetric("wind", "Wind", "km/h", "Wind speed"))))

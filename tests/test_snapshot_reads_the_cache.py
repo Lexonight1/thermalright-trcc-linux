@@ -20,7 +20,7 @@ Two costs, both measured on a real box (320x320 SCSI panel, 2 s interval):
 ``RenderLed`` already fixed exactly this bug one layer higher: its docstring
 records that "re-polling the sensors every tick resampled instantaneous
 readings and made the displayed metric flicker".  It reads
-``app.last_raw_snapshot`` now.  The flicker was pushed down here, not removed.
+``app.metrics_loop.raw_snapshot`` now.  The flicker was pushed down here, not removed.
 """
 from __future__ import annotations
 

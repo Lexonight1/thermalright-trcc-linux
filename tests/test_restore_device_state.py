@@ -3,7 +3,7 @@
 Every UI's "restore" is ``RestoreDeviceState`` (#150): the CLI ``restore-theme``
 / ``play`` / ``keepalive``, the API ``restore-theme``, qtgui's button.  It
 ALWAYS restores.  "Only when the panel shows nothing" is the automatic caller's
-rule — ``App._prime``, which a long-lived session runs on connect and when
+rule — ``PanelPrime.prime``, which a long-lived session runs on connect and when
 themes land, before any UI hears the event (P4b: each UI used to prime its own
 way, and the API not at all, #148).
 """
@@ -95,7 +95,7 @@ def test_fails_with_the_connect_reason_when_the_device_cannot_connect(
 
     result = app.dispatch(RestoreDeviceState(key=_KEY))
 
-    assert app.connect_issue(_KEY) == "permission denied on /dev/sg1"
+    assert app.connections.issues.reason(_KEY) == "permission denied on /dev/sg1"
     assert not result.ok
     assert result.message == (
         f"Not attached: {_KEY} — permission denied on /dev/sg1")
@@ -173,7 +173,7 @@ def test_replays_persisted_background_best_effort(app: App, tmp_home: Path) -> N
     assert app.active_themes[_KEY].name == "withbg"
 
 
-# ── The session prime (App._prime) ───────────────────────────────────
+# ── The session prime (PanelPrime.prime) ───────────────────────────────────
 
 
 def test_a_one_shot_app_never_primes_on_connect(app: App, tmp_home: Path) -> None:
@@ -202,7 +202,7 @@ def test_a_panel_connected_before_the_session_is_primed_when_it_starts(
     ran — the session must prime what is already attached."""
     _save(app, tmp_home)
     assert app.dispatch(ConnectDevice(key=_KEY)).ok     # the splash worker
-    app.discover_and_connect()                           # marks the coldplug done
+    app.connections.discover_and_connect()                           # marks the coldplug done
     assert _KEY not in app.active_themes
 
     app.start_session()

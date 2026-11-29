@@ -82,7 +82,7 @@ def _connected_app(tmp_path: Path):
                                     tmp_path),
               send_scheduler=SyncSendScheduler(),
               renderer=_CliRenderer())
-    app.discover_and_connect()
+    app.connections.discover_and_connect()
     assert list(app.devices) == [PANEL] and app.devices[PANEL].is_connected
     return app
 
@@ -134,7 +134,7 @@ def test_attach_never_overwrites_an_attached_device(tmp_path: Path) -> None:
     panel = app.devices[PANEL]
 
     with pytest.raises(TransportError, match="already attached"):
-        app.attach(0x87AD, 0x70DB)
+        app.connections.attach(0x87AD, 0x70DB)
 
     assert app.devices[PANEL] is panel and panel.is_connected
 

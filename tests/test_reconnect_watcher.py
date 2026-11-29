@@ -9,22 +9,35 @@ from __future__ import annotations
 from typing import Any
 
 from trcc.app import App
+from trcc.services.connections import Connections
 from trcc.services.reconnect_watcher import ReconnectWatcher
 
 _KEY = "0402:3922"
 
 
+class _Connections(Connections):
+    """The one method the watcher reaches, answered from the App's script."""
+
+    def __init__(self, app: _App) -> None:
+        self._script = app
+
+    def try_reconnect(self, key: str) -> bool:
+        return self._script.answer(key)
+
+
 class _App(App):
     """Answers ``try_reconnect`` from a script and records each call's time.
 
-    No platform, no devices: the watcher reaches the App by this one method.
+    No platform, no devices: the watcher reaches the App's connections by this
+    one method.
     """
 
     def __init__(self, *outcomes: bool) -> None:
         self.outcomes = list(outcomes)
         self.calls = 0
+        self.connections = _Connections(self)
 
-    def try_reconnect(self, key: str) -> bool:
+    def answer(self, key: str) -> bool:
         assert key == _KEY
         self.calls += 1
         return self.outcomes.pop(0)

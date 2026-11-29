@@ -70,7 +70,7 @@ def test_a_boot_animation_is_packed_in_the_panels_byte_order(
     red.write_bytes(renderer.encode_png(renderer.create_surface(8, 8, color=(255, 0, 0, 255))))
     app = App(MockPlatform([{"vid": "0402", "pid": "3922", "fbl": fbl}], tmp_path / "root"),
               renderer=renderer)
-    app.attach(0x0402, 0x3922)
+    app.connections.attach(0x0402, 0x3922)
     assert app.dispatch(ConnectDevice(key="0402:3922")).ok
     sent: list[bytes] = []
     device = app.devices["0402:3922"]

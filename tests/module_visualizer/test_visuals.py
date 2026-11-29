@@ -52,6 +52,7 @@ from trcc.modules.visualizer.core.commands import (
 )
 from trcc.modules.visualizer.core.models import VISUAL_FPS, VisualSpec
 from trcc.modules.visualizer.core.ports import ranked_visuals
+from trcc.services.send_workers import SendWorkers
 from trcc.services.source_driver import cadence_owner, task_key
 
 _E = TypeVar("_E", bound=Event)
@@ -277,7 +278,7 @@ def tasks() -> list[str]:
 def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         tasks: list[str]) -> Iterator[App]:
     monkeypatch.setattr(visualizer_app, "VisualReader", _FakeReader)
-    monkeypatch.setattr(App, "add_task", lambda self, task: tasks.append(task.key))
+    monkeypatch.setattr(SendWorkers, "add_task", lambda self, task: tasks.append(task.key))
     app = App(MockPlatform([_SPEC], tmp_path), renderer=QtRenderer())
     assert app.dispatch(ConnectDevice(key=_KEY)).ok
     show_a_theme(app, _KEY)
@@ -470,7 +471,7 @@ def test_a_visual_moves_into_a_box_and_comes_back_after_a_restart(
     """The real Visualizer, unchanged, in a box over the theme (#328): the
     background visual MOVES into the box, drawn at the box's size; a
     restart, and the module switched off and on, bring it back with its
-    settings.  MUTATION CHECK: drop ``app.resume_box`` from
+    settings.  MUTATION CHECK: drop ``app.drawing.resume_box`` from
     ``RestoreDeviceState``."""
     from trcc.core.commands import SetInset, SetModuleEnabled
     from trcc.services.source_driver import inset_task_key
@@ -519,7 +520,7 @@ def test_a_box_stops_under_a_live_picture_and_comes_back_after(
     assert app.dispatch(SetMediaPlayer(key=_KEY, uri="https://example.test/a.m3u8")).ok
     assert app.media.inset(_KEY) is None and box.closed
     assert app.settings.for_device(_KEY).inset == InsetChoice("visualizer")
-    app.resume_box(_KEY)                                  # a restore: still waits
+    app.drawing.resume_box(_KEY)                                  # a restore: still waits
     assert app.media.inset(_KEY) is None
     assert app.dispatch(StopVideo(key=_KEY)).ok           # the stream ends
     assert isinstance(app.media.inset(_KEY), _FakeReader)
@@ -1334,7 +1335,7 @@ def test_a_preview_covers_the_panel_without_stretching(app: App) -> None:
     two = QImage(2, 1, QImage.Format.Format_RGB32)
     two.setPixelColor(0, 0, QColor(255, 0, 0))
     two.setPixelColor(1, 0, QColor(0, 0, 255))
-    fitted = QImage.fromData(app.fit_png(app.renderer.encode_png(two), (4, 4)))
+    fitted = QImage.fromData(app.module_services.resources.fit_png(app.renderer.encode_png(two), (4, 4)))
     assert (fitted.width(), fitted.height()) == (4, 4)
     left, right = fitted.pixelColor(0, 2), fitted.pixelColor(3, 2)
     assert (left.red() > 200 and left.blue() < 60, right.blue() > 200 and right.red() < 60) == (True, True)

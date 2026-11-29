@@ -4,7 +4,7 @@ These were defined in the diagnostics *adapters* (health/doctor), which forced
 core Command bodies to import the adapter to name the return types.  They are
 pure dataclasses (no I/O, no framework deps), so they belong in core — the
 adapters now re-export them for backwards compatibility, and the ``Diagnostics``
-port (``core/ports.py``) speaks them.
+port (``core/ports/diagnostics.py``) speaks them.
 
 See [[project_architecture_boundary_gate]].
 """

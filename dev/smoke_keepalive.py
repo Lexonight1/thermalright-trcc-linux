@@ -3,7 +3,7 @@
 
 Drives the real App + send workers on scripted USB (no hardware): connect a
 Bulk (854x480, volatile) and a SCSI (320x320, non-volatile) device, push one
-solid-colour frame to each through the rerouted ``app.send`` path, then idle ~1 s
+solid-colour frame to each through the rerouted ``app.senders.send`` path, then idle ~1 s
 and count wire writes.  The Bulk worker must keepalive-resend the cached frame
 (~150 ms cadence); the SCSI worker must not write again.
 

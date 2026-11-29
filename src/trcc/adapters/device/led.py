@@ -195,7 +195,7 @@ class Led(BaseBulkDevice, wire=Wire.LED):
             log.warning(
                 "Led %s: no state dir injected — the probe cache is disabled, "
                 "so a second connect this power cycle cannot fall back to the "
-                "remembered PM/SUB.  (App.attach injects it; a directly "
+                "remembered PM/SUB.  (Connections.attach injects it; a directly "
                 "constructed Led does not get one.)", self.info.key)
             return None
         return self._state_dir / _PROBE_CACHE_FILE

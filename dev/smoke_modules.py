@@ -362,7 +362,7 @@ class ModuleSmoke:
             for capability in self.manifest.capabilities:
                 less = dataclasses.replace(self.manifest, capabilities=tuple(
                     c for c in self.manifest.capabilities if c != capability))
-                scope = ModuleScope(self.app, less)
+                scope = ModuleScope(self.app.module_services, less)
                 module = module_class()
                 try:
                     module.enable(scope)
@@ -382,7 +382,7 @@ class ModuleSmoke:
             if not undeclared:
                 section.skip("undeclared refused", "it declares every capability")
                 return
-            scope = ModuleScope(self.app, self.manifest)
+            scope = ModuleScope(self.app.module_services, self.manifest)
             try:
                 if undeclared[0] == "events":
                     scope.subscribe(ModuleChanged, _ignore)

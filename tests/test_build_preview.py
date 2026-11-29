@@ -52,7 +52,7 @@ _KEY = "87ad:70db"
 def app(tmp_path: Path) -> App:
     """A connected 854x480 device — non-square, so aspect bugs show up."""
     app = App(MockPlatform([_SPEC], tmp_path), renderer=QtRenderer())
-    app.attach(_VID, _PID)
+    app.connections.attach(_VID, _PID)
     assert app.dispatch(ConnectDevice(key=_KEY)).ok
     # SUB 5 means this panel is portrait-MOUNTED, so connect seeds it to 90
     # the way the vendor app does.  These tests assert ASPECT, so the angle
@@ -240,13 +240,13 @@ def _png(tmp_path: Path, name: str, rgb: tuple[int, int, int]) -> Path:
 def _wire(app: App, monkeypatch: pytest.MonkeyPatch) -> list[bytes]:
     """Every frame the app writes from here on."""
     sent: list[bytes] = []
-    real = app.send
+    real = app.senders.send
 
     def spy(key: str, payload: Any, **kw: Any) -> bool:
         sent.append(bytes(payload))
         return real(key, payload, **kw)
 
-    monkeypatch.setattr(app, "send", spy)
+    monkeypatch.setattr(app.senders, "send", spy)
     return sent
 
 
@@ -318,7 +318,7 @@ def test_a_change_made_while_the_panel_is_lost_shows_in_the_preview(
     assert app.dispatch(RenderAndSend(key=_KEY)).ok
     device = app.devices[_KEY]
     device._transport.close()             # the cable is pulled
-    app.note_lost(_KEY)
+    app.senders.note_lost(_KEY)
     assert not device.is_connected
     assert not app.dispatch(RenderAndSend(key=_KEY)).ok, "precondition: lost"
 
@@ -387,7 +387,7 @@ def test_a_push_stops_a_video_and_keeps_the_saved_background(
 # but not a ``/tick`` poll or a slideshow rotation.
 
 def _colour_frame(app: App) -> bytes:
-    device = app.get(_KEY)
+    device = app.connections.get(_KEY)
     return app.display.build_solid_color_frame(
         info=device.info, color=(0, 255, 0), profile=device.profile)
 
@@ -477,7 +477,7 @@ _LED_KEY = "0416:8001"
 @pytest.fixture
 def led_app(tmp_path: Path) -> App:
     app = App(MockPlatform([_LED], tmp_path), renderer=QtRenderer())
-    app.attach(0x0416, 0x8001)
+    app.connections.attach(0x0416, 0x8001)
     assert app.dispatch(ConnectDevice(key=_LED_KEY)).ok
     assert app.dispatch(SetLedMode(key=_LED_KEY, mode=LEDMode.RAINBOW)).ok
     return app
@@ -489,8 +489,8 @@ def test_led_colours_hold_against_the_sensor_tick_and_the_animation(
     assert led_app.dispatch(SetLedColors(
         key=_LED_KEY, colors=[(0, 0, 255)] * 4)).ok
     sent: list[Any] = []
-    real = led_app.send
-    monkeypatch.setattr(led_app, "send", lambda key, payload, **kw: (
+    real = led_app.senders.send
+    monkeypatch.setattr(led_app.senders, "send", lambda key, payload, **kw: (
         sent.append(payload), real(key, payload, **kw))[1])
 
     led_app.events.publish(SensorsUpdated(readings={}))
@@ -523,7 +523,7 @@ def wide(tmp_path: Path) -> Any:
 
     app = App(MockPlatform([{"type": "lcd", "vid": "87ad", "pid": "70db",
                              "pm": 64, "sub": 0}], tmp_path), renderer=QtRenderer())
-    app.discover_and_connect()
+    app.connections.discover_and_connect()
     folder = tmp_path / "themes" / "Wide"
     folder.mkdir(parents=True)
     (folder / "trcc.json").write_text(

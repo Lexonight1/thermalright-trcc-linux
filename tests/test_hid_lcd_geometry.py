@@ -626,7 +626,7 @@ def test_the_failure_offers_to_leave_an_unrecognised_device_alone(
         tmp_path) -> None:
     """MUTATION CHECK: drop the UnrecognisedReply hint."""
     from trcc.app import App
-    from trcc.core.commands.device import _connect_failure_hints
+    from trcc.core.commands.connection import _connect_failure_hints
     from trcc.core.errors import UnrecognisedReply
 
     from .conftest import FakePlatform

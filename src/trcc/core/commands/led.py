@@ -62,7 +62,7 @@ class SetLedColors(Command[LedColorsResult]):
 
     def execute(self, app: App) -> LedColorsResult:
         try:
-            device = app.get(self.key)
+            device = app.connections.get(self.key)
         except DeviceNotFoundError as e:
             return LedColorsResult(
                 ok=False, key=self.key, colors=list(self.colors),
@@ -89,7 +89,7 @@ class SetLedColors(Command[LedColorsResult]):
             global_on=self.global_on,
         )
         try:
-            ok = app.send(self.key, payload)
+            ok = app.senders.send(self.key, payload)
         except TransportError as e:
             app.events.publish(ErrorOccurred(message=str(e), kind="transport",
                                              key=self.key))
@@ -188,7 +188,8 @@ class RenderLed(Command[LedColorsResult]):
         render before the loop ticked, or a one-off CLI/test dispatch with no
         loop running at all.
         """
-        current, metrics = app.last_raw_readings, app.last_raw_snapshot
+        current, metrics = (app.metrics_loop.raw_readings,
+                        app.metrics_loop.raw_snapshot)
         if current is None or metrics is None:
             enum = app.platform.sensors()
             current, metrics = enum.read_all(), enum.snapshot()
@@ -246,7 +247,7 @@ class RenderLed(Command[LedColorsResult]):
         from ...services.led_segment import get_display
 
         try:
-            device = app.get(self.key)
+            device = app.connections.get(self.key)
         except DeviceNotFoundError as e:
             return self._failed(str(e))
         if not device.is_led:
@@ -379,7 +380,7 @@ class RenderLed(Command[LedColorsResult]):
                 key=self.key,
             )
         if (display.digit_groups is not None
-                and app.live_led_colors(self.key, 1) is None):
+                and app.feeds.live_led_colors(self.key, 1) is None):
             colors = app.led_effects.cohere_digit_groups(
                 colors, display.digit_groups,
             )
@@ -398,7 +399,7 @@ class RenderLed(Command[LedColorsResult]):
             global_on=zoned or settings.global_on,
         )
         try:
-            ok = app.send(self.key, payload)
+            ok = app.senders.send(self.key, payload)
         except TransportError as e:
             app.events.publish(ErrorOccurred(
                 message=str(e), kind="transport", key=self.key,
@@ -513,7 +514,7 @@ _MOST_ZONES = max(style.zone_count for style in LED_STYLES.values())
 def _style_of(app: App, key: str) -> LedStyle | None:
     """The connected LED's resolved style, or None before its handshake."""
     try:
-        device = app.get(key)
+        device = app.connections.get(key)
     except DeviceNotFoundError:
         log.debug("_style_of: %s is not attached", key)
         return None

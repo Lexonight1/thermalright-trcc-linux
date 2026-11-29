@@ -14,7 +14,7 @@ from typing import Any, cast
 import pytest
 
 from trcc.core.models import OverlayElement
-from trcc.core.ports import Renderer
+from trcc.core.ports import Module, ModuleHost, Renderer
 from trcc.services.layers import Mask, Split
 
 
@@ -63,7 +63,7 @@ def test_every_element_field_moves_the_overlay_key(tmp_path: Path,
     key = "0402:3922"
     app = App(MockPlatform([{"vid": "0402", "pid": "3922", "fbl": 100}], tmp_path),
               renderer=QtRenderer())
-    app.discover_and_connect()
+    app.connections.discover_and_connect()
     element = OverlayElement(id="e1", type="metric", metric="cpu:temp")
     app.settings.for_device(key).user_overlay_elements = [element]
     theme = Theme(path=tmp_path, name="t", resolution=(320, 320))
@@ -118,7 +118,7 @@ def test_background_mode_is_read_in_one_place(tmp_path: Path, mode: str,
     key = "0402:3922"
     app = App(MockPlatform([{"vid": "0402", "pid": "3922", "fbl": 100}], tmp_path),
               renderer=QtRenderer())
-    app.discover_and_connect()
+    app.connections.discover_and_connect()
     app.settings.set_background_mode(key, mode)
     s = app.settings.for_device(key)
     theme = Theme(path=tmp_path, name="t", resolution=(320, 320))
@@ -169,7 +169,7 @@ def test_building_frames_never_draws_into_the_cached_background(tmp_path: Path) 
     key = "0402:3922"
     app = App(MockPlatform([{"vid": "0402", "pid": "3922", "fbl": 100}], tmp_path),
               renderer=QtRenderer())
-    app.discover_and_connect()
+    app.connections.discover_and_connect()
     device = app.devices[key]
     theme = app.themes.load(renderable_theme(tmp_path / "themes", "T"))
     app.display.build_frame(info=device.info, theme=theme,
@@ -210,8 +210,10 @@ class _Alternates:
         self.closed += 1
 
 
-def _boxed(tmp_path: Path, source: _Alternates) -> tuple[Any, Any, Any]:
-    """A 320x320 panel with *source* in a medium box, bottom right."""
+def _boxed(tmp_path: Path, source: _Alternates,
+           modules: dict[str, Any] | None = None) -> tuple[Any, Any, Any]:
+    """A 320x320 panel with *source* in a medium box, bottom right -- and,
+    given *modules*, those installed instead of the built-in ones."""
     from trcc.adapters.render.qt import QtRenderer
     from trcc.app import App
     from trcc.core.models import InsetChoice
@@ -221,8 +223,8 @@ def _boxed(tmp_path: Path, source: _Alternates) -> tuple[Any, Any, Any]:
 
     key = "0402:3922"
     app = App(MockPlatform([{"vid": "0402", "pid": "3922", "fbl": 100}], tmp_path),
-              renderer=QtRenderer())
-    app.discover_and_connect()
+              renderer=QtRenderer(), modules=modules)
+    app.connections.discover_and_connect()
     app.settings.for_device(key).inset = InsetChoice("viz")
     app.media.open_inset(key, cast(Any, source))
     theme = app.themes.load(renderable_theme(tmp_path / "themes", "T"))
@@ -295,7 +297,7 @@ def test_a_module_draws_in_its_box_through_its_own_host_calls(tmp_path: Path) ->
     calls it already makes -- size, show, draws, source, end -- are the
     box's, and the theme under it is left alone.  Switched off, the box
     closes and stays chosen; ended by the module, it is no longer chosen.
-    MUTATION CHECK: drop the box branch from ``App.show_source``."""
+    MUTATION CHECK: drop the box branch from ``PanelDrawing.show_source``."""
     from trcc.adapters.render.qt import QtRenderer
     from trcc.app import App
     from trcc.core.models import InsetChoice, ModuleManifest, ThemeBackground
@@ -306,8 +308,8 @@ def test_a_module_draws_in_its_box_through_its_own_host_calls(tmp_path: Path) ->
     key = "87ad:70db"
     app = App(MockPlatform([{"type": "lcd", "vid": "87ad", "pid": "70db", "pm": 11,
                              "sub": 5}], tmp_path), renderer=QtRenderer())
-    app.discover_and_connect()
-    host = ModuleScope(app, ModuleManifest(key="viz", title="Viz", summary="s",
+    app.connections.discover_and_connect()
+    host = ModuleScope(app.module_services, ModuleManifest(key="viz", title="Viz", summary="s",
                                            capabilities=("panels", "background")))
     s = app.settings.for_device(key)
     assert host.panels.size(key) == (854, 480)            # no box: the panel
@@ -318,7 +320,7 @@ def test_a_module_draws_in_its_box_through_its_own_host_calls(tmp_path: Path) ->
     assert app.media.inset(key) is first and app.media.live(key) is None
     assert s.background == ThemeBackground()
     assert host.background.draws(key) and host.background.source(key) is first
-    assert not app.draws("other", key)
+    assert not app.drawing.draws("other", key)
     host.release()
     assert (first.closed, app.media.inset(key), s.inset) == (1, None, InsetChoice("viz"))
     second = _Alternates()
@@ -362,7 +364,7 @@ def test_letting_the_panel_go_stops_its_box(tmp_path: Path) -> None:
     source = _Alternates()
     app, device, _ = _boxed(tmp_path, _Alternates())
     key = device.info.key
-    host = ModuleScope(app, ModuleManifest(key="viz", title="Viz", summary="s",
+    host = ModuleScope(app.module_services, ModuleManifest(key="viz", title="Viz", summary="s",
                                            capabilities=("panels", "background")))
     host.background.show(key, cast(Any, source), 30)
     assert inset_task_key(key) in live_task_keys(key)
@@ -378,11 +380,10 @@ def test_set_inset_moves_a_background_module_into_the_box(tmp_path: Path) -> Non
     from trcc.core.commands import ClearInset, LcdSnapshot, SetInset
     from trcc.core.models import ModuleBackground, ThemeBackground
 
-    app, device, _ = _boxed(tmp_path, _Alternates())
+    app, device, _ = _boxed(tmp_path, _Alternates(), _MODULES)
     key = device.info.key
     app.settings.for_device(key).inset = None
     app.media.close_inset(key)
-    app.modules = cast(Any, _Modules())
     app.settings.set_background(key, ModuleBackground("viz"))
     result = app.dispatch(SetInset(key=key, module="viz", corner="top-left",
                                    size="large"))
@@ -406,27 +407,36 @@ def test_set_inset_refuses_what_cannot_be_a_box(tmp_path: Path, module: str,
                                                 says: str) -> None:
     from trcc.core.commands import SetInset
 
-    app, device, _ = _boxed(tmp_path, _Alternates())
-    app.modules = cast(Any, _Modules())
+    app, device, _ = _boxed(tmp_path, _Alternates(), _MODULES)
     result = app.dispatch(SetInset(key=device.info.key, module=module,
                                    corner=corner, size=size))
     assert not result.ok and result.message.startswith(says), result.message
 
 
-class _Modules:
-    """Two installed modules: ``viz`` draws pictures, ``lights`` does not."""
+class _Installed(Module):
+    """An installed module that is never switched on: SetInset reads only
+    what its manifest declares."""
+    default_on = False
 
-    def __contains__(self, key: str) -> bool:
-        return key in ("viz", "lights")
+    def _enable(self, host: ModuleHost) -> None:
+        """Never reached: the module stays off."""
 
-    def manifest(self, key: str) -> Any:
-        from types import SimpleNamespace
+    def _disable(self, host: ModuleHost) -> None:
+        """Never reached: the module stays off."""
 
-        return SimpleNamespace(title=key.capitalize(), capabilities=(
-            ("background",) if key == "viz" else ("lights",)))
 
-    def close(self) -> None:
-        """``App.close`` ends the module runner."""
+class _Viz(_Installed):
+    """Draws pictures -- what a box can hold."""
+    key, title, capabilities = "viz", "Viz", ("background",)
+
+
+class _Lights(_Installed):
+    """Drives lights and draws nothing."""
+    key, title, capabilities = "lights", "Lights", ("lights",)
+
+
+#: Two installed modules: ``viz`` draws pictures, ``lights`` does not.
+_MODULES: dict[str, Any] = {"viz": _Viz, "lights": _Lights}
 
 
 # ── Full panel, over the metrics, transparency (#335, Alex Shutov) ─────────
@@ -517,9 +527,8 @@ def test_set_inset_over_the_metrics_reaches_every_ui(tmp_path: Path) -> None:
     answer says where the module went."""
     from trcc.core.commands import LcdSnapshot, SetInset
 
-    app, device, _ = _boxed(tmp_path, _Alternates())
+    app, device, _ = _boxed(tmp_path, _Alternates(), _MODULES)
     key = device.info.key
-    app.modules = cast(Any, _Modules())
     result = app.dispatch(SetInset(key=key, module="viz", size="full",
                                    over_metrics=True))
     assert result.ok, result.message
@@ -600,8 +609,8 @@ def _placing_module(tmp_path: Path) -> tuple[Any, Any, Any, str]:
 
     app = App(MockPlatform([{"vid": "0402", "pid": "3922", "fbl": 100}], tmp_path),
               renderer=QtRenderer())
-    app.discover_and_connect()
-    host = ModuleScope(app, ModuleManifest(key="viz", title="Viz", summary="s",
+    app.connections.discover_and_connect()
+    host = ModuleScope(app.module_services, ModuleManifest(key="viz", title="Viz", summary="s",
                                            capabilities=("panels", "background")))
 
     class Kind(BackgroundKind):
@@ -624,7 +633,7 @@ def _placing_module(tmp_path: Path) -> tuple[Any, Any, Any, str]:
             return {"rgb": [0, 0, 255]} if host.background.draws(key) else None
 
     kind = Kind()
-    app.add_background_kind("viz", kind)
+    app.drawing.add_background_kind("viz", kind)
     ref = app.themes.store_background_config("viz", {"rgb": [0, 255, 0]})
     return app, host, kind, ref
 
@@ -652,7 +661,7 @@ def test_a_theme_places_a_module_picture_in_its_own_rectangle(tmp_path: Path) ->
     the module's own kind, at the element's size; each frame draws the
     module's picture in that rectangle with the theme around it.  A theme
     without one ends it.  MUTATION CHECK: drop the element branch from
-    ``App.show_source``, or the ``sync_element`` call in ``LoadTheme``."""
+    ``PanelDrawing.show_source``, or the ``sync_element`` call in ``LoadTheme``."""
     from trcc.core.commands import LoadTheme
 
     app, _, kind, ref = _placing_module(tmp_path)
@@ -723,7 +732,7 @@ def test_a_shared_themes_ref_of_another_shape_is_never_read(
     ``<folder>/<id>`` plays nothing -- an absolute path (the store reads one
     as it is), or a deeper path inside the data folder, which the module's
     prefix and the store's own traversal check would both let through.
-    MUTATION CHECK: drop ``is_module_ref`` from ``App._module_element`` and
+    MUTATION CHECK: drop ``is_module_ref`` from ``PanelDrawing._module_element`` and
     the nested ref plays."""
     from trcc.core.commands import LoadTheme
 

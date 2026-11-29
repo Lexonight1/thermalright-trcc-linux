@@ -74,7 +74,7 @@ def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     monkeypatch.setattr(MediaService, "load_video", load_video)
     app = App(MockPlatform([{"vid": "0402", "pid": "3922", "fbl": 100}], tmp_path),
               renderer=QtRenderer())
-    app.discover_and_connect()
+    app.connections.discover_and_connect()
     yield app
     app.close()
 
@@ -121,8 +121,8 @@ def test_switching_a_module_off_over_a_video_theme_keeps_the_choice(
 ) -> None:
     """Bug #3: the theme's video playing again erased the kept module."""
     _video_theme(app, tmp_path)
-    app.show_source("visualizer", _KEY, _Waiting(), 30.0)
-    app.end_source(_KEY, keep_choice=True)                  # the module switched off
+    app.drawing.show_source("visualizer", _KEY, _Waiting(), 30.0)
+    app.drawing.end_source(_KEY, keep_choice=True)                  # the module switched off
     assert app.settings.for_device(_KEY).chosen_module == "visualizer"
 
 
@@ -131,7 +131,7 @@ def test_the_panel_never_says_module_with_nothing_drawing(
 ) -> None:
     assert app.dispatch(LoadTheme(
         key=_KEY, path=renderable_theme(tmp_path / "themes", "T"))).ok
-    app.show_source("visualizer", _KEY, _Waiting(), 30.0)
+    app.drawing.show_source("visualizer", _KEY, _Waiting(), 30.0)
     app.dispatch(StopVideo(key=_KEY))
     snapshot = app.dispatch(LcdSnapshot(key=_KEY))
     drawing = app.media.live_kind(_KEY) is not None
@@ -292,7 +292,7 @@ def test_a_module_is_the_choice(app: App, tmp_path: Path) -> None:
     from trcc.core.models import ModuleBackground
 
     _video_theme(app, tmp_path)
-    app.show_source("visualizer", _KEY, _Waiting(), 30.0)
+    app.drawing.show_source("visualizer", _KEY, _Waiting(), 30.0)
     assert _choice(app) == ModuleBackground("visualizer")
 
 
@@ -303,8 +303,8 @@ def test_a_module_switched_off_keeps_the_choice_ended_does_not(
     """Off (``keep_choice``) the theme's own video plays again -- and chooses
     nothing, so the module comes back with its module (bug #3)."""
     _video_theme(app, tmp_path)
-    app.show_source("visualizer", _KEY, _Waiting(), 30.0)
-    app.end_source(_KEY, keep_choice=keep_choice)
+    app.drawing.show_source("visualizer", _KEY, _Waiting(), 30.0)
+    app.drawing.end_source(_KEY, keep_choice=keep_choice)
     assert _choice(app).kind == kind
 
 
@@ -314,7 +314,7 @@ def test_a_video_theme_reloaded_keeps_the_choice(app: App, tmp_path: Path) -> No
     from trcc.core.models import ModuleBackground
 
     _video_theme(app, tmp_path)
-    app.show_source("visualizer", _KEY, _Waiting(), 30.0)
+    app.drawing.show_source("visualizer", _KEY, _Waiting(), 30.0)
     assert app.dispatch(LoadTheme(key=_KEY, path=tmp_path / "themes" / "VideoTheme",
                                   reset_overrides=False)).ok
     assert _choice(app) == ModuleBackground("visualizer")
@@ -325,7 +325,7 @@ def test_only_a_picked_theme_ends_the_choice(
     app: App, tmp_path: Path, picked: bool, kind: str,
 ) -> None:
     _video_theme(app, tmp_path)
-    app.show_source("visualizer", _KEY, _Waiting(), 30.0)
+    app.drawing.show_source("visualizer", _KEY, _Waiting(), 30.0)
     assert app.dispatch(LoadTheme(key=_KEY, path=tmp_path / "themes" / "VideoTheme",
                                   picked=picked)).ok
     assert _choice(app).kind == kind
@@ -350,7 +350,7 @@ def test_the_choice_is_saved_with_its_kind(app: App, tmp_path: Path) -> None:
     from trcc.services.settings import Settings
 
     _video_theme(app, tmp_path)
-    app.show_source("visualizer", _KEY, _Waiting(), 30.0)
+    app.drawing.show_source("visualizer", _KEY, _Waiting(), 30.0)
     reread = Settings(app.platform.paths())
     assert reread.for_device(_KEY).background == ModuleBackground("visualizer")
 
@@ -435,7 +435,7 @@ def test_a_module_is_not_drawn_under_the_themes_video(app: App, tmp_path: Path) 
 
     _video_theme(app, tmp_path)
     assert app.dispatch(PlayVideo(key=_KEY, path=_clip(tmp_path))).ok   # a choice to end
-    app.show_source("visualizer", _KEY, _Waiting(), 30.0)
+    app.drawing.show_source("visualizer", _KEY, _Waiting(), 30.0)
     assert app.media.playback(_KEY) is None
 
 
@@ -446,7 +446,7 @@ def test_a_static_theme_trcc_shows_by_itself_keeps_the_choice(
     and chooses nothing: the panel's module stays chosen."""
     from trcc.core.models import ModuleBackground
 
-    app.show_source("visualizer", _KEY, _Waiting(), 30.0)
+    app.drawing.show_source("visualizer", _KEY, _Waiting(), 30.0)
     assert app.dispatch(LoadTheme(
         key=_KEY, path=renderable_theme(tmp_path / "themes", "Static"), picked=False)).ok
     assert _choice(app) == ModuleBackground("visualizer")

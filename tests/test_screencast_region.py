@@ -34,6 +34,7 @@ from trcc.core.events import ScreencastRegionChanged
 from trcc.core.geometry import oriented_canvas, screencast_axes
 from trcc.core.protocol import FBL_PROFILES, get_profile
 from trcc.services import _dc as Dc
+from trcc.services.send_workers import SendWorkers
 
 _KEY = "87ad:70db"
 _SPEC = {"type": "lcd", "vid": "87ad", "pid": "70db", "resolution": "854x480",
@@ -84,9 +85,8 @@ def tasks() -> list[str]:
 @pytest.fixture
 def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         tasks: list[str]) -> Iterator[App]:
-    monkeypatch.setattr(App, "add_task", lambda self, task: tasks.append(task.key))
-    app = App(MockPlatform([_SPEC], tmp_path), renderer=QtRenderer())
-    monkeypatch.setattr(app, "audio", FakeMic())
+    monkeypatch.setattr(SendWorkers, "add_task", lambda self, task: tasks.append(task.key))
+    app = App(MockPlatform([_SPEC], tmp_path), renderer=QtRenderer(), audio=FakeMic())
     assert app.dispatch(ConnectDevice(key=_KEY)).ok
     profile = app.devices[_KEY].profile
     assert profile is not None

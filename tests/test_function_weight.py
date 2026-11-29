@@ -28,11 +28,15 @@ mistake"*.  Baselining at today's count costs them nothing, stops the skin
 growing NEW ones, and tightens for free when it goes.  A carve-out would
 instead be permanent blindness if the deletion slips.
 
-**Two functions on these lists are deliberate LEAVEs**, recorded in
+**Three functions on these lists are deliberate LEAVEs**, recorded in
 ``memory/project_function_weight_verdicts.md`` after reading every candidate:
 ``build_frame`` IS the render pipeline (linear, and the cutover already paid
-for fragmenting it — #136), and ``_coerce`` IS recursive type dispatch.  The
-baseline counts them precisely because it does not demand they change.
+for fragmenting it — #136), ``_coerce`` IS recursive type dispatch, and
+``App.__init__`` IS the composition root: after the App split (2026-11-17) it
+is 289 lines, 121 of them code -- it builds each collaborator and wires the
+subscriptions, whose order is behaviour -- and 168 the reason each is owned
+here.  Splitting it into builder helpers would move the lines and keep them.
+The baseline counts them precisely because it does not demand they change.
 """
 from __future__ import annotations
 

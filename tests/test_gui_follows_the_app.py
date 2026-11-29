@@ -578,14 +578,14 @@ def _blink_out(app: App, win: Any, qtbot: Any) -> None:
 
     transport.send_cdb = gone
     transport.open = lambda: False
-    app.send(_A, b"\x00" * 204800)
+    app.senders.send(_A, b"\x00" * 204800)
     qtbot.waitUntil(lambda: _A not in win._handlers, timeout=5000)
 
 
 def _comes_back(app: App, win: Any, qtbot: Any) -> None:
     from trcc.core.events import DeviceAttached
 
-    app._on_device_attached(DeviceAttached(key=_A, vid=0x0402, pid=0x3922))
+    app.connections.on_device_attached(DeviceAttached(key=_A, vid=0x0402, pid=0x3922))
     qtbot.waitUntil(lambda: _A in win._handlers, timeout=5000)
     qtbot.wait(200)
 
@@ -714,7 +714,7 @@ def test_a_window_opened_before_the_panel_connects_shows_its_frames(
     from trcc.ui.gui.trcc_app import TRCCApp
 
     app = App(MockPlatform([_SPEC], tmp_path), renderer=QtRenderer())
-    app.attach(0x0402, 0x3922)          # attached, its handshake not yet done
+    app.connections.attach(0x0402, 0x3922)          # attached, its handshake not yet done
     win = TRCCApp(app=app)
     qtbot.addWidget(win)
     win.replay_initial_devices()

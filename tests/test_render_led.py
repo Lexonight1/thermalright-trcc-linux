@@ -57,12 +57,12 @@ def _decode_body(writes: list[tuple[int, bytes]],
 def _attach_and_connect(app: App, platform: FakePlatform, pm: int) -> None:
     """Inject a handshake reply, attach the LED, connect it."""
     platform.bulk.read_script.append(_scripted_handshake(pm))
-    app.attach(_LED_VID, _LED_PID)
-    app.get(_LED_KEY).connect()
+    app.connections.attach(_LED_VID, _LED_PID)
+    app.connections.get(_LED_KEY).connect()
     # Production connects via ConnectDevice, which starts the send worker;
     # this helper shortcuts the handshake, so start the worker explicitly so
-    # ``app.send`` (the rerouted write path) has a sender to submit to.
-    app.start_sender(_LED_KEY)
+    # ``app.senders.send`` (the rerouted write path) has a sender to submit to.
+    app.senders.start(_LED_KEY)
     # Drop the handshake writes so post-render assertions see only send().
     platform.bulk.writes.clear()
 
@@ -155,7 +155,7 @@ def test_render_led_converts_temp_to_device_unit(
     °C number with the °F label lit.
 
     Regression for the bug where the segment path rendered straight off the raw
-    ``last_raw_snapshot`` (Celsius) while ``temp_unit='F'`` only lit the °F
+    ``metrics_loop.raw_snapshot`` (Celsius) while ``temp_unit='F'`` only lit the °F
     label — so a 26 °C GPU read showed "26" with °F instead of "78".  The fix
     routes the raw snapshot through the single ``personalize_metrics`` relay
     using the per-device unit before ``compute_mask``.
@@ -174,8 +174,7 @@ def test_render_led_converts_temp_to_device_unit(
     # A controlled raw (°C) snapshot so the converted digits are deterministic:
     # 26 °C → 78 °F, 45 °C → 113 °F.
     raw = HardwareMetrics(readings={}, cpu_temp=45.0, gpu_temp=26.0)
-    app.last_raw_readings = {}
-    app.last_raw_snapshot = raw
+    app.metrics_loop.remember({}, raw)
     converted = personalize_metrics(raw, temp_unit="F")
 
     def _wire_lit() -> set[int]:
@@ -370,8 +369,7 @@ def test_render_led_uses_cached_sample_not_per_tick_repoll(
                                          real_snapshot(*a, **k))[1])
 
     # Prime the cache exactly as MetricsLoop's broadcast does, then reset counts.
-    app.last_raw_readings = enum.read_all()
-    app.last_raw_snapshot = enum.snapshot()
+    app.metrics_loop.remember(enum.read_all(), enum.snapshot())
     polls["read_all"] = polls["snapshot"] = 0
 
     for _ in range(5):
@@ -381,8 +379,7 @@ def test_render_led_uses_cached_sample_not_per_tick_repoll(
     )
 
     # Empty cache (no broadcast yet) → RenderLed falls back to a live read.
-    app.last_raw_readings = None
-    app.last_raw_snapshot = None
+    app.metrics_loop.remember(None, None)
     app.dispatch(RenderLed(key=_LED_KEY))
     assert polls["read_all"] >= 1 and polls["snapshot"] >= 1, (
         f"RenderLed must read live when the cache is empty: {polls}"
@@ -436,7 +433,7 @@ def test_render_led_rejects_disconnected_device(
 ) -> None:
     """Pre-connect dispatch must raise DeviceNotConnectedError."""
     app = App(fake_platform)
-    app.attach(_LED_VID, _LED_PID)   # attach but don't connect
+    app.connections.attach(_LED_VID, _LED_PID)   # attach but don't connect
 
     with pytest.raises(DeviceNotConnectedError):
         app.dispatch(RenderLed(key=_LED_KEY, color=(255, 0, 0)))
@@ -461,7 +458,7 @@ def test_render_led_color_only_style_fills_rgb(
     ``no segment display`` rejection broke its breathe/rainbow effects."""
     app = App(fake_platform)
     _attach_and_connect(app, fake_platform, pm=160)   # PM 160 → LF13
-    led = app.get(_LED_KEY)
+    led = app.connections.get(_LED_KEY)
     assert isinstance(led, Led)
     assert led.led_handshake is not None
     assert led.led_handshake.style is LedStyle.LF13
@@ -498,7 +495,7 @@ def test_render_led_rejects_lcd_device_key(
     """Pointing RenderLed at an LCD key returns ok=False, doesn't dispatch."""
     app = App(fake_platform)
     # Attach an LCD (SCSI). FakePlatform supports it.
-    app.attach(0x0402, 0x3922)
+    app.connections.attach(0x0402, 0x3922)
     result = app.dispatch(RenderLed(key="0402:3922", color=(255, 0, 0)))
     assert not result.ok
     assert "not an LED device" in result.message

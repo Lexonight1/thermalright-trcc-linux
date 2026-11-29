@@ -868,7 +868,7 @@ class GenerateDebugReport(Command[DebugReportPayload]):
         """
         from ...daemon import held_devices, is_this_process_the_daemon
         from ...ipc import daemon_running
-        from .device import DeviceState, ListDevices
+        from .connection import DeviceState, ListDevices
         states = [app.dispatch(DeviceState(key=entry.key))
                   for entry in app.dispatch(ListDevices()).devices]
         probe = True

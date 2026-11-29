@@ -45,7 +45,13 @@ _DOC = _REPO / "doc" / "REFERENCE_COMMANDS.md"
 #: under its own name — the page must never silently omit part of the contract
 #: because nobody added a title for it.
 _GROUPS = {
-    "device": "Devices, display and frames",
+    "connection": "Devices: discover, connect and state",
+    "frames": "Frames, previews and snapshots",
+    "panel": "Panel settings",
+    "background": "The background",
+    "video": "Video",
+    "cast": "Live sources: screencast, module source, inset",
+    "overlay": "Overlay, masks and elements",
     "theme": "Themes, masks and media",
     "led": "LED",
     "system": "System, settings and diagnostics",

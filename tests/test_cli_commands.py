@@ -455,13 +455,13 @@ def test_status_says_whether_game_mode_is_on(
 ) -> None:
     """``trcc status`` lists each panel's game mode: a panel that blacks out
     under load is otherwise a mystery in a pasted status."""
-    from trcc.app import App
+    from trcc.services.send_workers import SendWorkers
     from trcc.ui.cli import _ctx
 
     from .conftest import _CliRenderer, _reset_cli_ctx
     from .mock_platform import MockPlatform
 
-    monkeypatch.setattr(App, "add_task", lambda self, task: None)
+    monkeypatch.setattr(SendWorkers, "add_task", lambda self, task: None)
     _ctx.set_platform(MockPlatform(
         [{"vid": "0402", "pid": "3922", "fbl": 100}], tmp_path))
     _ctx.set_renderer(_CliRenderer())
@@ -1581,7 +1581,7 @@ def test_system_paths_key_errors_when_the_device_is_not_connected(
 ) -> None:
     """``--key`` on an unconnected device fails loudly instead of answering.
 
-    A one-shot CLI does not coldplug (``App.discover_and_connect``: "one-shot
+    A one-shot CLI does not coldplug (``Connections.discover_and_connect``: "one-shot
     CLI scripts skip it"), so without this guard the command would print the
     GENERIC libraries under a flag that says "this device's" -- indistinguish-
     able from a correct answer, and the user pastes it into an issue.

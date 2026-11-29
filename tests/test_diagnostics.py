@@ -2286,12 +2286,12 @@ def _tick_path_rates(tmp_path: Path, *, frames: int = 30) -> _TickRun:
     # Force every submit to block until THIS frame is written -- see the
     # docstring: without it the denominator counts frames that never reached
     # the wire.
-    real_send = app.send
+    real_send = app.senders.send
 
     def sync_send(key: str, payload: Any, *, wait: bool = False) -> bool:
         return real_send(key, payload, wait=True)
 
-    app.send = sync_send
+    app.senders.send = sync_send
 
     def tick_once() -> None:
         """Exactly what ``LCDHandler._on_video_tick`` does for an active UI."""
@@ -2365,12 +2365,12 @@ def _cast_path_rates(tmp_path: Path, *, frames: int = 30) -> _TickRun:
     # What StartScreencast stores; starting one would also start the App's own
     # capture driver ticking beside this loop.
     app.settings.set_screencast_region(key, (0, 0, 320, 320, False))
-    real_send = app.send
+    real_send = app.senders.send
 
     def sync_send(key: str, payload: Any, *, wait: bool = False) -> bool:
         return real_send(key, payload, wait=True)
 
-    app.send = sync_send
+    app.senders.send = sync_send
 
     def cast_once() -> None:
         assert app.dispatch(CaptureSourceFrame(key=key, kind=PanelSource.SCREENCAST)).ok
@@ -2602,12 +2602,12 @@ def _sensor_tick_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *,
                     for v in (0xFF000000, 0xFF404040, 0xFF808080)],
             fps=_TICK_FPS,
         )
-    real_send = app.send
+    real_send = app.senders.send
 
     def sync_send(key: str, payload: Any, *, wait: bool = False) -> bool:
         return real_send(key, payload, wait=True)
 
-    app.send = sync_send
+    app.senders.send = sync_send
     sensors: Any = platform.sensors()
 
     def sensor_update() -> None:
@@ -2803,12 +2803,12 @@ def _wire_tick_rates(tmp_path: Path, spec: dict[str, Any], *,
         frames=[_encoded_frame(v) for v in (0xFF000000, 0xFF404040, 0xFF808080)],
         fps=_TICK_FPS,
     )
-    real_send = app.send
+    real_send = app.senders.send
 
     def sync_send(key: str, payload: Any, *, wait: bool = False) -> bool:
         return real_send(key, payload, wait=True)
 
-    app.send = sync_send
+    app.senders.send = sync_send
     transport: Any = app.devices[key]._transport
 
     def wire_writes() -> int:
@@ -2928,12 +2928,12 @@ def _led_tick_rates(tmp_path: Path, pm: int, state: str, *,
 
     # One wire write set per tick, as _tick_path_rates does for the LCD:
     # asynchronous sends supersede each other and would undercount.
-    real_send = app.send
+    real_send = app.senders.send
 
     def sync_send(key: str, payload: Any, *, wait: bool = False) -> bool:
         return real_send(key, payload, wait=True)
 
-    app.send = sync_send
+    app.senders.send = sync_send
 
     for _ in range(5):          # warm-up: first-tick lines are one-shot
         app.led_animation_loop.tick()
@@ -3319,7 +3319,7 @@ def _log_calls(fn: ast.AST) -> list[tuple[int, str, bool]]:
 
 
 def _role_port_members() -> frozenset[str]:
-    """The role ports' DECLARED member names, read from ``core/ports.py``.
+    """The role ports' DECLARED member names, read from ``core/ports/sensors.py``.
 
     These and only these are per-tick BY CONSTRUCTION: ``_poll_once`` calls
     every one of them on every source, every tick.  A role implementation's
@@ -3340,16 +3340,20 @@ def _role_port_members() -> frozenset[str]:
     with whether the port left it abstract.
     """
     tree = ast.parse(
-        (_SRC / "core" / "ports.py").read_text(encoding="utf-8"))
+        (_SRC / "core" / "ports" / "sensors.py").read_text(encoding="utf-8"))
     owners = _ROLE_PORTS | {"IdentifiedSource"}
     names: set[str] = set()
+    found: set[str] = set()
     for node in ast.walk(tree):
         if not (isinstance(node, ast.ClassDef) and node.name in owners):
             continue
+        found.add(node.name)
         names |= {fn.name for fn in node.body
                   if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef))
                   and not fn.name.startswith("_")}
-    assert names, "no role members found — ports.py shape changed"
+    # Every owner, not merely some: a role port moved out of this file would
+    # otherwise narrow the set silently -- the failure described above.
+    assert found == owners, f"role ports not in sensors.py: {sorted(owners - found)}"
     return frozenset(names)
 
 
@@ -3635,7 +3639,7 @@ def test_enumerator_members_use_their_recorded_logger() -> None:
 # can reach:
 #
 #   * ``_store``                -- a module-level FUNCTION (53 of the 57)
-#   * ``primary_gpu``           -- inherited, and DEFINED in ``core/ports.py``
+#   * ``primary_gpu``           -- inherited, and DEFINED in ``core/ports/sensors.py``
 #   * ``ComputedIo._poll_disk`` -- a collaborator with no port relationship
 #   * ``ComputedIo._poll_net``  -- the same
 #

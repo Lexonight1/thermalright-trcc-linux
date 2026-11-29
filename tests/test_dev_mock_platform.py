@@ -62,7 +62,7 @@ _BULK = {"type": "lcd", "name": "bulk panel", "vid": "87ad", "pid": "70db",
 def test_the_dev_mock_opens_a_transport_the_way_the_app_does(
     spec: dict, wire: Wire,
 ) -> None:
-    """``App.attach`` reaches the scripted opener through this exact call."""
+    """``Connections.attach`` reaches the scripted opener through this exact call."""
     platform = _build_dev_platform([spec])
     vid, pid = int(spec["vid"], 16), int(spec["pid"], 16)
 
@@ -77,7 +77,7 @@ def test_the_dev_mock_opens_a_transport_the_way_the_app_does(
 def test_the_dev_mock_opens_a_transport_with_the_ports_defaults() -> None:
     """The same call with the optional arguments omitted.
 
-    ``App.attach`` passes all four today, but the port declares ``serial`` and
+    ``Connections.attach`` passes all four today, but the port declares ``serial`` and
     ``unit`` optional, and a scripted opener that only works when they are
     supplied would be a mock that is stricter than the thing it stands in for.
     """
@@ -93,7 +93,7 @@ def test_the_dev_mock_scripts_the_hid_report_transport(
 ) -> None:
     """The firmware-4.07 override transport is scripted like the other two.
 
-    It was not a platform opener at all: ``App.attach`` built ``HidApiTransport``
+    It was not a platform opener at all: ``Connections.attach`` built ``HidApiTransport``
     itself, so a dev mock whose ordinary handshake failed retried on a REAL
     hidapi handle -- to any real 0416:5302 on the developer's desk.  The USB
     opener serves it now, so scripting USB scripts the override.

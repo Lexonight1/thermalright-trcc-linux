@@ -607,7 +607,7 @@ class MockPlatform(FakePlatform):
         *unit* is accepted and not used to pick a script: two units of one
         model are the SAME model, so they replay the same handshake.  What
         #287 needed from the mock was two Devices under two keys, which
-        ``App.attach`` now provides.  *hid_reports* (the firmware-override
+        ``Connections.attach`` now provides.  *hid_reports* (the firmware-override
         transport) replays the same scripted bulk reply.
         """
         if hid_reports and is_aura(vid, pid):

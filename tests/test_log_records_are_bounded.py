@@ -421,8 +421,8 @@ def test_snapshot_logs_its_first_values_to_the_file_then_per_frame(
         sensors.read_all()
         sensors.snapshot()
 
-    assert len(_messages(caplog, "trcc.core.ports", "snapshot:")) == 1
-    assert len(_messages(caplog, "trcc.frame.core.ports", "snapshot:")) == 2
+    assert len(_messages(caplog, "trcc.core.ports.sensors", "snapshot:")) == 1
+    assert len(_messages(caplog, "trcc.frame.core.ports.sensors", "snapshot:")) == 2
 
 
 def test_the_lhm_cpu_row_lookup_is_per_frame(

@@ -64,7 +64,7 @@ def test_reset_cycles_the_device_and_restores_its_display(tmp_path) -> None:
     app = App(MockPlatform(
         [{"type": "lcd", "vid": "0402", "pid": "3922", "fbl": 100}], tmp_path,
     ), renderer=QtRenderer())
-    app.attach(0x0402, 0x3922)
+    app.connections.attach(0x0402, 0x3922)
     assert app.dispatch(ConnectDevice(key=key)).ok
 
     theme_dir = tmp_path / "persisted"
@@ -124,8 +124,8 @@ def test_reset_reports_failure_when_the_device_does_not_come_back(
         def disconnect(self) -> None:
             self.is_connected = False
 
-    _trcc_app.devices[info.key] = _StubDevice(info)
-    monkeypatch.setattr(_trcc_app, "attach", _gone)
+    _trcc_app.connections.devices[info.key] = _StubDevice(info)
+    monkeypatch.setattr(_trcc_app.connections, "attach", _gone)
 
     result = _trcc_app.dispatch(ResetDevice(key=info.key))
 

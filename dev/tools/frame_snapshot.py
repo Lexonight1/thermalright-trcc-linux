@@ -241,7 +241,7 @@ def record() -> dict[str, dict[str, str]]:
             root = Path(tmp)
             app = App(platform=MockPlatform([spec], root), renderer=QtRenderer())
             try:
-                app.discover_and_connect()
+                app.connections.discover_and_connect()
                 for angle in _ANGLES:
                     app.settings.for_device(key).orientation = angle
                     case_root = root / f"a{angle}"

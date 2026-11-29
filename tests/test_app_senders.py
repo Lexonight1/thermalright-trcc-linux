@@ -1,7 +1,7 @@
 """App-level send-worker lifecycle (foundation incr 2).
 
 A sender is created/started on a successful ``ConnectDevice`` and dropped on
-``DisconnectDevice`` / ``close``; ``App.send`` funnels to it.  Driven through a
+``DisconnectDevice`` / ``close``; ``app.senders.send`` funnels to it.  Driven through a
 deterministic ``SyncSendScheduler`` (no threads).  See ``doc/SEND_FOUNDATION.md``.
 """
 from __future__ import annotations
@@ -94,7 +94,7 @@ def test_two_connects_at_once_never_open_the_panel_together(tmp_path: Path) -> N
     single-owner claim refused one (Linux and Windows, 2026-10-18).  Every
     connect now holds the App's connect lock.
 
-    MUTATION CHECK: drop ``with app.connecting()`` from ConnectDevice -- the
+    MUTATION CHECK: drop ``with app.connections.connecting()`` from ConnectDevice -- the
     two opens overlap."""
     import threading
 
@@ -141,8 +141,8 @@ def test_app_send_routes_to_sender(tmp_path: Path) -> None:
     try:
         app.dispatch(ConnectDevice(key=_SCSI))
         # wait=False: queued, returns True; no sender → False.
-        assert app.send(_SCSI, b"\x00\x00", wait=False) is True
-        assert app.send("ffff:ffff", b"x", wait=False) is False
+        assert app.senders.send(_SCSI, b"\x00\x00", wait=False) is True
+        assert app.senders.send("ffff:ffff", b"x", wait=False) is False
     finally:
         app.close()
 
@@ -153,7 +153,7 @@ def test_detach_joins_worker_before_transport_close(tmp_path: Path) -> None:
     app = App(MockPlatform([_SPECS[0]], tmp_path))   # the volatile Bulk panel
     try:
         assert app.dispatch(ConnectDevice(key=_BULK)).ok
-        app.send(_BULK, b"\x00" * 16, wait=True)     # cache a frame; keepalive runs
+        app.senders.send(_BULK, b"\x00" * 16, wait=True)     # cache a frame; keepalive runs
         transport = app.devices[_BULK]._transport
         time.sleep(0.05)                             # let a keepalive or two fire
         app.dispatch(DisconnectDevice(key=_BULK))     # → stop+join, then close

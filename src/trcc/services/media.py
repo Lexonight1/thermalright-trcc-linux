@@ -484,7 +484,7 @@ class MediaService:
         # A live picture covers the theme the box and the module element sit
         # on: their modules stop drawing what nothing shows.  The choices stay
         # -- the theme's background returning brings them back
-        # (``App.resume_box``, ``App.sync_element``).
+        # (``PanelDrawing.resume_box``, ``PanelDrawing.sync_element``).
         self.close_inset(device_key)
         self.close_element(device_key)
         self._live[device_key] = (kind, source)

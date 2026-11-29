@@ -155,20 +155,26 @@ def _trcc_app(fake_platform):
     return App(fake_platform)
 
 
-def test_check_for_update_with_canned_http(_trcc_app) -> None:
-    """Replace App.http via the public github_releases attribute."""
-    from trcc.adapters.repo.github_releases import GitHubReleases
+def _app_answering(fake_platform, responses: dict[str, bytes]):
+    """An App whose one fetcher -- the platform's -- serves *responses*."""
+    from trcc.app import App
+    fake_platform.http = _FakeHttp(responses)
+    return App(fake_platform)
+
+
+def test_check_for_update_with_canned_http(fake_platform) -> None:
+    """The release check asks the platform's fetcher, like every App download."""
     from trcc.core.commands import CheckForUpdate
 
     payload = b'{"tag_name": "v99.0.0", "html_url": "https://x"}'
-    _trcc_app.github_releases = GitHubReleases(http=_FakeHttp({_LATEST_URL: payload}))
-    result = _trcc_app.dispatch(CheckForUpdate())
+    app = _app_answering(fake_platform, {_LATEST_URL: payload})
+    result = app.dispatch(CheckForUpdate())
     assert result.ok is True
     assert result.update_available is True
     assert result.latest_version == "99.0.0"
 
 
-def test_check_for_update_reports_the_running_version(_trcc_app) -> None:
+def test_check_for_update_reports_the_running_version(fake_platform) -> None:
     """local_version must be the real version, never the "0.0.0" fallback.
 
     Regression: `from trcc import __version__` yields the version STRING
@@ -176,18 +182,18 @@ def test_check_for_update_reports_the_running_version(_trcc_app) -> None:
     `getattr(mod, "__version__", "0.0.0")` always fell through to "0.0.0".
     """
     import trcc
-    from trcc.adapters.repo.github_releases import GitHubReleases
     from trcc.core.commands import CheckForUpdate
 
-    _trcc_app.github_releases = GitHubReleases(
-        http=_FakeHttp({_LATEST_URL: b'{"tag_name": "v99.0.0", "html_url": "https://x"}'})
+    app = _app_answering(
+        fake_platform,
+        {_LATEST_URL: b'{"tag_name": "v99.0.0", "html_url": "https://x"}'},
     )
-    result = _trcc_app.dispatch(CheckForUpdate())
+    result = app.dispatch(CheckForUpdate())
     assert result.local_version == trcc.__version__
     assert result.local_version != "0.0.0"
 
 
-def test_check_for_update_on_newest_release_offers_nothing(_trcc_app) -> None:
+def test_check_for_update_on_newest_release_offers_nothing(fake_platform) -> None:
     """Being ON the latest release must NOT offer an update.
 
     The canned-http test above pins the remote at v99.0.0, which reports
@@ -195,25 +201,23 @@ def test_check_for_update_on_newest_release_offers_nothing(_trcc_app) -> None:
     while every user on the newest build was told to upgrade forever.
     """
     import trcc
-    from trcc.adapters.repo.github_releases import GitHubReleases
     from trcc.core.commands import CheckForUpdate
 
     payload = (
         f'{{"tag_name": "v{trcc.__version__}", "html_url": "https://x"}}'
     ).encode()
-    _trcc_app.github_releases = GitHubReleases(http=_FakeHttp({_LATEST_URL: payload}))
-    result = _trcc_app.dispatch(CheckForUpdate())
+    app = _app_answering(fake_platform, {_LATEST_URL: payload})
+    result = app.dispatch(CheckForUpdate())
     assert result.ok is True
     assert result.update_available is False
     assert result.local_version == trcc.__version__
 
 
-def test_check_for_update_network_failure(_trcc_app) -> None:
-    from trcc.adapters.repo.github_releases import GitHubReleases
+def test_check_for_update_network_failure(fake_platform) -> None:
     from trcc.core.commands import CheckForUpdate
 
-    _trcc_app.github_releases = GitHubReleases(http=_FakeHttp({}))
-    result = _trcc_app.dispatch(CheckForUpdate())
+    app = _app_answering(fake_platform, {})
+    result = app.dispatch(CheckForUpdate())
     assert result.ok is False
     assert "failed" in result.message.lower()
 

@@ -47,7 +47,7 @@ frame_log = _per_frame(__name__)
 _HANDLER_TAG = "_trcc_handler"
 # ``name`` is the module logger; ``classname`` is injected by
 # ClassContextFilter; ``funcName``/``lineno`` come free on every record.
-# Result per line: ``trcc.core.commands.device:SetBrightness.execute:208``
+# Result per line: ``trcc.core.commands.panel:SetBrightness.execute:208``
 # — so any log line (including a bare error) pins the exact class +
 # method + line that emitted it, with no per-method annotation.
 # ``[pid]``: the App and every UI write the SAME file, and without it a

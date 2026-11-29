@@ -37,6 +37,7 @@ from ..core.models import MIN_REFRESH_INTERVAL_S
 
 if TYPE_CHECKING:
     from ..app import App
+    from ..core.models import HardwareMetrics
 
 log = logging.getLogger(__name__)
 frame_log = per_frame(__name__)
@@ -58,6 +59,16 @@ class MetricsLoop:
     def __init__(self, app: App) -> None:
         log.debug("__init__: app=%s", app)
         self._app = app
+        # Latest RAW sensor sample, cached from this loop's broadcast
+        # (once per refresh_interval_s).  Per-tick consumers — RenderLed driven
+        # by the 150 ms LedAnimationLoop — read THIS instead of re-polling the
+        # sensors ~7×/s.  A per-tick re-poll resampled instantaneous readings,
+        # so the displayed metric flickered between ticks (the "sporadic
+        # metrics" bug).  Kept raw (un-personalized) so consumers apply their
+        # own temp-unit conversion exactly as a fresh read did.  ``None`` until
+        # the first broadcast — consumers fall back to a one-off read.
+        self._raw_readings: dict[str, float] | None = None
+        self._raw_snapshot: HardwareMetrics | None = None
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
         # ``_wake`` is set BOTH for stop AND for "interval changed"
@@ -226,6 +237,30 @@ class MetricsLoop:
             except Exception:
                 log.exception("MetricsLoop: poll iteration failed")
 
+    @property
+    def raw_readings(self) -> dict[str, float] | None:
+        """The last raw sample (°C, %, MHz ...) by sensor id -- None before
+        the first broadcast, when a consumer reads the sensors itself."""
+        frame_log.debug("MetricsLoop.raw_readings: %s", self._raw_readings is not None)
+        return self._raw_readings
+
+    @property
+    def raw_snapshot(self) -> HardwareMetrics | None:
+        """The last raw typed snapshot, taken with :attr:`raw_readings`."""
+        frame_log.debug("MetricsLoop.raw_snapshot: %s", self._raw_snapshot is not None)
+        return self._raw_snapshot
+
+    def remember(self, readings: dict[str, float] | None,
+                 snapshot: HardwareMetrics | None) -> None:
+        """Keep this sample as the latest -- what every per-tick consumer
+        renders from until the next broadcast.  Both halves, always: they are
+        one sample."""
+        frame_log.debug("MetricsLoop.remember: %s reading(s), snapshot=%s",
+                        None if readings is None else len(readings),
+                        snapshot is not None)
+        self._raw_readings = readings
+        self._raw_snapshot = snapshot
+
     def _publish_once(self, events: EventBus) -> None:
         """Trigger one sensor read + broadcast.
 
@@ -280,8 +315,7 @@ class MetricsLoop:
         # instead of re-polling the sensors every tick — the re-poll made the
         # LED metric flicker on instantaneous values.  Raw, not personalized:
         # those consumers do their own temp-unit conversion.
-        self._app.last_raw_readings = raw
-        self._app.last_raw_snapshot = raw_snapshot
+        self.remember(raw, raw_snapshot)
         events.publish(SensorsUpdated(
             reading_count=len(readings),
             readings=readings,

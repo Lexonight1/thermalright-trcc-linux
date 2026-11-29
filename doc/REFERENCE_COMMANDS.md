@@ -27,126 +27,13 @@ Over the socket the same call is one line of JSON:
 
 Every Command is a frozen dataclass, so its fields below *are* its keyword arguments. Results are dataclasses too, and every one carries `ok` and `message`.
 
-## Devices, display and frames
-
-### `AddOverlayElement`
-
-Add a user-edited element to a device's overlay layer.
-
-*Command* → `OverlayElementResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-| `type` | `str` | no |
-| `x` | `int` | no |
-| `y` | `int` | no |
-| `color` | `str` | no |
-| `size` | `int` | no |
-| `font` | `str` | no |
-| `bold` | `bool` | no |
-| `italic` | `bool` | no |
-| `text` | `str` | no |
-| `metric` | `str` | no |
-| `format` | `str` | no |
-| `show_unit` | `bool` | no |
-| `source` | `str` | no |
-| `ref` | `str` | no |
-| `width` | `int` | no |
-| `height` | `int` | no |
-| `element_id` | `str` | no |
-
-### `ApplyMask`
-
-Set a user-supplied mask image that overrides the active theme's mask.
-
-*Command* → `MaskApplyResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-| `path` | `Path` | yes |
-
-### `BuildPreview`
-
-Render the device's active theme and stop before the wire.
-
-*Query* → `PreviewResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-| `encode` | `Literal[, png, jpeg]` | no |
-| `sample_cols` | `int` | no |
-
-### `CaptureSourceFrame`
-
-One tick of a panel's live picture -- its screencast, its web stream or a module's visual -- onto the panel.  Dispatched by ``SourceDriver``, one per (panel, kind).
-
-*Command* → `ScreencastResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-| `kind` | `PanelSource` | yes |
-
-### `ClearInset`
-
-Panel *key* has no box any more: the module's picture stops, and the choice is forgotten.  The theme under it was never touched.
-
-*Command* → `Result`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-
-### `ClearModuleSource`
-
-Panel *key*'s background is no longer *module*'s: its source stops, the theme's own background returns, and the choice is forgotten -- so switching the module back on does not bring it back.  A theme background waiting for *module* stops waiting too.
-
-*Command* → `Result`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-| `module` | `str` | yes |
+## Devices: discover, connect and state
 
 ### `ConnectDevice`
 
 Attach + handshake with a discovered device.
 
 *Command* → `ConnectResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-
-### `CurrentFrame`
-
-The frame the device is showing RIGHT NOW — without rendering one.
-
-*Query* → `PreviewResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-
-### `DeleteOverlayElement`
-
-Remove a user-edited overlay element by id.
-
-*Command* → `OverlayElementDeleteResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-| `element_id` | `str` | yes |
-
-### `DeviceCanvas`
-
-The panel's NATIVE pixels — the size to AUTHOR an asset for.
-
-*Query* → `DeviceCanvasResult`
 
 | Field | Type | Required |
 |---|---|---|
@@ -188,22 +75,63 @@ List attached devices that match the product registry.
 
 Takes no arguments.
 
-### `EnableOverlay`
-
-Toggle the metric overlay layer for a device.
-
-*Command* → `OverlayResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-| `enabled` | `bool` | yes |
-
 ### `EnsureConnected`
 
 Bring *key* up for a wire command only if it isn't already connected.
 
 *Command* → `ConnectResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+
+### `ListDevices`
+
+Every attached device — the answer to "what is here right now?".
+
+*Query* → `DevicesListResult`
+
+Takes no arguments.
+
+### `ResetDevice`
+
+Power-cycle one device: disconnect, reconnect, put its display back.
+
+*Command* → `DisconnectResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+
+## Frames, previews and snapshots
+
+### `BuildPreview`
+
+Render the device's active theme and stop before the wire.
+
+*Query* → `PreviewResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+| `encode` | `Literal[, png, jpeg]` | no |
+| `sample_cols` | `int` | no |
+
+### `CurrentFrame`
+
+The frame the device is showing RIGHT NOW — without rendering one.
+
+*Query* → `PreviewResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+
+### `DeviceCanvas`
+
+The panel's NATIVE pixels — the size to AUTHOR an asset for.
+
+*Query* → `DeviceCanvasResult`
 
 | Field | Type | Required |
 |---|---|---|
@@ -219,52 +147,6 @@ Per-device LCD state snapshot — what settings.for_device holds.
 |---|---|---|
 | `key` | `str` | yes |
 
-### `ListDevices`
-
-Every attached device — the answer to "what is here right now?".
-
-*Query* → `DevicesListResult`
-
-Takes no arguments.
-
-### `PauseVideo`
-
-Toggle the per-device video playback pause flag.
-
-*Command* → `PauseVideoResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-| `paused` | `bool` | yes |
-
-### `PlaceModule`
-
-Put *module*'s picture in panel *key*'s layout (#328): a module element at *x*, *y*, *width* x *height* -- a third of the panel when the size is left 0.  What it draws is what the module draws on this panel now (its kind's ``snapshot``), saved so the theme carries it: a ref no one has to type.  The element then draws it, live, and a theme saved from here keeps it.
-
-*Command* → `OverlayElementResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-| `module` | `str` | no |
-| `x` | `int` | no |
-| `y` | `int` | no |
-| `width` | `int` | no |
-| `height` | `int` | no |
-
-### `PlayVideo`
-
-Decode a video into a per-device playback override.
-
-*Command* → `VideoResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-| `path` | `Path` | yes |
-| `fps` | `int` | no |
-
 ### `PreviewSize`
 
 How big a UI should draw this device's preview (#136).
@@ -274,27 +156,6 @@ How big a UI should draw this device's preview (#136).
 | Field | Type | Required |
 |---|---|---|
 | `key` | `str` | yes |
-
-### `RecentColors`
-
-*key*'s recent-colour row, newest first, padded with Silver.
-
-*Query* → `RecentColorsResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-
-### `RememberColor`
-
-Push a colour onto *key*'s recent-colour row and return the row.
-
-*Command* → `RecentColorsResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-| `color` | `tuple[int, int, int]` | yes |
 
 ### `RenderAndSend`
 
@@ -318,47 +179,6 @@ Render a DC config standalone — no active device, no theme load.
 | `output_path` | `Path` | yes |
 | `width` | `int` | no |
 | `height` | `int` | no |
-
-### `ResetDevice`
-
-Power-cycle one device: disconnect, reconnect, put its display back.
-
-*Command* → `DisconnectResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-
-### `ResolveOverlay`
-
-Ask what is on the device's screen — the read side of overlay.
-
-*Query* → `OverlayLayoutResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-
-### `ResolveThemeDirectories`
-
-Which browser directories this device's theme/mask panels point at.
-
-*Query* → `ThemeDirectoriesResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-
-### `SeekVideo`
-
-Jump the playback cursor to a specific frame.
-
-*Command* → `SeekVideoResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-| `frame` | `int` | yes |
 
 ### `SendColor`
 
@@ -395,38 +215,58 @@ Push an image file to the LCD without staging it as a theme.
 | `key` | `str` | yes |
 | `path` | `Path` | yes |
 
-### `SendScreencastFrame`
+### `SleepDevice`
 
-Encode one already-captured frame for the device and put it on the wire.
+Blank a connected panel so it goes dark on shutdown / quit (#143).
 
-*Command* → `ScreencastResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-| `frame` | `RawFrame` | yes |
-
-### `SetBackground`
-
-Apply a file as the device's persistent background override.
-
-*Command* → `BackgroundResult`
+*Command* → `SendResult`
 
 | Field | Type | Required |
 |---|---|---|
 | `key` | `str` | yes |
-| `path` | `Path` | yes |
 
-### `SetBackgroundMode`
+### `TickDisplay`
 
-Pick what fills the LCD behind overlays.
+Advance a video playback one frame, then render + send (one tick).
 
-*Command* → `BackgroundModeResult`
+*Command* → `RenderResult`
 
 | Field | Type | Required |
 |---|---|---|
 | `key` | `str` | yes |
-| `mode` | `str` | yes |
+
+## Panel settings
+
+### `RecentColors`
+
+*key*'s recent-colour row, newest first, padded with Silver.
+
+*Query* → `RecentColorsResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+
+### `RememberColor`
+
+Push a colour onto *key*'s recent-colour row and return the row.
+
+*Command* → `RecentColorsResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+| `color` | `tuple[int, int, int]` | yes |
+
+### `ResolveThemeDirectories`
+
+Which browser directories this device's theme/mask panels point at.
+
+*Query* → `ThemeDirectoriesResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
 
 ### `SetBrightness`
 
@@ -462,6 +302,219 @@ Switch game mode and/or set its CPU threshold -- the C#'s ``buttonGame`` / ``tex
 | `enabled` | `bool | None` | no |
 | `threshold` | `int | None` | no |
 
+### `SetOrientation`
+
+Set per-device rotation (0 / 90 / 180 / 270).
+
+*Command* → `OrientationResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+| `degrees` | `int` | yes |
+
+### `SetSplitMode`
+
+Set the Dynamic Island style for widescreen panels.
+
+*Command* → `SplitModeResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+| `mode` | `int` | yes |
+
+### `TickGameMode`
+
+One game-mode reading: read the row, step the hysteresis, act.
+
+*Command* → `GameModeTickResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+
+### `UploadBootAnimation`
+
+Upload a multi-frame compressed boot animation to a SCSI LCD's flash.
+
+*Command* → `BootAnimationResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+| `frame_paths` | `list[Path]` | yes |
+| `delays_ds` | `list[int]` | yes |
+
+## The background
+
+### `SetBackground`
+
+Apply a file as the device's persistent background override.
+
+*Command* → `BackgroundResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+| `path` | `Path` | yes |
+
+### `SetBackgroundMode`
+
+Pick what fills the LCD behind overlays.
+
+*Command* → `BackgroundModeResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+| `mode` | `str` | yes |
+
+### `SetMediaPlayer`
+
+Set the device's media-player source — a URI (a resource on the computer) or a URL (a resource on the web / a stream).
+
+*Command* → `MediaPlayerResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+| `uri` | `str` | yes |
+
+### `SetOverlayBackground`
+
+Set the solid color used when background_mode='color'.
+
+*Command* → `OverlayBackgroundResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+| `color` | `tuple[int, int, int]` | yes |
+
+### `ShowBackground`
+
+The background switch, as the C#'s: on draws one, off draws none.
+
+*Command* → `Result`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+| `shown` | `bool` | yes |
+
+## Video
+
+### `PauseVideo`
+
+Toggle the per-device video playback pause flag.
+
+*Command* → `PauseVideoResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+| `paused` | `bool` | yes |
+
+### `PlayVideo`
+
+Decode a video into a per-device playback override.
+
+*Command* → `VideoResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+| `path` | `Path` | yes |
+| `fps` | `int` | no |
+
+### `SeekVideo`
+
+Jump the playback cursor to a specific frame.
+
+*Command* → `SeekVideoResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+| `frame` | `int` | yes |
+
+### `StopVideo`
+
+The user's Stop: the background they chose ends -- a picture, a video, the media player or a module -- and the theme's own returns, its video playing again (``_theme_background_returns``), as the C#'s ``ClosePlayer`` does for its player.  Every UI's Stop is this one Command, so none has to send a second to bring the theme back.
+
+*Command* → `VideoResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+| `keep_override` | `bool` | no |
+
+### `ToggleVideo`
+
+Flip video playback between paused / playing — single-verb helper.
+
+*Command* → `PauseVideoResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+
+### `VideoStatus`
+
+Ask what a device's video playback is doing.  Read-only.
+
+*Query* → `VideoStatusResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+
+## Live sources: screencast, module source, inset
+
+### `CaptureSourceFrame`
+
+One tick of a panel's live picture -- its screencast, its web stream or a module's visual -- onto the panel.  Dispatched by ``SourceDriver``, one per (panel, kind).
+
+*Command* → `ScreencastResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+| `kind` | `PanelSource` | yes |
+
+### `ClearInset`
+
+Panel *key* has no box any more: the module's picture stops, and the choice is forgotten.  The theme under it was never touched.
+
+*Command* → `Result`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+
+### `ClearModuleSource`
+
+Panel *key*'s background is no longer *module*'s: its source stops, the theme's own background returns, and the choice is forgotten -- so switching the module back on does not bring it back.  A theme background waiting for *module* stops waiting too.
+
+*Command* → `Result`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+| `module` | `str` | yes |
+
+### `SendScreencastFrame`
+
+Encode one already-captured frame for the device and put it on the wire.
+
+*Command* → `ScreencastResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+| `frame` | `RawFrame` | yes |
+
 ### `SetInset`
 
 Put *module*'s picture in a box over panel *key*'s theme (#328): the theme stays -- its background, mask and metrics -- and the box sits in *corner* at *size* (``InsetCorner`` / ``InsetSize`` values), under the metrics, or over them with *over_metrics* (#335).  At ``full`` the box is the whole panel; an RGBA module frame lets the theme show through.
@@ -475,73 +528,6 @@ Put *module*'s picture in a box over panel *key*'s theme (#328): the theme stays
 | `corner` | `str` | no |
 | `size` | `str` | no |
 | `over_metrics` | `bool` | no |
-
-### `SetMaskPosition`
-
-Set the mask offset within the canvas, or pass None to reset to (0, 0).
-
-*Command* → `MaskPositionResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-| `x` | `int | None` | yes |
-| `y` | `int | None` | yes |
-
-### `SetMaskVisible`
-
-Toggle the mask overlay visibility for a device.
-
-*Command* → `MaskVisibilityResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-| `visible` | `bool` | yes |
-
-### `SetMediaPlayer`
-
-Set the device's media-player source — a URI (a resource on the computer) or a URL (a resource on the web / a stream).
-
-*Command* → `MediaPlayerResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-| `uri` | `str` | yes |
-
-### `SetOrientation`
-
-Set per-device rotation (0 / 90 / 180 / 270).
-
-*Command* → `OrientationResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-| `degrees` | `int` | yes |
-
-### `SetOverlayBackground`
-
-Set the solid color used when background_mode='color'.
-
-*Command* → `OverlayBackgroundResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-| `color` | `tuple[int, int, int]` | yes |
-
-### `SetOverlayConfig`
-
-Replace the user-overlay layer wholesale.
-
-*Command* → `OverlayConfigResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-| `elements` | `tuple[dict, Ellipsis]` | no |
 
 ### `SetScreencastRegion`
 
@@ -557,38 +543,6 @@ Set the device's screencast region -- and its hide-border flag.
 | `w` | `int` | yes |
 | `h` | `int` | yes |
 | `hide_border` | `bool | None` | no |
-
-### `SetSplitMode`
-
-Set the Dynamic Island style for widescreen panels.
-
-*Command* → `SplitModeResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-| `mode` | `int` | yes |
-
-### `ShowBackground`
-
-The background switch, as the C#'s: on draws one, off draws none.
-
-*Command* → `Result`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-| `shown` | `bool` | yes |
-
-### `SleepDevice`
-
-Blank a connected panel so it goes dark on shutdown / quit (#143).
-
-*Command* → `SendResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
 
 ### `StartScreencast`
 
@@ -615,46 +569,126 @@ End the screen-capture session for a device.
 |---|---|---|
 | `key` | `str` | yes |
 
-### `StopVideo`
+## Overlay, masks and elements
 
-The user's Stop: the background they chose ends -- a picture, a video, the media player or a module -- and the theme's own returns, its video playing again (``_theme_background_returns``), as the C#'s ``ClosePlayer`` does for its player.  Every UI's Stop is this one Command, so none has to send a second to bring the theme back.
+### `AddOverlayElement`
 
-*Command* → `VideoResult`
+Add a user-edited element to a device's overlay layer.
 
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-| `keep_override` | `bool` | no |
-
-### `TickDisplay`
-
-Advance a video playback one frame, then render + send (one tick).
-
-*Command* → `RenderResult`
+*Command* → `OverlayElementResult`
 
 | Field | Type | Required |
 |---|---|---|
 | `key` | `str` | yes |
+| `type` | `str` | no |
+| `x` | `int` | no |
+| `y` | `int` | no |
+| `color` | `str` | no |
+| `size` | `int` | no |
+| `font` | `str` | no |
+| `bold` | `bool` | no |
+| `italic` | `bool` | no |
+| `text` | `str` | no |
+| `metric` | `str` | no |
+| `format` | `str` | no |
+| `show_unit` | `bool` | no |
+| `source` | `str` | no |
+| `ref` | `str` | no |
+| `width` | `int` | no |
+| `height` | `int` | no |
+| `element_id` | `str` | no |
 
-### `TickGameMode`
+### `ApplyMask`
 
-One game-mode reading: read the row, step the hysteresis, act.
+Set a user-supplied mask image that overrides the active theme's mask.
 
-*Command* → `GameModeTickResult`
+*Command* → `MaskApplyResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+| `path` | `Path` | yes |
+
+### `DeleteOverlayElement`
+
+Remove a user-edited overlay element by id.
+
+*Command* → `OverlayElementDeleteResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+| `element_id` | `str` | yes |
+
+### `EnableOverlay`
+
+Toggle the metric overlay layer for a device.
+
+*Command* → `OverlayResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+| `enabled` | `bool` | yes |
+
+### `PlaceModule`
+
+Put *module*'s picture in panel *key*'s layout (#328): a module element at *x*, *y*, *width* x *height* -- a third of the panel when the size is left 0.  What it draws is what the module draws on this panel now (its kind's ``snapshot``), saved so the theme carries it: a ref no one has to type.  The element then draws it, live, and a theme saved from here keeps it.
+
+*Command* → `OverlayElementResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+| `module` | `str` | no |
+| `x` | `int` | no |
+| `y` | `int` | no |
+| `width` | `int` | no |
+| `height` | `int` | no |
+
+### `ResolveOverlay`
+
+Ask what is on the device's screen — the read side of overlay.
+
+*Query* → `OverlayLayoutResult`
 
 | Field | Type | Required |
 |---|---|---|
 | `key` | `str` | yes |
 
-### `ToggleVideo`
+### `SetMaskPosition`
 
-Flip video playback between paused / playing — single-verb helper.
+Set the mask offset within the canvas, or pass None to reset to (0, 0).
 
-*Command* → `PauseVideoResult`
+*Command* → `MaskPositionResult`
 
 | Field | Type | Required |
 |---|---|---|
 | `key` | `str` | yes |
+| `x` | `int | None` | yes |
+| `y` | `int | None` | yes |
+
+### `SetMaskVisible`
+
+Toggle the mask overlay visibility for a device.
+
+*Command* → `MaskVisibilityResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+| `visible` | `bool` | yes |
+
+### `SetOverlayConfig`
+
+Replace the user-overlay layer wholesale.
+
+*Command* → `OverlayConfigResult`
+
+| Field | Type | Required |
+|---|---|---|
+| `key` | `str` | yes |
+| `elements` | `tuple[dict, Ellipsis]` | no |
 
 ### `UpdateOverlayElement`
 
@@ -681,28 +715,6 @@ Mutate fields on an existing user-edited overlay element.
 | `ref` | `str | None` | no |
 | `width` | `int | None` | no |
 | `height` | `int | None` | no |
-
-### `UploadBootAnimation`
-
-Upload a multi-frame compressed boot animation to a SCSI LCD's flash.
-
-*Command* → `BootAnimationResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
-| `frame_paths` | `list[Path]` | yes |
-| `delays_ds` | `list[int]` | yes |
-
-### `VideoStatus`
-
-Ask what a device's video playback is doing.  Read-only.
-
-*Query* → `VideoStatusResult`
-
-| Field | Type | Required |
-|---|---|---|
-| `key` | `str` | yes |
 
 ## Themes, masks and media
 

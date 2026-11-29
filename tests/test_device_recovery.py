@@ -252,7 +252,7 @@ def test_attach_gives_the_device_the_platforms_permission_hint(
 ) -> None:
     """The OS-specific EACCES hint reaches the warning a user actually reads.
 
-    ``App.attach`` injects it (``set_permission_hint``), and MEASURED
+    ``Connections.attach`` injects it (``set_permission_hint``), and MEASURED
     2026-09-10 by deleting that line and running the whole suite: **4830
     passed**.  Every device would have silently fallen back to the generic
     "ensure you have permission to access USB devices" — dropping the one
@@ -269,7 +269,7 @@ def test_attach_gives_the_device_the_platforms_permission_hint(
     from trcc.app import App
 
     platform = MockPlatform([{"vid": "0416", "pid": "8001"}], tmp_path)
-    device = App(platform).attach(0x0416, 0x8001)
+    device = App(platform).connections.attach(0x0416, 0x8001)
 
     with caplog.at_level(_logging.WARNING, logger="trcc.core.device_recovery"):
         device._recovery.note_error(

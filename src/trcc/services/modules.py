@@ -40,6 +40,8 @@ from ..core.models import (
 from ..core.ports import (
     BackgroundKind,
     BackgroundPort,
+    DrawingServices,
+    FeedServices,
     FilesPort,
     FrameSource,
     FramesPort,
@@ -58,6 +60,7 @@ from ..core.ports import (
     PasswordPort,
     RamAccess,
     ReadingsPort,
+    ResourceServices,
     RgbHardware,
     SettingsPort,
     SmBus,
@@ -111,7 +114,7 @@ class ModuleSpec:
 
 
 class _Panels(PanelsPort):
-    def __init__(self, services: ModuleServices, module: str) -> None:
+    def __init__(self, services: DrawingServices, module: str) -> None:
         log.debug("_Panels.__init__: %s", module)
         self._services, self._module = services, module
 
@@ -125,7 +128,7 @@ class _Panels(PanelsPort):
 
 
 class _Background(BackgroundPort):
-    def __init__(self, services: ModuleServices, module: str) -> None:
+    def __init__(self, services: DrawingServices, module: str) -> None:
         log.debug("_Background.__init__: %s", module)
         self._services, self._module = services, module
 
@@ -147,7 +150,7 @@ class _Background(BackgroundPort):
 
 
 class _Settings(SettingsPort):
-    def __init__(self, services: ModuleServices, module: str) -> None:
+    def __init__(self, services: ResourceServices, module: str) -> None:
         log.debug("_Settings.__init__: %s", module)
         self._services, self._module = services, module
 
@@ -183,7 +186,7 @@ class _Themes(ThemesPort):
 
 
 class _Sound(SoundPort):
-    def __init__(self, services: ModuleServices) -> None:
+    def __init__(self, services: ResourceServices) -> None:
         log.debug("_Sound.__init__")
         self._services = services
 
@@ -201,7 +204,7 @@ class _Sound(SoundPort):
 
 
 class _Gpu(GpuPort):
-    def __init__(self, services: ModuleServices) -> None:
+    def __init__(self, services: ResourceServices) -> None:
         log.debug("_Gpu.__init__")
         self._services = services
 
@@ -215,7 +218,7 @@ class _Gpu(GpuPort):
 
 
 class _Files(FilesPort):
-    def __init__(self, services: ModuleServices) -> None:
+    def __init__(self, services: ResourceServices) -> None:
         log.debug("_Files.__init__")
         self._services = services
 
@@ -247,7 +250,7 @@ class _Frames(FramesPort):
 
 
 class _Readings(ReadingsPort):
-    def __init__(self, services: ModuleServices) -> None:
+    def __init__(self, services: FeedServices) -> None:
         log.debug("_Readings.__init__")
         self._services = services
 
@@ -259,7 +262,7 @@ class _Readings(ReadingsPort):
 class _Metrics(MetricsPort):
     """The readings a module adds -- only those its manifest declares."""
 
-    def __init__(self, services: ModuleServices, manifest: ModuleManifest) -> None:
+    def __init__(self, services: FeedServices, manifest: ModuleManifest) -> None:
         log.debug("_Metrics.__init__: %s %s", manifest.key,
                   [m.name for m in manifest.metrics])
         self._services, self._module = services, manifest.key
@@ -278,7 +281,7 @@ class _Hardware(HardwarePort):
     """Lighting hardware -- never one of TRCC's own panels, which the App
     drives: a module opening one would be a second writer on its wire."""
 
-    def __init__(self, services: ModuleServices, manifest: ModuleManifest) -> None:
+    def __init__(self, services: ResourceServices, manifest: ModuleManifest) -> None:
         log.debug("_Hardware.__init__: %s", manifest.key)
         self._services, self._manifest = services, manifest
 
@@ -307,7 +310,7 @@ class _Hardware(HardwarePort):
 
 
 class _Password(PasswordPort):
-    def __init__(self, services: ModuleServices) -> None:
+    def __init__(self, services: ResourceServices) -> None:
         log.debug("_Password.__init__")
         self._services = services
 
@@ -320,7 +323,7 @@ class _Lights(LightsPort):
     """The ``lights`` capability: a module's live colours on the coolers --
     the source it added is taken back at :meth:`release`."""
 
-    def __init__(self, services: ModuleServices, key: str) -> None:
+    def __init__(self, services: FeedServices, key: str) -> None:
         log.debug("_Lights.__init__: %s", key)
         self._services, self._key = services, key
         self._added = False
@@ -348,7 +351,7 @@ class _Network(NetworkPort):
     """Fetches only from the sites *manifest* names: https, the default
     port, no user in the URL -- asked again of every redirect."""
 
-    def __init__(self, services: ModuleServices, manifest: ModuleManifest) -> None:
+    def __init__(self, services: ResourceServices, manifest: ModuleManifest) -> None:
         log.debug("_Network.__init__: %s %s", manifest.key, manifest.network_hosts)
         self._services, self._manifest = services, manifest
         self._hosts = frozenset(manifest.network_hosts)
@@ -390,49 +393,49 @@ class ModuleScope(ModuleHost):
         self._kinds: list[str] = []
         self._watchers: list[Callable[[PanelPicture], None]] = []
         self._ports: dict[str, Any] = {
-            "panels": _Panels(services, self._key),
-            "background": _Background(services, self._key),
-            "settings": _Settings(services, self._key),
+            "panels": _Panels(services.drawing, self._key),
+            "background": _Background(services.drawing, self._key),
+            "settings": _Settings(services.resources, self._key),
             "themes": _Themes(self),
-            "sound": _Sound(services),
-            "gpu": _Gpu(services),
-            "files": _Files(services),
+            "sound": _Sound(services.resources),
+            "gpu": _Gpu(services.resources),
+            "files": _Files(services.resources),
             "frames": _Frames(self),
-            "readings": _Readings(services),
-            "metrics": _Metrics(services, manifest),
-            "hardware": _Hardware(services, manifest),
-            "password": _Password(services),
-            "network": _Network(services, manifest),
-            "lights": _Lights(services, self._key),
+            "readings": _Readings(services.feeds),
+            "metrics": _Metrics(services.feeds, manifest),
+            "hardware": _Hardware(services.resources, manifest),
+            "password": _Password(services.resources),
+            "network": _Network(services.resources, manifest),
+            "lights": _Lights(services.feeds, self._key),
         }
 
     def publish(self, event: Any) -> None:
         sink = sink_for(type(event).LOG_LEVEL, log, frame_log)
         sink.debug("ModuleScope.publish: %s %s", self._key, type(event).__name__)
-        self._services.publish(event)
+        self._services.feeds.publish(event)
 
     def subscribe(self, event_type: Any, handler: Any) -> None:
         self._need("events")
         log.info("ModuleScope.subscribe: %s hears %s", self._key,
                  event_type.__name__)
-        self._services.subscribe(event_type, handler)
+        self._services.feeds.subscribe(event_type, handler)
         self._subscriptions.append((event_type, handler))
 
     def unsubscribe(self, event_type: Any, handler: Any) -> None:
         log.info("ModuleScope.unsubscribe: %s %s", self._key, event_type.__name__)
-        self._services.unsubscribe(event_type, handler)
+        self._services.feeds.unsubscribe(event_type, handler)
         if (event_type, handler) in self._subscriptions:
             self._subscriptions.remove((event_type, handler))
 
     def _watch(self, handler: Callable[[PanelPicture], None]) -> None:
         """A frame watcher the module holds -- taken back on switch-off."""
         log.info("ModuleScope._watch: %s", self._key)
-        self._services.watch_frames(handler)
+        self._services.feeds.watch_frames(handler)
         self._watchers.append(handler)
 
     def _unwatch(self, handler: Callable[[PanelPicture], None]) -> None:
         log.info("ModuleScope._unwatch: %s", self._key)
-        self._services.unwatch_frames(handler)
+        self._services.feeds.unwatch_frames(handler)
         if handler in self._watchers:
             self._watchers.remove(handler)
 
@@ -449,13 +452,13 @@ class ModuleScope(ModuleHost):
                 f"{self._manifest.title} draws {kind.prefix!r} backgrounds "
                 "without declaring them in its module.json")
         log.info("ModuleScope._add_kind: %s %s", self._key, kind.prefix)
-        self._services.add_background_kind(self._key, kind)
+        self._services.drawing.add_background_kind(self._key, kind)
         self._kinds.append(kind.prefix)
 
     def resumed(self) -> None:
         """The module has started: its panels draw again."""
         log.info("ModuleScope.resumed: %s", self._key)
-        self._services.resume_backgrounds(self._key)
+        self._services.drawing.resume_backgrounds(self._key)
 
     def release(self, end_sources: bool = True) -> None:
         """Take back everything the module still holds.  *end_sources*: stop
@@ -465,22 +468,22 @@ class ModuleScope(ModuleHost):
                  "kinds %s", self._key, len(self._subscriptions),
                  len(self._watchers), self._kinds)
         for event_type, handler in reversed(self._subscriptions):
-            self._services.unsubscribe(event_type, handler)
+            self._services.feeds.unsubscribe(event_type, handler)
         self._subscriptions.clear()
         for watcher in reversed(self._watchers):
-            self._services.unwatch_frames(watcher)
+            self._services.feeds.unwatch_frames(watcher)
         self._watchers.clear()
         for prefix in self._kinds:
-            self._services.remove_background_kind(prefix)
+            self._services.drawing.remove_background_kind(prefix)
         self._kinds.clear()
         self._ports["lights"].release()
         if "metrics" in self._manifest.capabilities:
-            self._services.withdraw_metrics(self._key)
+            self._services.feeds.withdraw_metrics(self._key)
         if end_sources:
-            for key in self._services.panel_keys():
-                if (self._services.draws(self._key, key)
-                        and self._services.source(key, module=self._key) is not None):
-                    self._services.end_source(key, keep_choice=True, module=self._key)
+            for key in self._services.drawing.panel_keys():
+                if (self._services.drawing.draws(self._key, key)
+                        and self._services.drawing.source(key, module=self._key) is not None):
+                    self._services.drawing.end_source(key, keep_choice=True, module=self._key)
 
     def _need(self, capability: str) -> None:
         """Refuse a capability the manifest does not declare."""

@@ -307,19 +307,19 @@ def test_the_scan_cache_no_longer_overwrites_itself(tmp_path) -> None:
     made twins share a key again, nothing else in the suite would notice.
     """
     app = _twin_app(tmp_path)
-    app.remember_scan(_twins())
-    assert len(app._scanned) == 2
+    app.connections.remember_scan(_twins())
+    assert len(app.connections._scanned) == 2
 
 
 def test_two_identical_units_become_two_devices(tmp_path) -> None:
     """THE fix for #287's "in use by another process", at the object level."""
     app = _twin_app(tmp_path)
     for info in _twins():
-        app.attach(info.vid, info.pid, unit=info.unit)
+        app.connections.attach(info.vid, info.pid, unit=info.unit)
 
     assert sorted(app.devices) == ["87ad:70db@1-11", "87ad:70db@1-13"]
-    left = app.get("87ad:70db@1-13")
-    right = app.get("87ad:70db@1-11")
+    left = app.connections.get("87ad:70db@1-13")
+    right = app.connections.get("87ad:70db@1-11")
     assert left is not right
 
 
@@ -339,7 +339,7 @@ def test_one_device_still_attaches_under_the_plain_key(tmp_path) -> None:
                                     tmp_path),
               send_scheduler=SyncSendScheduler(),
               renderer=_CliRenderer())
-    app.attach(0x0402, 0x3922)
+    app.connections.attach(0x0402, 0x3922)
     assert list(app.devices) == ["0402:3922"]
 
 
@@ -353,7 +353,7 @@ def test_device_key_mirrors_DeviceInfo_key(tmp_path) -> None:
     """
     app = _twin_app(tmp_path)
     for info in _twins():
-        device = app.attach(info.vid, info.pid, unit=info.unit)
+        device = app.connections.attach(info.vid, info.pid, unit=info.unit)
         assert device.key == info.key
 
 
@@ -458,7 +458,7 @@ def test_open_transport_passes_the_unit_to_its_opener(tmp_path) -> None:
 
 
 def test_attach_threads_the_unit_all_the_way_to_the_transport(tmp_path) -> None:
-    """THE joined-up test: ``App.attach(unit=…)`` reaches ``open_transport``.
+    """THE joined-up test: ``Connections.attach(unit=…)`` reaches ``open_transport``.
 
     Every layer below is unit-tested on its own and none would notice the
     layer above it dropping the keyword.
@@ -472,7 +472,7 @@ def test_attach_threads_the_unit_all_the_way_to_the_transport(tmp_path) -> None:
         return real(wire, vid, pid, serial)
 
     app.platform.open_transport = spy
-    app.attach(0x87AD, 0x70DB, unit="1-11")
+    app.connections.attach(0x87AD, 0x70DB, unit="1-11")
     assert seen.get("unit") == "1-11"
 
 
@@ -564,7 +564,7 @@ def test_coldplug_connects_each_twin_on_its_own_unit(tmp_path) -> None:
     app = _twin_app(tmp_path)
     opened = _opened_units(app)
 
-    app.discover_and_connect()
+    app.connections.discover_and_connect()
 
     assert sorted(app.devices) == ["87ad:70db@1-1", "87ad:70db@1-2"]
     assert all(d.is_connected for d in app.devices.values())
@@ -584,7 +584,7 @@ def test_coldplug_keeps_the_plain_key_for_a_single_cooler(tmp_path) -> None:
                                       "resolution": "480x480"}], tmp_path),
               send_scheduler=SyncSendScheduler(),
               renderer=_CliRenderer())
-    app.discover_and_connect()
+    app.connections.discover_and_connect()
     assert list(app.devices) == ["87ad:70db"]
 
 
@@ -615,9 +615,9 @@ def test_a_twin_resolves_its_quirks_from_its_own_scan_entry(tmp_path) -> None:
     app = App(platform=MockPlatform([dict(spec), dict(spec)], tmp_path),
               send_scheduler=SyncSendScheduler(),
               renderer=_CliRenderer())
-    app.remember_scan(app.platform.scan_devices())
+    app.connections.remember_scan(app.platform.scan_devices())
 
-    assert app._quirks_for(0x0416, 0x5302, "1-2") == quirks_for(0x0416, 0x5302, 0x0407)
+    assert app.connections._quirks_for(0x0416, 0x5302, "1-2") == quirks_for(0x0416, 0x5302, 0x0407)
     assert quirks_for(0x0416, 0x5302, 0x0407) != quirks_for(0x0416, 0x5302, 0)
 
 
@@ -791,7 +791,7 @@ def _connected(app) -> list[str]:
 def test_a_second_twin_arriving_rekeys_the_first_and_connects_both(tmp_path) -> None:
     app = _twin_app(tmp_path)
     _plug(app, 1)
-    app.discover_and_connect()
+    app.connections.discover_and_connect()
     assert _connected(app) == ["87ad:70db"]
 
     _plug(app, 2)
@@ -801,7 +801,7 @@ def test_a_second_twin_arriving_rekeys_the_first_and_connects_both(tmp_path) -> 
 
 def test_one_twin_leaving_leaves_the_survivor_connected(tmp_path) -> None:
     app = _twin_app(tmp_path)
-    app.discover_and_connect()
+    app.connections.discover_and_connect()
     assert _connected(app) == _TWIN_KEYS
 
     _plug(app, 1)
@@ -813,7 +813,7 @@ def test_a_single_cooler_unplug_and_replug_is_unchanged(tmp_path) -> None:
     """#246 / #254: release on unplug, reconnect on replug — no twin involved."""
     app = _twin_app(tmp_path)
     _plug(app, 1)
-    app.discover_and_connect()
+    app.connections.discover_and_connect()
 
     _plug(app, 0)
     _hotplug(app, "detach")
@@ -854,20 +854,20 @@ def test_a_twin_that_leaves_is_not_waited_for(tmp_path) -> None:
     """The survivor is re-keyed to the plain vid:pid, so the leaver's unit key
     is gone for good -- retrying it would fail once a minute forever.
 
-    MUTATION CHECK: drop the watcher sweep from ``App._reconcile`` and the
+    MUTATION CHECK: drop the watcher sweep from ``Connections._reconcile`` and the
     gone unit's watcher stays armed.
     """
     app = _twin_app(tmp_path)
-    app.discover_and_connect()
+    app.connections.discover_and_connect()
     assert _connected(app) == _TWIN_KEYS
     gone = _TWIN_KEYS[1]
-    app.watch_for_return(gone)                 # it was lost before it left
-    assert app._watchers[gone].armed
+    app.connections.watch_for_return(gone)                 # it was lost before it left
+    assert app.connections._watchers[gone].armed
 
     _plug(app, 1)
     _hotplug(app, "detach")
 
-    assert not app._watchers[gone].armed
+    assert not app.connections._watchers[gone].armed
     assert _connected(app) == ["87ad:70db"]
 
 
@@ -882,7 +882,7 @@ def _released_then_restarted(tmp_path):
     from trcc.core.commands import DisconnectDevice
 
     first = _twin_app(tmp_path)
-    first.discover_and_connect()
+    first.connections.discover_and_connect()
     assert first.dispatch(DisconnectDevice(key=_NEWS)).ok
     first.close()
     app = _twin_app(tmp_path)
@@ -891,10 +891,10 @@ def _released_then_restarted(tmp_path):
 
 def test_a_released_twin_is_left_alone_after_a_restart(tmp_path) -> None:
     """#317: ``trcc serve`` kept grabbing the panel another program drives.
-    MUTATION CHECK: drop the ``released`` gate in ``App.connect_unit``."""
+    MUTATION CHECK: drop the ``released`` gate in ``Connections.connect_unit``."""
     app, opened = _released_then_restarted(tmp_path)
 
-    app.discover_and_connect()
+    app.connections.discover_and_connect()
 
     assert (sorted(app.devices), opened) == (["87ad:70db@1-1"], ["1-1"])
 
@@ -903,9 +903,9 @@ def test_neither_a_hotplug_nor_a_command_takes_it_back(tmp_path) -> None:
     from trcc.core.commands import SendColor
 
     app, opened = _released_then_restarted(tmp_path)
-    app.discover_and_connect()
+    app.connections.discover_and_connect()
 
-    app._reconcile(0x87AD, 0x70DB, fallback="")            # a hotplug add
+    app.connections._reconcile(0x87AD, 0x70DB, fallback="")            # a hotplug add
     sent = app.dispatch(SendColor(key=_NEWS, r=255, g=0, b=0))
 
     assert (sent.ok, _NEWS in app.devices, opened) == (False, False, ["1-1"])
@@ -921,5 +921,5 @@ def test_connect_takes_it_back_for_good(tmp_path) -> None:
     app.close()
 
     again = _twin_app(tmp_path)
-    again.discover_and_connect()
+    again.connections.discover_and_connect()
     assert sorted(again.devices) == ["87ad:70db@1-1", _NEWS]

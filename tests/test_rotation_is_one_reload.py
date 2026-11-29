@@ -1,6 +1,6 @@
 """One rotation gesture is one theme reload, whichever face drives it.
 
-``SetOrientation`` publishes ``OrientationChanged``; ``App._on_orientation_changed``
+``SetOrientation`` publishes ``OrientationChanged``; ``OrientationReload.on_orientation_changed``
 handles it by re-rooting the active theme -- plus the cloud background and the
 mask -- into the new orientation's catalog, through the device's own artwork
 library, with ``reset_overrides=False``.  Publication is synchronous, so that has
@@ -91,7 +91,7 @@ def rotatable(tmp_path: Path) -> App:
     tree" -- the two answers a rotation must never confuse.
     """
     app = App(MockPlatform([_SPEC], tmp_path), renderer=QtRenderer())
-    app.attach(_VID, _PID)
+    app.connections.attach(_VID, _PID)
     assert app.dispatch(ConnectDevice(key=_KEY)).ok
     paths = app.platform.paths()
 

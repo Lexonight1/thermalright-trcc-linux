@@ -100,7 +100,7 @@ def app(tmp_path: Path) -> App:
                             {"vid": "0402", "pid": "3922", "fbl": 100}],
                            tmp_path / "root"))
     for vid, pid in ((0x0416, 0x8001), (0x0402, 0x3922)):
-        app.attach(vid, pid)
+        app.connections.attach(vid, pid)
     return app
 
 

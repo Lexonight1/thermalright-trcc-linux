@@ -969,7 +969,7 @@ def tick(key: str, request: Request) -> RenderResult:
 
     It no longer restores the saved theme on every poll (#239's self-prime).
     The API runs a session now, like every UI, and the session primes a panel
-    when it connects (``App._prime``) — once, where a failing restore used to
+    when it connects (``PanelPrime.prime``) — once, where a failing restore used to
     cost 22 log records per POLL.  A push still holds the panel between ticks.
     """
     frame_log.debug("api POST /devices/{key}/display/tick: key=%s", key)

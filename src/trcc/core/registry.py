@@ -203,7 +203,7 @@ def find_product(vid: int, pid: int) -> ProductInfo | None:
 def names_a_product(key: str) -> bool:
     """Whether *key* is a device key whose vid:pid is a product TRCC drives.
 
-    The one answer to "is this a device?".  ``App.attach`` refused an unknown
+    The one answer to "is this a device?".  ``Connections.attach`` refused an unknown
     vid:pid while Settings checked only the key's shape, so ``dead:beef``
     typed into any UI got a brightness, an overlay and a theme saved for a
     device that cannot exist -- and ``ok`` back from 34 Commands (2026-11-13).

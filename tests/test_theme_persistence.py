@@ -89,7 +89,7 @@ def app(tmp_home: Path) -> App:
     """
     from trcc.adapters.render.qt import QtRenderer
 
-    a = App(platform=FakePlatform(tmp_home))
+    a = App(platform=FakePlatform(tmp_home), audio=FakeMic())
     a.set_renderer(QtRenderer())
     return a
 
@@ -1433,7 +1433,6 @@ def test_save_then_reload_resolves_library_assets_not_source(
 
 def test_save_theme_references_screencast_region(
     app: App, tmp_home: Path, user_theme_dir: Path,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """An active screencast region is stored in the user screencast library and
     referenced by URI in the saved theme's config; the ref resolves back to the
@@ -1444,8 +1443,7 @@ def test_save_theme_references_screencast_region(
     app.active_themes[_TEST_DEVICE_KEY] = FileContentStore().load(source)
     app.settings.set_screencast_region(_TEST_DEVICE_KEY, (100, 50, 640, 480, True))
     # SaveTheme connects the device and reloads the saved theme, which resumes
-    # its screencast -- audio on.  The real microphone would outlive the test.
-    monkeypatch.setattr(app, "audio", FakeMic())
+    # its screencast -- audio on: this file's App carries a fake microphone.
 
     assert app.dispatch(SaveTheme(key=_TEST_DEVICE_KEY, name="cast")).ok
     saved = user_theme_dir / "cast"
@@ -2908,8 +2906,8 @@ def panel(tmp_path: Path) -> tuple[App, list[bytes]]:
         ]}), encoding="utf-8")
     assert app.dispatch(LoadTheme(key=_TEST_DEVICE_KEY, path=theme)).ok
     sent: list[bytes] = []
-    send = app.send
-    app.send = lambda key, payload, **kw: (
+    send = app.senders.send
+    app.senders.send = lambda key, payload, **kw: (
         sent.append(bytes(payload)), send(key, payload, **kw))[1]
     return app, sent
 

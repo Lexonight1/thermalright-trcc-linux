@@ -107,7 +107,7 @@ class LedAnimationLoop:
             rotating = s.zone_sync and not is_select_all(
                 handshake.style if handshake is not None else None)
             # Live colours a module receives move as fast as they are sent.
-            live = self._app.live_led_colors(key, 1) is not None
+            live = self._app.feeds.live_led_colors(key, 1) is not None
             if (
                 s.mode in _ANIMATED_MODES
                 or zone_animating

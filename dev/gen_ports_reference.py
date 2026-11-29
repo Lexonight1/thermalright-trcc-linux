@@ -5,7 +5,7 @@ Same source of truth, and the same reason, as ``dev/gen_cli_reference.py``:
 the hand-written table drifted. CLAUDE.md's "Other ABCs" table listed **four**
 ports when the tree has **28**, and two of those four pointed at files that no
 longer contain them — ``UsbTransport`` in ``adapters/device/hid.py`` (the class
-does not exist; it is ``BulkTransport`` / ``ScsiTransport`` in ``core/ports.py``)
+does not exist; it is ``BulkTransport`` / ``ScsiTransport`` in ``core/ports/transports.py``)
 and ``SegmentDisplay`` in ``adapters/device/led_segment.py`` (it moved to
 ``services/``).
 

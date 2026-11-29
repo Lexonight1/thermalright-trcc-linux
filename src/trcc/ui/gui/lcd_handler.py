@@ -337,7 +337,7 @@ class LCDHandler(BaseHandler):
         log.info("_on_data_ready")
         self.log.info("_on_data_ready: refreshing dirs and theme lists")
         self._update_theme_directories(force=True)
-        # The session primed this panel as the data landed (``App._prime``
+        # The session primed this panel as the data landed (``PanelPrime.prime``
         # runs before any UI hears DataInstalled), so there is now a theme to
         # show.  Only the active handler may write the shared preview.
         self.log.info("_on_data_ready: done, active=%s", self._pm.ui_active)
@@ -462,7 +462,7 @@ class LCDHandler(BaseHandler):
 
         The cached current frame (``rebuild_preview``) plus the overlay editor
         showing what the App holds for the panel.  Loading the saved theme is the
-        session's job (``App._prime``, on connect and when data lands), for
+        session's job (``PanelPrime.prime``, on connect and when data lands), for
         every UI: it used to be done here on first connect, and before that by
         a gui-only first-install auto-load, while qtgui and the API each had
         their own copy.  Re-loading here also ran LoadTheme → StopVideo, which
@@ -949,7 +949,7 @@ class LCDHandler(BaseHandler):
         """Catch this View up with the theme the CORE just re-rooted.
 
         ``SetOrientation`` publishes ``OrientationChanged``, which
-        ``App._on_orientation_changed`` handles by reloading the active theme
+        ``OrientationReload.on_orientation_changed`` handles by reloading the active theme
         — plus the cloud background and the mask — from the new orientation's
         catalog, each through the device's own artwork library.  Publication is
         synchronous, so it has already run by the time ``set_rotation``

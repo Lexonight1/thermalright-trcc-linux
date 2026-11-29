@@ -54,6 +54,7 @@ from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, NoReturn, Optional, Tuple
 
+import numpy as np
 import pytest
 
 from trcc.core.models import (
@@ -82,6 +83,7 @@ from trcc.core.ports import (
     Transport,
     WriteBuffer,
 )
+from trcc.services.audio import AudioCapture
 
 # ── Transport fakes ──────────────────────────────────────────────────
 
@@ -352,7 +354,7 @@ class FakeScreenCapture(ScreenCapture):
         )
 
 
-class FakeMic:
+class FakeMic(AudioCapture):
     """``App.audio`` without PortAudio — counts the lifecycle calls.
 
     **Not a convenience.**  The real :class:`~trcc.services.audio.AudioCapture`
@@ -361,9 +363,8 @@ class FakeMic:
     leaves that stream open for the rest of the session.  Measured
     2026-09-23: one such test killed an xdist worker with ``Fatal Python
     error: Illegal instruction``, and the test that DIED was a different one
-    each run — whichever happened to follow it.  Assign this over
-    ``app.audio`` (a plain attribute, ``app.py:216``) in any test that turns
-    screencast audio on.
+    each run — whichever happened to follow it.  Pass it as ``App(audio=...)``
+    in any test that turns screencast audio on.
 
     The counts are the point: a fake that never stops still reads
     ``running=True``, so only ``starts``/``stops`` can prove that nothing
@@ -371,21 +372,22 @@ class FakeMic:
     """
 
     def __init__(self) -> None:
-        self.running = False
+        super().__init__()
         self.starts = 0
         self.stops = 0
 
-    def start(self) -> bool:
-        self.running = True
+    def start(self, device: int | None = None, samplerate: int = 44100,
+              blocksize: int = 1024) -> bool:
+        self._running = True
         self.starts += 1
         return True
 
     def stop(self) -> None:
-        self.running = False
+        self._running = False
         self.stops += 1
 
-    def get_spectrum(self) -> tuple[float, ...]:
-        return (0.0, 0.5, 1.0, 0.5)
+    def get_spectrum(self) -> np.ndarray:
+        return np.array((0.0, 0.5, 1.0, 0.5), dtype=np.float32)
 
 
 def register_shipped_modules() -> None:
@@ -430,12 +432,16 @@ class FakePlatform(Platform):
         return stand_in(cls)
 
     def http_fetcher(self) -> HttpFetcher:
-        """Offline: a test reaches the network only through a fetcher it
-        injects itself."""
-        from trcc.adapters.repo.http import OfflineHttpFetcher
-        return OfflineHttpFetcher()
+        """Offline unless the test sets ``self.http`` before building its
+        App: the one fetcher the App shares across the cloud catalog, the
+        release check and the data installer."""
+        logging.getLogger(__name__).debug("http_fetcher: %s", self.http)
+        return self.http
 
     def __init__(self, tmp_home: Path) -> None:
+        from trcc.adapters.repo.http import OfflineHttpFetcher
+        #: What ``http_fetcher`` hands an App -- replace it before ``App(...)``.
+        self.http: HttpFetcher = OfflineHttpFetcher()
         self.bulk = FakeBulkTransport()
         self.scsi = FakeScsiTransport()
         self._paths = FakePaths(tmp_home)
@@ -1588,8 +1594,8 @@ def _no_real_microphone_in_a_test(monkeypatch: pytest.MonkeyPatch) -> None:
     2026-09-26, when auto-connect let ``SaveTheme``'s reload of a screencast
     theme reach ``_sync_audio`` in ``test_theme_persistence``.  The
     :class:`FakeMic` docstring asked every author to remember; this does not
-    ask.  Assign ``FakeMic()`` over ``app.audio`` in a test that turns
-    screencast audio on.
+    ask.  Pass ``App(audio=FakeMic())`` in a test that turns screencast
+    audio on.
     """
     from trcc.services.audio import AudioCapture
 
@@ -1597,9 +1603,70 @@ def _no_real_microphone_in_a_test(monkeypatch: pytest.MonkeyPatch) -> None:
         raise AssertionError(
             "a test started the REAL microphone (AudioCapture.start) -- its "
             "PortAudio callback outlives the test and kills the worker later. "
-            "Assign conftest.FakeMic() over app.audio in this test.")
+            "Pass App(audio=conftest.FakeMic()) in this test.")
 
     monkeypatch.setattr(AudioCapture, "start", _refuse)
+
+
+#: What the App is BUILT with -- each one a constructor argument, or made from
+#: the platform (``FakePlatform.http``) -- and so never swapped once it exists.
+#: Its own collaborators hold what it was built with (``PreviewBackfill`` the
+#: cloud service, ``QuickstartService`` the diagnostics, the default runner the
+#: data install), so rebinding the field after construction split the App in
+#: two.  27 test lines did that until 2026-11-29.
+_APP_BUILT_WITH = frozenset({
+    "cloud_themes", "data_install", "data_install_runner", "diagnostics",
+    "github_releases", "video_export_runner", "audio",
+})
+
+
+def _fixed_once_built(monkeypatch: pytest.MonkeyPatch, cls: type,
+                      names: frozenset[str], instead: str) -> None:
+    """Refuse rebinding *names* on a *cls* whose ``__init__`` has returned.
+
+    The writes ``__init__`` itself makes pass; so does every other attribute.
+    ``monkeypatch.setattr(obj, name, ...)`` goes through ``__setattr__`` too.
+    """
+    import weakref
+
+    finished: weakref.WeakSet[Any] = weakref.WeakSet()
+    init: Callable[..., None] = cls.__init__
+    plain_setattr: Callable[..., None] = cls.__setattr__
+
+    def tracking_init(self: Any, *args: Any, **kwargs: Any) -> None:
+        init(self, *args, **kwargs)
+        finished.add(self)
+
+    def guarded_setattr(self: Any, name: str, value: Any) -> None:
+        if name in names and self in finished:
+            raise AssertionError(
+                f"a test rebound {cls.__name__}.{name} after construction; "
+                f"{instead}")
+        plain_setattr(self, name, value)
+
+    monkeypatch.setattr(cls, "__init__", tracking_init)
+    monkeypatch.setattr(cls, "__setattr__", guarded_setattr)
+
+
+@pytest.fixture(autouse=True)
+def _what_the_app_is_built_with_stays(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A test hands the App what it is built with; it never swaps it after.
+
+    Gated, not remembered: the inventory reached zero on 2026-11-29, and this
+    keeps it there.  The ``dispatch`` spies are not in the list -- they wrap a
+    method, and nothing holds the App's ``dispatch`` by identity.
+    """
+    from trcc.app import App
+    from trcc.module_catalog import ModuleCatalog
+
+    _fixed_once_built(
+        monkeypatch, App, _APP_BUILT_WITH,
+        "pass it to App(...) -- audio=conftest.FakeMic(), data_install=, "
+        "diagnostics=, video_tool= -- or give the platform what the App "
+        "builds it from (fake_platform.http = FakeHttp(...)).")
+    _fixed_once_built(
+        monkeypatch, ModuleCatalog, frozenset({"modules"}),
+        "pass the modules to App(modules={...}).")
 
 
 @pytest.fixture(autouse=True)

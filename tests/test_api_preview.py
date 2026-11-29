@@ -34,7 +34,7 @@ def client(tmp_path: Path) -> Iterator[TestClient]:
     from trcc.ui.api.main import build_app
 
     trcc = App(MockPlatform([_SPEC], tmp_path), renderer=QtRenderer())
-    trcc.attach(0x87AD, 0x70DB)
+    trcc.connections.attach(0x87AD, 0x70DB)
     assert trcc.dispatch(ConnectDevice(key=_KEY)).ok
     with loopback_client(build_app(trcc=trcc)) as c:
         yield c

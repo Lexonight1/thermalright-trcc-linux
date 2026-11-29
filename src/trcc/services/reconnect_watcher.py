@@ -16,10 +16,10 @@ as the panel is away.  Twenty minutes in a VM is ~25 attempts, not ~400.
 **A `SendTask`, like the slideshow and screencast drivers** -- the scheduler
 already gives every task its own thread and a clock tests can tick.  Its key
 is namespaced (``reconnect:``) so registering it never stops the device's own
-sender, and it is deliberately NOT one of the tasks ``App.stop_sender`` tears
+sender, and it is deliberately NOT one of the tasks ``SendWorkers.stop`` tears
 down: releasing the dead device is the first thing a reconnect does.
 
-The connect itself is the App's (``App.try_reconnect``), the same path a
+The connect itself is the App's (``Connections.try_reconnect``), the same path a
 replug takes, so the transport is resolved afresh by vid:pid.  Re-opening the
 old ``/dev/sgN`` would be wrong: after a re-enumeration that node can be a
 different disk.
@@ -121,7 +121,7 @@ class ReconnectWatcher(BaseSendTask):
             self._attempts += 1
             attempt = self._attempts
         log.debug("ReconnectWatcher: %s attempt %d", self._device_key, attempt)
-        if self._app.try_reconnect(self._device_key):
+        if self._app.connections.try_reconnect(self._device_key):
             log.info("ReconnectWatcher: %s is back (attempt %d)",
                      self._device_key, attempt)
             self.disarm()

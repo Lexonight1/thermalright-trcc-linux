@@ -216,7 +216,7 @@ def _attach_sku_device(app: App, key: str, fbl: int, pm: int, sub: int) -> None:
         FakeBulkTransport())
     device._handshake = HandshakeResult(resolution=profile.resolution,
                                         model_id=pm, pm_byte=pm, sub_byte=sub)
-    app.devices[key] = device
+    app.connections.devices[key] = device
 
 
 def test_get_paths_without_a_key_stays_generic(fake_platform) -> None:
@@ -481,7 +481,7 @@ def test_start_screencast_still_accepts_an_lcd(fake_platform) -> None:
     lcd = next(p for p in ALL_DEVICES.values() if p.kind is Kind.LCD)
     key = f"{lcd.vid:04x}:{lcd.pid:04x}"
     app = App(fake_platform)
-    app.attach(lcd.vid, lcd.pid)
+    app.connections.attach(lcd.vid, lcd.pid)
 
     result = app.dispatch(StartScreencast(key=key, x=1, y=2, w=64, h=48))
 
@@ -635,7 +635,7 @@ def test_a_device_that_draws_no_frames_is_neither_primed_nor_rendered(
 
         def drive() -> None:
             app.active_themes.pop(key, None)
-            app._prime(key)
+            app.panel_prime.prime(key)
             app.active_themes[key] = Theme(name="T", path=Path("/nonexistent"),
                                            resolution=(320, 320))
             app.events.publish(SensorsUpdated(readings={}))

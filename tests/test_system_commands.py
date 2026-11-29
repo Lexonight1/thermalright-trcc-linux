@@ -133,9 +133,9 @@ def test_run_health_check_delegates_to_the_diagnostics_port(tmp_path) -> None:
     The fake returns exactly ONE check; the real health suite returns ~10, so a
     result with a single check proves the command used the injected port.
     """
-    app = App(MockPlatform([], tmp_path), renderer=QtRenderer())
+    app = App(MockPlatform([], tmp_path), renderer=QtRenderer(),
+              diagnostics=_fake_diagnostics())
     try:
-        app.diagnostics = _fake_diagnostics()
         result = app.dispatch(RunHealthCheck())
         assert result.ok
         assert len(result.checks) == 1
