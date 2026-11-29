@@ -26,6 +26,7 @@ from typing import cast
 
 import pytest
 
+from trcc.adapters.infra import video_export_runner as runners
 from trcc.adapters.infra.video_export_runner import (
     SyncVideoExportRunner,
     ThreadVideoExportRunner,
@@ -62,11 +63,15 @@ needs_ffmpeg = pytest.mark.skipif(
 
 
 @pytest.fixture
-def app(fake_platform) -> App:
-    """An App whose exports run inline, so a test never waits on a thread."""
-    a = App(fake_platform)
-    a.video_export_runner = SyncVideoExportRunner(a.events, a.themes)
-    return a
+def app(fake_platform, monkeypatch: pytest.MonkeyPatch) -> App:
+    """An App whose exports run inline, so a test never waits on a thread.
+
+    The App builds its own runner -- on its bus, library, install hint and
+    video tool -- from the class it finds here, the way conftest makes the
+    data install synchronous.  The thread tests below hold the real class.
+    """
+    monkeypatch.setattr(runners, "ThreadVideoExportRunner", SyncVideoExportRunner)
+    return App(fake_platform)
 
 
 @pytest.fixture
