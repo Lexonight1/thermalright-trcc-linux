@@ -928,10 +928,12 @@ def send_color(key: str, body: ColorRequest, request: Request) -> SendResult:
 
 @router.post("/sleep")
 def sleep(key: str, request: Request) -> SendResult:
-    """Blank the panel so it goes dark — the shutdown / turn-off action.
+    """Blank the panel until ``POST /devices/{key}/display/restore-theme`` wakes it.
 
     Sends a solid-black frame (LCD) or an all-off payload (LED), the same
-    Command the GUI + daemon fire at PC shutdown.
+    Command the GUI + daemon fire at PC shutdown.  The black frame holds the
+    panel, so brightness alone does not wake it; ``restore-theme`` does, and
+    on an LED device any LED setting does (#334).
     """
     log.info("api POST /devices/{key}/display/sleep: key=%s", key)
     result = request.app.state.trcc.dispatch(SleepDevice(key=key))

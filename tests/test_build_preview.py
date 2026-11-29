@@ -462,6 +462,27 @@ def test_the_preview_shows_a_pushed_colour(app: App, tmp_path: Path) -> None:
     assert {px for row in r.pixels for px in row} == {_BLUE}
 
 
+def test_a_restore_wakes_a_sleeping_panel(
+    app: App, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """There is no ``wake``: ``SleepDevice`` pushes a black frame, which holds
+    the panel like any push, and ``RestoreDeviceState`` -- the API's
+    ``/display/restore-theme`` -- is what gives it back (#334).  Brightness
+    alone cannot: it brightens the held black frame."""
+    from trcc.core.commands import RestoreDeviceState
+
+    assert app.dispatch(LoadImage(key=_KEY, path=_png(tmp_path, "r.png", _RED))).ok
+    assert app.dispatch(SleepDevice(key=_KEY)).ok
+    assert app.dispatch(SetBrightness(key=_KEY, percent=90)).ok
+    assert _KEY in app.held, "brightness does not wake a sleeping panel"
+
+    assert app.dispatch(RestoreDeviceState(key=_KEY)).ok
+    sent = _wire(app, monkeypatch)
+    app.events.publish(SensorsUpdated(readings={}))
+
+    assert (_KEY in app.held, len(sent)) == (False, 1)
+
+
 def test_detach_releases_the_hold(app: App, tmp_path: Path) -> None:
     _push(app, tmp_path)
 

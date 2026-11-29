@@ -76,7 +76,7 @@ Interactive docs are served at `/docs` while the API is running.
 | `POST /devices/{key}/display/screencast/stop` | `ScreencastResult` | End the screen-capture session for *key*. |
 | `POST /devices/{key}/display/seek-video` | `SeekVideoResult` | Jump to a specific frame. |
 | `POST /devices/{key}/display/send-image` | `ThemeResponse` | Show an uploaded image on the LCD until the next theme load. |
-| `POST /devices/{key}/display/sleep` | `SendResult` | Blank the panel so it goes dark — the shutdown / turn-off action. |
+| `POST /devices/{key}/display/sleep` | `SendResult` | Blank the panel until ``POST /devices/{key}/display/restore-theme`` wakes it. |
 | `POST /devices/{key}/display/slideshow` | `SlideshowResult` | Turn the device's slideshow on / off. |
 | `PUT /devices/{key}/display/slideshow` | `SlideshowResult` | Set the theme list + interval for a device's slideshow. |
 | `GET /devices/{key}/display/snapshot` | `LcdSnapshotResult` | Return the persisted LCD state for one device. |

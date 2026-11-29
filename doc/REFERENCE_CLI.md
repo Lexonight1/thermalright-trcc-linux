@@ -1035,7 +1035,7 @@ trcc display set-orientation KEY DEGREES
 
 ### `trcc display sleep`
 
-Blank the panel so it goes dark (the shutdown / turn-off action). Sends a solid-black frame (LCD) or an all-off payload (LED) — the same Command the GUI + daemon fire at PC shutdown so the screen doesn't hold its last image lit. Idempotent; auto-connects in a fresh process.
+Blank the panel until `trcc display restore-theme` turns it back on. Sends a solid-black frame (LCD) or an all-off payload (LED) — the same Command the GUI + daemon fire at PC shutdown so the screen doesn't hold its last image lit. The black frame holds the panel, so brightness alone does not wake it; `restore-theme` does, and on an LED device any LED setting does (#334). Idempotent; auto-connects in a fresh process.
 
 ```bash
 trcc display sleep KEY
