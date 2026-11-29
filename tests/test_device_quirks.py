@@ -17,7 +17,7 @@ from trcc.core.models import (
     DeviceQuirks,
     quirks_for,
 )
-from trcc.core.protocol import get_profile
+from trcc.core.protocol import get_profile, pm_to_fbl
 
 from .conftest import FakeBulkTransport
 from .test_hid_lcd_geometry import _make_type2
@@ -186,6 +186,45 @@ def test_a_silent_quirked_panel_falls_through_to_the_standard_handshake(
     )
     assert result.pm_byte == 128 and result.sub_byte == 1
     assert transport.writes, "the fall-through must send the standard init packet"
+
+
+def _type2_reply(pm: int, sub: int) -> bytes:
+    full = bytearray(512)
+    full[0:4] = b"\xda\xdb\xdc\xdd"
+    full[4], full[5], full[12] = sub, pm, 0x01
+    return bytes(full)
+
+
+@pytest.mark.parametrize(("quirked", "pm", "sub", "resolution", "turned"), [
+    (True, 128, 1, (1280, 480), True),     # #343: the Trofeo Vision on 4.07
+    (True, 128, 2, (1280, 480), True),     # #290's SUB=2 arm: 90 either way
+    (False, 128, 1, (1280, 480), False),   # no firmware quirk: the vendor table
+    (True, 58, 0, (320, 240), False),      # the 4.07 panel that works: untouched
+])
+def test_a_407_widescreen_panel_takes_its_frame_turned_90(
+    monkeypatch, quirked: bool, pm: int, sub: int,
+    resolution: tuple[int, int], turned: bool,
+) -> None:
+    """v9.9.8 turned this panel's JPEG 90 and it drew (#268); the per-SUB table
+    gave SUB=1 no turn and it went blank (#267, #343).  Measured with
+    dev/tools/wire_ab.py: the JPEG's own size was the only difference.  Only
+    the ENCODE turns -- the panel still reports, and is composed at, its
+    landscape size.  MUTATION CHECK: drop the ``_portrait_raster`` call ->
+    the first case fails (0 != 90)."""
+    monkeypatch.setattr("trcc.adapters.device.hid_lcd.time.sleep", lambda *_: None)
+    transport = FakeBulkTransport()
+    reply = _type2_reply(pm, sub)
+    transport.read_script = [b"", reply] if quirked else [reply]
+    dev = _make_type2(transport)
+    if quirked:
+        dev.set_quirks(quirks_for(*_WF_SE))
+    table = get_profile(pm_to_fbl(pm, sub), pm, sub).encode_base
+
+    result = dev.connect()
+
+    assert result.resolution == resolution
+    assert dev.profile is not None
+    assert dev.profile.encode_base == (90 if turned else table)
 
 
 def _trofeo_reply() -> bytes:

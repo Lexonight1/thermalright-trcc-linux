@@ -331,6 +331,32 @@ class HidLcd(BaseBulkDevice, wire=Wire.HID):
             base, width=min(w, h), height=max(w, h), rotate=False,
         )
 
+    def _portrait_raster(self, profile: DeviceProfile) -> DeviceProfile:
+        """A firmware-4.07 widescreen JPEG panel takes its frame turned 90 (#343).
+
+        The 1280x480 Trofeo Vision on firmware 4.07 (PM=128, SUB=1) answers the
+        ordinary handshake and then shows nothing for a landscape JPEG.  Up to
+        v9.9.8 every ``rotate`` profile was turned 90 before encoding, and that
+        panel drew (#268, kamolot2k).  The per-SUB table that replaced it gives
+        1280x480 its 90 only at SUB=2 -- the vendor app's rule -- so SUB=1 went
+        landscape and blank (#267 on 9.10.9, #343 on 9.12.2).  Measured with
+        ``dev/tools/wire_ab.py``: the only difference between v9.9.8's frame
+        and ours was the JPEG's own size, 480x1280 against 1280x480.
+
+        Only the ENCODED frame turns: the composition and the device header
+        stay 1280x480.  Transposing the whole profile is what #244 tried, and
+        that never displayed.  The 320x240 panels on this firmware are left
+        alone -- not widescreen, and byte-identical on both releases.
+        """
+        if not (self._quirks.portrait_native and profile.widescreen and profile.jpeg):
+            log.debug("_portrait_raster: %s keeps encode %d", self.info.key,
+                      profile.encode_base)
+            return profile
+        log.info("HidLcd %s: portrait-native firmware -- %dx%d JPEG encoded "
+                 "turned 90 (was %d) (#343)", self.info.key, profile.width,
+                 profile.height, profile.encode_base)
+        return dataclasses.replace(profile, encode_base=90)
+
     def _prepare_frame(self, payload: bytes) -> bytes:
         """Build the type-specific packet (RGB565 or JPEG bytes inside)."""
         if self.info.device_type == 2:
@@ -432,7 +458,7 @@ class HidLcd(BaseBulkDevice, wire=Wire.HID):
         # SUB reaches the profile, not just the FBL.  It selects the encode
         # rotation for six resolutions (#290: 1280x480 + SUB=2 wants 90, and
         # took 0 because this local was read and dropped).
-        self._profile = get_profile(fbl, pm, sub)
+        self._profile = self._portrait_raster(get_profile(fbl, pm, sub))
         return HandshakeResult(
             resolution=self._profile.resolution,
             model_id=pm,
