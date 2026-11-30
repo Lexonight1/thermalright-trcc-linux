@@ -4,12 +4,21 @@ against one that does not (#343).
     python3.12 dev/tools/wire_ab.py TREE OUT.json [--vid 0416 --pid 5302
         --pm 128 --sub 1 --bcd 0407]
     python3.12 dev/tools/wire_ab.py --diff A.json B.json
+    ... [--image] [--orientation 90]     # what the GUI sends, at an angle
 
 TREE is a checkout (a ``git worktree`` of a tag, or this repo).  The run
 imports THAT tree's ``src`` and ``tests/mock_platform``, builds its real App on
 a scripted panel, and records every USB write: the connect, then one red
-``SendColor`` -- the render, the encode, the device's framing and the
-transport's chunks, all of it the tree's own code.  The scan reports the given
+``SendColor`` -- or, with ``--image``, one ``SendImage`` of a picture -- the
+render, the encode, the device's framing and the transport's chunks, all of it
+the tree's own code.  ``--orientation`` sets the panel's angle first.
+
+A colour is not what the GUI sends.  In v9.9.7/v9.9.8 ``SendColor`` and
+``SendImage`` turned a 1280x480 frame 90 at orientation 0 while the GUI's
+theme path did not, so a colour-only A/B "proved" the old release sent a
+turned picture -- the premise of a fix that turned every such panel (#343,
+reverted for #346).  Compare ``--image`` too, and read the JPEG's width x
+height, which ``--diff`` prints.  The scan reports the given
 ``bcdDevice`` on every tree alike (the mock gained a ``"bcd"`` field only after
 v9.9.8), so each applies its firmware quirks as on real hardware.
 
@@ -31,15 +40,39 @@ from pathlib import Path
 from typing import Any
 
 
+def _jpeg_size(blob: bytes) -> str:
+    """``WxH`` from a frame write's baseline JPEG header, or '' when none."""
+    sof = blob.find(b"\xff\xc0")
+    if sof < 0:
+        return ""
+    height, width = int.from_bytes(blob[sof + 5:sof + 7], "big"), \
+        int.from_bytes(blob[sof + 7:sof + 9], "big")
+    return f"{width}x{height}"
+
+
+def _test_picture(root: Path) -> Path:
+    """A 1280x480 picture with a left and a right half, for ``SendImage``."""
+    from PySide6.QtGui import QColor, QImage, QPainter
+    image = QImage(1280, 480, QImage.Format.Format_RGB888)
+    image.fill(QColor(0, 0, 255))
+    painter = QPainter(image)
+    painter.fillRect(0, 0, 640, 480, QColor(255, 0, 0))
+    painter.end()
+    path = root / "wire_ab.png"
+    image.save(str(path))
+    return path
+
+
 def _record(tree: Path, out: Path, vid: str, pid: str, pm: int, sub: int,
-            bcd: str, silent_until_init: bool) -> None:
+            bcd: str, silent_until_init: bool, image: bool,
+            orientation: int | None) -> None:
     """Drive TREE's App on a scripted panel; write every USB write to OUT."""
     sys.path[:0] = [str(tree / "src"), str(tree)]
     import trcc
     from tests.mock_platform import MockPlatform
     from trcc.adapters.render.qt import QtRenderer
     from trcc.app import App
-    from trcc.core.commands import ConnectDevice, SendColor
+    from trcc.core.commands import ConnectDevice, SendColor, SendImage, SetOrientation
 
     key = f"{vid}:{pid}"
     root = Path(tempfile.mkdtemp(prefix="wire_ab_"))
@@ -82,9 +115,15 @@ def _record(tree: Path, out: Path, vid: str, pid: str, pm: int, sub: int,
     platform.open_transport = recording_opener
     app = App(platform, renderer=QtRenderer())
     connect = app.dispatch(ConnectDevice(key=key))
+    if orientation is not None:
+        turned = app.dispatch(SetOrientation(key=key, degrees=orientation))
+        print(f"orientation {orientation}: ok={turned.ok}")
+    # "connect" is everything BEFORE the send: with --orientation that
+    # includes whatever SetOrientation itself wrote.
     marks = [len(t.writes) for t in transports]
     connect_events = len(events)
-    color = app.dispatch(SendColor(key=key, r=255, g=0, b=0))
+    color = (app.dispatch(SendImage(key=key, path=_test_picture(root))) if image
+             else app.dispatch(SendColor(key=key, r=255, g=0, b=0)))
     phases: dict[str, list[dict[str, Any]]] = {"connect": [], "frame": []}
     for transport, mark in zip(transports, marks, strict=False):
         for i, (endpoint, payload) in enumerate(transport.writes):
@@ -100,6 +139,8 @@ def _record(tree: Path, out: Path, vid: str, pid: str, pm: int, sub: int,
                   for _endpoint, payload in t.writes[m:m + 1]), b"")
     out.write_text(json.dumps({
         "tree": str(tree), "version": trcc.__version__,
+        "sent": "image" if image else "color", "orientation": orientation,
+        "jpeg_size": _jpeg_size(first),
         "connect": {"ok": connect.ok, "message": connect.message},
         "send": {"ok": color.ok, "message": color.message},
         "transports": len(transports), **phases,
@@ -110,6 +151,7 @@ def _record(tree: Path, out: Path, vid: str, pid: str, pm: int, sub: int,
     }, indent=1), encoding="utf-8")
     app.close()
     print(f"{trcc.__version__}: connect ok={connect.ok}, send ok={color.ok}, "
+          f"jpeg {_jpeg_size(first) or 'none'}, "
           f"{len(phases['connect'])} connect write(s), "
           f"{len(phases['frame'])} frame write(s) -> {out}")
 
@@ -118,6 +160,9 @@ def _diff(a: Path, b: Path) -> None:
     """Print where two recordings first disagree, phase by phase."""
     left, right = (json.loads(p.read_text(encoding="utf-8")) for p in (a, b))
     print(f"A {left['version']}  vs  B {right['version']}")
+    for name, side in (("A", left), ("B", right)):
+        print(f"  {name}: sent {side.get('sent', 'color')} at orientation "
+              f"{side.get('orientation')}, jpeg {side.get('jpeg_size') or 'not recorded'}")
     for key in ("connect", "send"):
         print(f"  {key}: A {left[key]}  B {right[key]}")
     for phase in ("connect", "frame"):
@@ -156,7 +201,8 @@ def _diff(a: Path, b: Path) -> None:
         if sof >= 0:
             comps = blob[sof + 9]
             factors = [f"{blob[sof + 10 + 3 * c + 1]:02x}" for c in range(comps)]
-            print(f"  {name} SOF0 at {sof}: {comps} components, sampling {factors}")
+            print(f"  {name} SOF0 at {sof}: {_jpeg_size(blob)}, {comps} components, "
+                  f"sampling {factors}")
 
 
 def main() -> int:
@@ -168,6 +214,10 @@ def main() -> int:
     parser.add_argument("--pm", type=int, default=128)
     parser.add_argument("--sub", type=int, default=1)
     parser.add_argument("--bcd", default="0407")
+    parser.add_argument("--image", action="store_true",
+                        help="send a picture (SendImage) instead of a red fill")
+    parser.add_argument("--orientation", type=int, choices=(0, 90, 180, 270),
+                        help="set the panel's orientation before the send")
     parser.add_argument("--silent-until-init", action="store_true",
                         help="reads answer nothing until the first write, as a "
                              "real firmware-4.07 panel does")
@@ -177,7 +227,7 @@ def main() -> int:
     else:
         tree, out = args.paths
         _record(tree.resolve(), out, args.vid, args.pid, args.pm, args.sub, args.bcd,
-                args.silent_until_init)
+                args.silent_until_init, args.image, args.orientation)
     return 0
 
 
