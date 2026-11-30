@@ -1,5 +1,17 @@
 # Changelog
 
+## v9.12.4
+
+### Fixed
+
+- **Trofeo Vision 6.86" (1280x480, firmware 4.07) shows its picture the right
+  way round again.** 9.12.3 sent every one of these panels its frame turned
+  90°, so it came out rotated and stretched at every rotation setting. That
+  turn was meant for one panel that stays blank (#343), but nothing the panel
+  reports tells it apart from the others, so it reached all of them. It is
+  removed: these panels get exactly the frame 9.12.2 sent (#346). #343 stays
+  open; its cause is something else.
+
 ## v9.12.3
 
 ### Added
