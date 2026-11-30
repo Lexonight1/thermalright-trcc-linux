@@ -195,22 +195,24 @@ def _type2_reply(pm: int, sub: int) -> bytes:
     return bytes(full)
 
 
-@pytest.mark.parametrize(("quirked", "pm", "sub", "resolution", "turned"), [
-    (True, 128, 1, (1280, 480), True),     # #343: the Trofeo Vision on 4.07
-    (True, 128, 2, (1280, 480), True),     # #290's SUB=2 arm: 90 either way
-    (False, 128, 1, (1280, 480), False),   # no firmware quirk: the vendor table
-    (True, 58, 0, (320, 240), False),      # the 4.07 panel that works: untouched
+@pytest.mark.parametrize(("quirked", "pm", "sub", "resolution", "angle"), [
+    (True, 128, 1, (1280, 480), 0),     # #346: the 1280x480 Trofeo Vision on 4.07
+    (False, 128, 1, (1280, 480), 0),    # the same panel, no firmware quirk
+    (True, 128, 2, (1280, 480), 90),    # #290's SUB=2 arm, confirmed on glass
+    (True, 58, 0, (320, 240), None),    # the 320x240 panel on 4.07: the table
 ])
-def test_a_407_widescreen_panel_takes_its_frame_turned_90(
+def test_firmware_407_keeps_the_vendor_encode_angle(
     monkeypatch, quirked: bool, pm: int, sub: int,
-    resolution: tuple[int, int], turned: bool,
+    resolution: tuple[int, int], angle: int | None,
 ) -> None:
-    """v9.9.8 turned this panel's JPEG 90 and it drew (#268); the per-SUB table
-    gave SUB=1 no turn and it went blank (#267, #343).  Measured with
-    dev/tools/wire_ab.py: the JPEG's own size was the only difference.  Only
-    the ENCODE turns -- the panel still reports, and is composed at, its
-    landscape size.  MUTATION CHECK: drop the ``_portrait_raster`` call ->
-    the first case fails (0 != 90)."""
+    """The firmware-4.07 quirks change how the panel is reached, never the
+    angle its frame is encoded at -- that is the vendor table's, per SUB.
+
+    9.12.3 turned this fingerprint's JPEG 90 for #343 (a blank panel), and so
+    turned it for every 1280x480 Trofeo Vision on 4.07: #346 is that panel
+    drawing correctly on 9.12.2 and rotated and stretched on 9.12.3.  No byte
+    we read tells #343's panel apart from the rest, so the turn was reverted.  MUTATION CHECK: give the
+    quirked SUB=1 profile ``encode_base=90`` -> the first case fails."""
     monkeypatch.setattr("trcc.adapters.device.hid_lcd.time.sleep", lambda *_: None)
     transport = FakeBulkTransport()
     reply = _type2_reply(pm, sub)
@@ -224,7 +226,8 @@ def test_a_407_widescreen_panel_takes_its_frame_turned_90(
 
     assert result.resolution == resolution
     assert dev.profile is not None
-    assert dev.profile.encode_base == (90 if turned else table)
+    assert dev.profile.encode_base == (table if angle is None else angle)
+    assert dev.profile.encode_base == table
 
 
 def _trofeo_reply() -> bytes:
