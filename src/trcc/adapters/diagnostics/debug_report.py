@@ -49,10 +49,28 @@ from .install import InstallInfo, collect_install_info
 
 log = logging.getLogger(__name__)
 
-# Marker for the connect-time handshake line ("BulkLcd handshake OK: PM=…",
-# "HidLcd handshake OK: …", etc.).  Scraped from the FULL log as a fallback
-# when a live probe can't run.
-_HANDSHAKE_LOG_MARKER = "handshake OK"
+# The lines that say HOW each device was reached, not only that it answered:
+# which transport opened, what the App chose for a quirked panel, what the
+# streaming probe heard, the endpoints, and the handshake itself.  Scraped from
+# the FULL log, because a connect is the oldest thing in a session and the
+# tail has long dropped it (#343: the report said "handshake OK" and nothing
+# about the path, so a blank panel could not be told from a working one).
+# Every phrase must still be in a log message under src/ -- gated by
+# tests/test_diagnostics.py, so a reworded message cannot drop out silently.
+_CONNECT_LOG_MARKERS = (
+    "handshake OK",                          # every wire: what the panel said
+    ".open_transport: wire=",                # which transport the OS opened
+    "quirk_transport=",                      # the App's attach, per try
+    "trying the ordinary transport first",
+    "retrying on HID output reports",
+    "ordinary transport failed",
+    "streaming probe",                       # firmware-4.07 probe memory
+    "streaming-firmware connect",
+    "no streaming handshake reply",
+    "volunteered nothing",
+    "streaming connect OK",
+    "Endpoints detected:",
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,7 +94,7 @@ class DebugReport:
     log_tail: list[str] = field(default_factory=list)
     log_actions: list[str] = field(default_factory=list)
     log_problems: list[str] = field(default_factory=list)
-    handshake_log: list[str] = field(default_factory=list)
+    connect_log: list[str] = field(default_factory=list)
 
     def render_text(self) -> str:
         """Render the report as a single string for clipboard/file output."""
@@ -89,9 +107,9 @@ class DebugReport:
         sections.append(_render_kv("Platform", self.platform_info))
         sections.append(_render_kv("Paths", self.paths))
         sections.append(_render_devices(self.devices, self.devices_error))
-        handshake = _render_handshake_log(self.handshake_log)
-        if handshake:
-            sections.append(handshake)
+        connect = _render_connect_log(self.connect_log)
+        if connect:
+            sections.append(connect)
         sections.append(_render_modules(self.modules, self.modules_error))
         sections.append(_render_sensors(self.sensors, self.sensors_error))
         sections.append(_render_powercap(self.powercap))
@@ -159,7 +177,7 @@ def build_debug_report(
     log_lines = tail_log(log_path, n_lines=log_tail_lines, skip=own)
     action_lines = tail_log_actions(log_path, n_lines=log_action_lines, skip=own)
     problem_lines = log_problems(log_path, skip=own)
-    handshake_log = _scrape_handshake_lines(log_path)
+    connect_log = _scrape_connect_lines(log_path)
 
     return DebugReport(
         timestamp=timestamp,
@@ -180,7 +198,7 @@ def build_debug_report(
         log_tail=log_lines,
         log_actions=action_lines,
         log_problems=problem_lines,
-        handshake_log=handshake_log,
+        connect_log=connect_log,
     )
 
 
@@ -378,14 +396,16 @@ def _probe_handshake(
     return handshake
 
 
-def _scrape_handshake_lines(log_path: Path, keep: int = 6) -> list[str]:
-    """The most recent ``handshake OK`` lines from the FULL log (not the tail).
+def _scrape_connect_lines(log_path: Path, keep: int = 30) -> list[str]:
+    """The most recent connect-path lines from the FULL log (not the tail).
 
-    The fallback for :func:`_probe_handshake`: when a live probe can't run
-    (the GUI holds the device), the connect-time handshake line may still be
-    somewhere in the log — but earlier than the tail window.  Scans the whole
-    rotation set keeping only the last *keep* matches, so it stays
-    memory-bounded even on a large log.
+    Each connect logs ~6-8 of them (``_CONNECT_LOG_MARKERS``): the transport,
+    the App's choice for a quirked panel, the streaming probe, the endpoints
+    and the handshake.  When a live probe can't run (the App holds the
+    device) they are the only record of how the panel was reached -- and they
+    are earlier than the tail window.  Scans the whole rotation set keeping
+    only the last *keep* matches, so it stays memory-bounded even on a large
+    log; 30 is the last few connects, retries included.
 
     "Full log" means the CHAIN, not the live segment.  Reaching further back
     than the tail is this function's entire purpose, and a rollover defeated it
@@ -393,18 +413,18 @@ def _scrape_handshake_lines(log_path: Path, keep: int = 6) -> list[str]:
     oldest line in a session, so it is the first one a rotation moves out of
     the file this used to read.
     """
-    log.debug("_scrape_handshake_lines: %s (keep=%d)", log_path, keep)
+    log.debug("_scrape_connect_lines: %s (keep=%d)", log_path, keep)
     recent: deque[str] = deque(maxlen=keep)
     for segment in log_chain(log_path):
         try:
             with segment.open("r", encoding="utf-8", errors="replace") as fh:
                 for line in fh:
-                    if _HANDSHAKE_LOG_MARKER in line:
+                    if any(m in line for m in _CONNECT_LOG_MARKERS):
                         recent.append(line.rstrip("\n"))
         except OSError as e:
-            log.debug("_scrape_handshake_lines: read failed on %s: %s",
+            log.debug("_scrape_connect_lines: read failed on %s: %s",
                       segment, e)
-    log.debug("_scrape_handshake_lines: found %d line(s)", len(recent))
+    log.debug("_scrape_connect_lines: found %d line(s)", len(recent))
     return list(recent)
 
 
@@ -659,13 +679,13 @@ def _render_modules(modules: list[ModuleInfo], error: str) -> str:
     return f"## Modules ({on} of {len(modules)} on)\n" + "\n".join(lines)
 
 
-def _render_handshake_log(lines: list[str]) -> str:
-    """The scraped-from-log handshake fallback section (omitted when empty)."""
-    log.debug("_render_handshake_log: lines=%s", lines)
+def _render_connect_log(lines: list[str]) -> str:
+    """How each device was reached, scraped from the log (omitted when empty)."""
+    log.debug("_render_connect_log: %d line(s)", len(lines))
     if not lines:
         return ""
     body = "\n".join(f"  {line}" for line in lines)
-    return f"## Handshake (from log — fallback)\n{body}"
+    return f"## Connect (from log)\n{body}"
 
 
 def _render_sensors(rows: list[dict[str, str]], error: str) -> str:

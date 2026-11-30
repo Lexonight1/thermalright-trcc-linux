@@ -925,8 +925,8 @@ def tail_log_actions(log_file: Path, n_lines: int = 500,
     a 6 MB chain.  Reading the head alone was what capped its reach: the
     docstring above promises tens of thousands of lines back, and a rollover
     silently cut that to whatever the live segment held — measured at **424 of
-    5,300** significant records.  Same shape as ``_scrape_handshake_lines``,
-    which solved this for one line type after the tail window ate it.
+    5,300** significant records.  Same shape as ``_scrape_connect_lines``,
+    which solved this for the connect lines after the tail window ate them.
 
     The default is deliberately HALF the tail's budget, not a tenth.  The
     ratio of DEBUG to significant lines swings enormously with what the app

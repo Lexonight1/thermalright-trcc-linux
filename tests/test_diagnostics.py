@@ -4045,7 +4045,7 @@ def test_a_per_frame_info_line_is_silenced_too(tmp_path: Path) -> None:
 def test_handshake_scrape_returns_the_most_recent_across_a_rotation(
     tmp_path: Path,
 ) -> None:
-    """`_scrape_handshake_lines` keeps the LAST matches it appends, so it is
+    """`_scrape_connect_lines` keeps the LAST matches it appends, so it is
     correct only because `log_chain` yields OLDEST first.
 
     Nothing linked those two facts.  `log_chain` returning "most recent first"
@@ -4058,7 +4058,7 @@ def test_handshake_scrape_returns_the_most_recent_across_a_rotation(
     the oldest line in a session, so it is the FIRST thing a rollover moves out
     of the live file.
     """
-    from trcc.adapters.diagnostics.debug_report import _scrape_handshake_lines
+    from trcc.adapters.diagnostics.debug_report import _scrape_connect_lines
 
     live = tmp_path / "trcc.log"
     # Higher suffix == older, and the live file closes the chain.
@@ -4071,25 +4071,92 @@ def test_handshake_scrape_returns_the_most_recent_across_a_rotation(
     # A sidecar sharing the prefix must not be read as a segment.
     (tmp_path / "trcc.log.lock").write_text("", encoding="utf-8")
 
-    every = _scrape_handshake_lines(live, keep=10)
+    every = _scrape_connect_lines(live, keep=10)
     assert [ln.split("PM=")[1] for ln in every] == ["1 oldest", "2 middle",
                                                     "3 newest"], (
         "the chain must be read oldest-first so the newest handshake lands last")
 
-    assert "3 newest" in _scrape_handshake_lines(live, keep=1)[0], (
+    assert "3 newest" in _scrape_connect_lines(live, keep=1)[0], (
         "keep=1 must retain the MOST RECENT handshake, not the oldest")
 
 
 def test_handshake_scrape_survives_an_unreadable_segment(tmp_path: Path) -> None:
     """One bad segment must not lose the rest — a report from a broken install
     is exactly when this runs."""
-    from trcc.adapters.diagnostics.debug_report import _scrape_handshake_lines
+    from trcc.adapters.diagnostics.debug_report import _scrape_connect_lines
 
     live = tmp_path / "trcc.log"
     (tmp_path / "trcc.log.1").mkdir()          # a directory where a file belongs
     live.write_text("HidLcd handshake OK: PM=9\n", encoding="utf-8")
 
-    assert len(_scrape_handshake_lines(live)) == 1
+    assert len(_scrape_connect_lines(live)) == 1
+
+
+def test_the_report_keeps_how_a_quirked_panel_was_reached(tmp_path: Path) -> None:
+    """The report must carry the connect PATH, not only "handshake OK" (#343).
+
+    A firmware-4.07 panel's report said "handshake OK" and nothing about how
+    the App reached it -- the attach, the transport, the streaming probe had
+    all scrolled out of the tail -- so a blank panel could not be told from a
+    working one with the same bytes.  Round trip: a real App connects the 4.07
+    panel on the mock, logging at what a user runs, and the scrape must hand
+    back the path in order.  MUTATION CHECK: cut ``_CONNECT_LOG_MARKERS`` back
+    to ``("handshake OK",)`` -> fails, the attach and probe lines are gone.
+    """
+    from trcc.adapters.diagnostics.debug_report import _scrape_connect_lines
+    from trcc.app import App
+    from trcc.core.commands import ConnectDevice
+
+    from .mock_platform import MockPlatform
+
+    ladder = levels_for(0)
+    log_file = tmp_path / "trcc.log"
+    configure_logging(log_file, level=ladder.file,
+                      stderr_level=logging.CRITICAL, per_frame=ladder.per_frame)
+    spec = {"type": "lcd", "vid": "0416", "pid": "5302", "pm": 128, "sub": 1,
+            "bcd": "0407"}
+    app = App(platform=MockPlatform([spec], tmp_path, host_sensors=False))
+    try:
+        assert app.dispatch(ConnectDevice(key="0416:5302")).ok
+    finally:
+        app.close()
+
+    lines = _scrape_connect_lines(log_file)
+    path = [next((m for m in ("quirk_transport=", "streaming probe",
+                              "handshake OK") if m in ln), None) for ln in lines]
+    steps = [m for m in path if m]
+    assert steps.index("quirk_transport=") < steps.index("streaming probe") \
+        < len(steps) - 1 - steps[::-1].index("handshake OK"), lines
+
+
+def test_every_connect_marker_is_still_a_log_message() -> None:
+    """A phrase the report scrapes for must still be in a LOG MESSAGE under src/.
+
+    The markers restate log-message text, and a reworded message would drop
+    out of every report with nothing failing.  This reads the message argument
+    of every logging call in the shipped tree -- not every string: the marker
+    tuple itself is a string literal, so a gate over all literals matched each
+    marker against its own entry and guarded nothing (mutation-checked: a
+    phrase no message has passed).  MUTATION CHECK: add such a phrase to
+    ``_CONNECT_LOG_MARKERS`` -> fails, naming it.
+    """
+    from trcc.adapters.diagnostics.debug_report import _CONNECT_LOG_MARKERS
+
+    levels = {"debug", "info", "warning", "error", "exception", "critical"}
+    src = Path(__file__).resolve().parents[1] / "src" / "trcc"
+    messages: list[str] = []
+    for path in src.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not (isinstance(node, ast.Call) and node.args):
+                continue
+            func = node.func
+            name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
+            first = node.args[1] if name == "trace" and len(node.args) > 1 else node.args[0]
+            if (name in levels or name == "trace") and isinstance(first, ast.Constant) \
+                    and isinstance(first.value, str):
+                messages.append(first.value)
+    dead = [m for m in _CONNECT_LOG_MARKERS if not any(m in t for t in messages)]
+    assert not dead, f"no log message contains {dead}"
 
 
 def test_an_api_request_reaches_the_log_file(
