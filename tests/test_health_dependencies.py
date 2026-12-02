@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import subprocess
 import sys
-from pathlib import Path
 
 import pytest
 
@@ -92,53 +91,34 @@ def _no_dbus() -> tuple[object, object, object]:
     raise ImportError("No module named 'dbus'")
 
 
-@pytest.mark.parametrize(("prefix", "hides", "tail"), [
-    ("/home/u/.local/share/pipx/venvs/trcc-linux", True,
-     "pipx uninstall trcc-linux && pipx install --system-site-packages trcc-linux"),
-    ("/home/u/trcc-env", True,
-     "recreate /home/u/trcc-env with python3 -m venv --system-site-packages"),
-    ("/usr", False, None),
+@pytest.mark.parametrize(("prefix", "tail"), [
+    ("/home/u/.local/share/pipx/venvs/trcc-linux",
+     " -- for the Python this venv was made from (/usr, "),
+    ("/usr", None),
 ])
-def test_missing_dbus_tells_a_venv_user_how_to_see_the_system_packages(
-        monkeypatch: pytest.MonkeyPatch, prefix: str, hides: bool, tail: str | None) -> None:
-    """Installing python3-dbus does nothing for a pipx TRCC: pipx's venv cannot
-    see it.  MUTATION CHECK: drop the venv branch and the pipx case fails."""
+def test_missing_dbus_names_the_python_a_venv_borrows_from(
+        monkeypatch: pytest.MonkeyPatch, prefix: str, tail: str | None) -> None:
+    """A venv borrows the distro's bindings from the Python it was made from
+    (``_borrow_base_site_packages``), so the hint names that Python -- and no
+    longer tells anyone to reinstall with ``--system-site-packages``, which on
+    Debian let pip skip PySide6 (2026-12-02).  MUTATION CHECK: drop the venv
+    branch and the pipx case fails."""
     from trcc.adapters.system import _hotplug
 
     platform = LinuxOS(next(f for f in _FAMILIES if f.manager == "apt"))
     monkeypatch.setattr(health.sys, "platform", "linux")
     monkeypatch.setattr(health.sys, "prefix", prefix)
+    monkeypatch.setattr(health.sys, "base_prefix", "/usr")
     monkeypatch.setattr(_hotplug, "load_dbus_glib", _no_dbus)
-    monkeypatch.setattr(health, "_venv_hides_system_packages", lambda: hides)
 
     result = health.check_power_events_linux(platform)
     install = "sudo apt install python3-dbus python3-gi"
     assert (result.name, result.severity) == ("power-events", "WARN")
     assert "not restored after sleep" in result.message
-    assert result.fix_hint.startswith(install)
-    if tail is None:
-        assert result.fix_hint == install
-    else:
-        assert tail in result.fix_hint
+    version = f"{sys.version_info.major}.{sys.version_info.minor}"
+    assert result.fix_hint == (install if tail is None else f"{install}{tail}{version})")
+    assert "system-site-packages" not in result.fix_hint
     assert "\n" not in result.fix_hint      # hints render on one line
-
-
-@pytest.mark.parametrize(("cfg", "hides"), [
-    ("home = /usr/bin\ninclude-system-site-packages = false\n", True),
-    ("home = /usr/bin\ninclude-system-site-packages = true\n", False),
-])
-def test_venv_hides_system_packages_reads_pyvenv_cfg(
-        monkeypatch: pytest.MonkeyPatch, tmp_path: Path, cfg: str, hides: bool) -> None:
-    (tmp_path / "pyvenv.cfg").write_text(cfg, encoding="utf-8")
-    monkeypatch.setattr(health.sys, "prefix", str(tmp_path))
-    monkeypatch.setattr(health.sys, "base_prefix", "/usr")
-    assert health._venv_hides_system_packages() is hides
-
-
-def test_not_a_venv_hides_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(health.sys, "prefix", "/usr")
-    monkeypatch.setattr(health.sys, "base_prefix", "/usr")
-    assert health._venv_hides_system_packages() is False
 
 
 def test_no_libusb_is_a_warning_with_the_install_line(

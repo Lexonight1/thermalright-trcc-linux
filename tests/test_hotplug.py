@@ -266,6 +266,93 @@ def test_linux_monitor_skips_when_pyudev_missing(
     assert monitor.is_running is False
 
 
+# ── A venv borrows the distro's dbus-python + PyGObject (2026-12-02) ──
+#
+# pip cannot build them, and ``--system-site-packages`` let pip skip PySide6
+# on Debian, so a venv looks beside the Python it was made from at run time.
+
+def test_a_venv_appends_only_new_existing_base_folders_at_the_end(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """The venv's own packages stay first; a folder already on the path or
+    absent from disk is not added.  MUTATION CHECK: ``insert(0, ...)`` instead
+    of ``extend`` fails the order assertion."""
+    import sys
+
+    from trcc.adapters.system import _hotplug as hotplug_mod
+
+    dist, on_path, absent = tmp_path / "dist", tmp_path / "on_path", tmp_path / "absent"
+    dist.mkdir()
+    on_path.mkdir()
+    monkeypatch.setattr(sys, "prefix", "/home/u/venv")
+    monkeypatch.setattr(sys, "base_prefix", "/usr")
+    monkeypatch.setattr(sys, "path", ["/home/u/venv/site", str(on_path)])
+    asked: list[list[str]] = []
+
+    def base_folders(prefixes: list[str]) -> list[str]:
+        asked.append(prefixes)
+        return [str(dist), str(on_path), str(absent)]
+
+    monkeypatch.setattr(hotplug_mod.site, "getsitepackages", base_folders)
+
+    assert hotplug_mod._borrow_base_site_packages() == [str(dist)]
+    assert asked == [["/usr"]]
+    assert sys.path == ["/home/u/venv/site", str(on_path), str(dist)]
+
+
+def test_outside_a_venv_nothing_is_borrowed(monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+
+    from trcc.adapters.system import _hotplug as hotplug_mod
+
+    monkeypatch.setattr(sys, "prefix", "/usr")
+    monkeypatch.setattr(sys, "base_prefix", "/usr")
+    monkeypatch.setattr(sys, "path", ["/usr/lib/python3/dist-packages"])
+
+    assert hotplug_mod._borrow_base_site_packages() == []
+    assert sys.path == ["/usr/lib/python3/dist-packages"]
+
+
+def _imports_after_a_borrow(monkeypatch: pytest.MonkeyPatch,
+                            borrowed: list[str]) -> list[str]:
+    """Stub the imports to fail once, then succeed; return the call log."""
+    from trcc.adapters.system import _hotplug as hotplug_mod
+
+    calls: list[str] = []
+
+    def imports() -> tuple[object, object, object]:
+        calls.append("import")
+        if calls.count("import") == 1:
+            raise ImportError("No module named 'dbus'")
+        return ("dbus", "GLib", "DBusGMainLoop")
+
+    def borrow() -> list[str]:
+        calls.append("borrow")
+        return borrowed
+
+    monkeypatch.setattr(hotplug_mod, "_import_dbus_glib_modules", imports)
+    monkeypatch.setattr(hotplug_mod, "_borrow_base_site_packages", borrow)
+    return calls
+
+
+def test_a_failed_import_retries_once_after_a_borrow(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    from trcc.adapters.system import _hotplug as hotplug_mod
+
+    calls = _imports_after_a_borrow(monkeypatch, ["/usr/lib/python3/dist-packages"])
+    assert hotplug_mod.load_dbus_glib() == ("dbus", "GLib", "DBusGMainLoop")
+    assert calls == ["import", "borrow", "import"]
+
+
+def test_nothing_to_borrow_keeps_the_import_error(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    from trcc.adapters.system import _hotplug as hotplug_mod
+
+    calls = _imports_after_a_borrow(monkeypatch, [])
+    with pytest.raises(ImportError, match="No module named 'dbus'"):
+        hotplug_mod.load_dbus_glib()
+    assert calls == ["import", "borrow"]
+
+
 # ── App reaction to hotplug events (#254, #246) ──────────────────────
 #
 # The monitor tests above prove the events are PUBLISHED.  These prove the

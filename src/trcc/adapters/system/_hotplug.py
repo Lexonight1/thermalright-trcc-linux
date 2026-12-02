@@ -23,8 +23,11 @@ from __future__ import annotations
 
 import logging
 import re
+import site
+import sys
 import threading
 from collections.abc import Callable, Iterable
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ...core.events import (
@@ -102,11 +105,57 @@ def _import_pyudev() -> Any | None:
     return pyudev
 
 
+def _borrow_base_site_packages() -> list[str]:
+    """In a venv, append the site-packages of the Python it was made from to
+    the END of ``sys.path``, and return the folders added.
+
+    dbus-python and PyGObject cannot be built by pip without a compiler and
+    the GLib headers, so a Linux user gets them from the distro -- which a
+    pipx or plain venv cannot see.  ``--system-site-packages`` makes them
+    visible, but it also lets pip count a distro package as installed: on
+    Debian, ``python3-pyside6.qtcore`` alone carries ``PySide6`` metadata,
+    so pip skipped PySide6 and TRCC could not import ``QtWidgets``
+    (measured 2026-12-02, Debian 13).  Borrowing at run time keeps pip out
+    of it, and appending keeps the venv's own packages first.  The pattern
+    is vext's (github.com/stuaxo/vext), which does it for the same two
+    packages.
+
+    The folders come from ``site.getsitepackages`` -- the stdlib's own answer,
+    the one ``site`` uses for ``--system-site-packages`` -- so Debian's
+    ``dist-packages`` and Fedora's ``lib64`` need no table here.  A venv made
+    from another Python (pyenv, ``pipx --python``) finds no binding built for
+    it, and the import fails exactly as it did before."""
+    if sys.prefix == sys.base_prefix:
+        log.debug("_borrow_base_site_packages: not a venv (%s) -- nothing to borrow",
+                  sys.prefix)
+        return []
+    added = [folder for folder in site.getsitepackages([sys.base_prefix])
+             if folder not in sys.path and Path(folder).is_dir()]
+    sys.path.extend(added)
+    log.info("_borrow_base_site_packages: venv %s, base %s -> appended %s",
+             sys.prefix, sys.base_prefix, added or "nothing (none exist)")
+    return added
+
+
 def load_dbus_glib() -> tuple[Any, Any, Any]:
     """``dbus``, GLib and ``DBusGMainLoop`` -- what the logind power listener
-    imports, and the one list of it: ``trcc doctor`` asks this same function.
-    ``ImportError`` when dbus-python or PyGObject is missing."""
+    and Wayland capture import, and the one list of it: ``trcc doctor`` asks
+    this same function.  Missing from a venv, they are looked for beside the
+    Python it was made from (:func:`_borrow_base_site_packages`).
+    ``ImportError`` when dbus-python or PyGObject is missing from both."""
     log.debug("load_dbus_glib: called")
+    try:
+        return _import_dbus_glib_modules()
+    except ImportError as e:
+        log.info("load_dbus_glib: %s -- looking beside the base Python", e)
+        if not _borrow_base_site_packages():
+            raise
+        return _import_dbus_glib_modules()
+
+
+def _import_dbus_glib_modules() -> tuple[Any, Any, Any]:
+    """The imports themselves, from whatever ``sys.path`` holds now."""
+    log.debug("_import_dbus_glib_modules: called")
     import dbus  # pyright: ignore[reportMissingImports]
 
     # NOTE (investigated 2026-06-27): importing gi emits two

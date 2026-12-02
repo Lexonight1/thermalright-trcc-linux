@@ -51,6 +51,7 @@ from ...core._frames import unpad_rows
 from ...core.logs import per_frame
 from ...core.models import SCREENCAST_TICK_S, RawFrame
 from ...core.ports import CaptureNotReady, ScreenCapture
+from ..system._hotplug import load_dbus_glib
 
 log = logging.getLogger(__name__)
 #: ``_on_new_sample`` fires once per CAPTURED FRAME and logged at INFO.
@@ -61,9 +62,10 @@ PIPEWIRE_AVAILABLE = False
 _IMPORT_ERROR = ""
 
 try:
-    import dbus  # pyright: ignore[reportMissingImports]
+    # The power listener's import, so a venv finds the distro's bindings the
+    # same way for both (``load_dbus_glib`` borrows the base Python's folders).
+    dbus, GLib, DBusGMainLoop = load_dbus_glib()
     import gi  # pyright: ignore[reportMissingImports]
-    from dbus.mainloop.glib import DBusGMainLoop  # pyright: ignore[reportMissingImports]
     gi.require_version('Gst', '1.0')
     gi.require_version('GstApp', '1.0')
     gi.require_version('GstVideo', '1.0')
@@ -76,7 +78,6 @@ try:
     # run time, so a checker that sees the package still cannot see its
     # attributes -- hence one per NAME, where pyright reports them.
     from gi.repository import (  # noqa: F401 # pyright: ignore[reportMissingImports]
-        GLib,  # pyright: ignore[reportAttributeAccessIssue]
         Gst,  # pyright: ignore[reportAttributeAccessIssue]
         GstApp,  # pyright: ignore[reportAttributeAccessIssue]
         GstVideo,  # pyright: ignore[reportAttributeAccessIssue]

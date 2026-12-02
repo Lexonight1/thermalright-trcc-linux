@@ -270,7 +270,7 @@ Install with pipx -- there is no maintained ebuild:
 sudo emerge --ask dev-python/pipx sys-apps/sg3_utils media-video/ffmpeg media-libs/portaudio app-arch/7zip
 
 # Step 2: Install TRCC
-pipx install --system-site-packages trcc-linux
+pipx install trcc-linux
 
 # Step 3: Run the setup wizard (device permissions, desktop shortcut)
 trcc system setup
@@ -299,7 +299,7 @@ sudo dnf install pipx sg3_utils python3-pyside6 portaudio /usr/bin/ffmpeg /usr/b
 sudo dnf install lm_sensors grim python3-gobject python3-dbus python3-gstreamer1 gstreamer1-plugins-base pipewire-gstreamer
 
 # Step 3: Install TRCC
-pipx install --system-site-packages trcc-linux
+pipx install trcc-linux
 
 # Step 4: Run the setup wizard (device permissions, desktop shortcut)
 trcc system setup
@@ -332,7 +332,7 @@ sudo apt install pipx libusb-1.0-0 libportaudio2 sg3-utils p7zip-full libxcb-cur
 sudo apt install lm-sensors grim python3-gi python3-dbus python3-gst-1.0
 
 # Step 3: Install TRCC
-pipx install --system-site-packages trcc-linux
+pipx install trcc-linux
 
 # Step 4: Run the setup wizard
 trcc system setup
@@ -364,7 +364,7 @@ sudo pacman -S python-pipx sg3_utils pyside6 portaudio ffmpeg p7zip
 sudo pacman -S lm_sensors grim python-gobject python-dbus gst-python
 
 # Step 3: Install TRCC via pipx
-pipx install --system-site-packages trcc-linux
+pipx install trcc-linux
 
 # Step 4: Run the setup wizard
 trcc system setup
@@ -387,7 +387,7 @@ sudo zypper install python3-pipx sg3_utils libgthread-2_0-0 portaudio ffmpeg 7zi
 sudo zypper install sensors grim python3-gobject python3-dbus-python python3-gst
 
 # Step 3: Install TRCC
-pipx install --system-site-packages trcc-linux
+pipx install trcc-linux
 
 # Step 4: Run the setup wizard
 trcc system setup
@@ -417,7 +417,7 @@ sudo xbps-install sg3_utils python3-pipx python3-pyside6 portaudio ffmpeg p7zip
 sudo xbps-install lm_sensors grim python3-gobject python3-dbus python3-gst
 
 # Step 3: Install TRCC
-pipx install --system-site-packages trcc-linux
+pipx install trcc-linux
 
 # Step 4: Run the setup wizard
 trcc system setup
@@ -451,7 +451,7 @@ sudo apk add python3 pipx sg3_utils py3-pyside6 portaudio ffmpeg p7zip
 sudo apk add lm-sensors-detect grim py3-gobject3 py3-dbus
 
 # Step 3: Install TRCC
-pipx install --system-site-packages trcc-linux
+pipx install trcc-linux
 
 # Step 4: Run the setup wizard
 trcc system setup
@@ -481,7 +481,7 @@ sudo eopkg install lm-sensors grim python3-gobject python3-dbus
 
 # Step 3: Install pipx, then TRCC
 pip install pipx
-pipx install --system-site-packages trcc-linux
+pipx install trcc-linux
 
 # Step 4: Run the setup wizard
 trcc system setup
@@ -556,7 +556,7 @@ After the reboot, install it again with the one-liner above — it picks the RPM
 rpm-ostree install /usr/bin/ffmpeg /usr/bin/7z && systemctl reboot
 
 # Step 1: Create a Python virtual environment (system Python is read-only)
-python3 -m venv --system-site-packages ~/trcc-env
+python3 -m venv ~/trcc-env
 source ~/trcc-env/bin/activate
 
 # Step 2: Install TRCC
@@ -588,10 +588,9 @@ trcc system setup
 ```
 It installs the `.desktop` file and TRCC icon to your app menu without asking (skipped when a distro package already provides the menu entry).
 
-**Optional: Wayland screen capture** (for screen cast / eyedropper features):
+**Restore after sleep and Wayland screen capture** (screen cast / eyedropper) use the system's `python3-gobject` and `python3-dbus`, which TRCC finds from inside its venv. If `trcc doctor` reports `power-events` as WARN, layer them and reboot:
 ```bash
-source ~/trcc-env/bin/activate
-pip install dbus-python PyGObject
+rpm-ostree install python3-gobject python3-dbus && systemctl reboot
 ```
 
 **Alternative — Distrobox** (avoids layering anything onto the host):
@@ -1016,7 +1015,7 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 | `p7zip` / `7zip` / `/usr/bin/7z` | Unpacks the theme, cloud and mask archives — without it the theme browser stays empty |
 | `lm-sensors` / `lm_sensors` | Provides `sensors-detect`, which finds the driver your motherboard's fan chip needs (`trcc doctor` suggests it when fans can't be read) — optional. TRCC reads the sensors from sysfs itself |
 | `grim` | Screen capture on Wayland desktops — optional |
-| `python3-gobject` / `python3-dbus` | Hearing the computer suspend and resume, so the panel comes back after sleep; and PipeWire screen capture for GNOME/KDE on Wayland. A pipx install sees them only when made with `pipx install --system-site-packages` — pip then reuses any distro package that fits TRCC's version range and installs its own copy of the rest |
+| `python3-gobject` / `python3-dbus` | Hearing the computer suspend and resume, so the panel comes back after sleep; and PipeWire screen capture for GNOME/KDE on Wayland. A pipx or venv install finds the distro's copies by itself, beside the Python it was made from |
 | `portaudio` / `libportaudio2` | Audio I/O library — the sound bar a screen cast can draw (the Audio Visualizer module hears your computer through ffmpeg or PipeWire instead) |
 | `pyusb` + `libusb` | USB communication for HID LCD/LED devices (pulled in by pip automatically) |
 

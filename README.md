@@ -103,7 +103,7 @@ sudo apt install pipx libusb-1.0-0 sg3-utils p7zip-full ffmpeg libxcb-cursor0 py
 sudo dnf install pipx libusb1 sg3_utils /usr/bin/7z /usr/bin/ffmpeg python3-gobject python3-dbus  # Fedora
 
 # Install trcc-linux
-pipx install --system-site-packages trcc-linux
+pipx install trcc-linux
 trcc system setup        # interactive wizard — udev rules, desktop entry
 ```
 
@@ -111,7 +111,7 @@ Then **restart your computer** and run `trcc gui`.
 
 > **Full-colour JPEG frames:** also install libjpeg-turbo's TurboJPEG library — `libturbojpeg0` or `libturbojpeg` on Debian/Ubuntu, `turbojpeg` on Fedora. Without it TRCC uses Qt's encoder, which can lose colour detail on busy frames; `trcc doctor` says which one you have.
 
-> **Why `--system-site-packages`:** it lets TRCC use your distro's `python3-gi` and `python3-dbus`, which pip cannot build for you. Without them the panel does not come back after the computer sleeps, and Wayland screen capture is off. pip still checks every package against TRCC's version ranges and installs its own copy where yours does not fit.
+> **Why `python3-gi` and `python3-dbus`:** pip cannot build them, so they come from your distro, and TRCC finds them from inside its pipx environment. Without them the panel does not come back after the computer sleeps, and Wayland screen capture is off. `trcc doctor` says whether it found them (`power-events`).
 
 > `pipx` not installed? `sudo apt install pipx` (Debian/Ubuntu), `sudo dnf install pipx` (Fedora), `sudo pacman -S python-pipx` (Arch). See the **[Install Guide](doc/GUIDE_INSTALL.md)** for your distro.
 

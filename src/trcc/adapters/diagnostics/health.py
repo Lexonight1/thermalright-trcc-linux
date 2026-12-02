@@ -906,17 +906,6 @@ def check_hidapi_linux(platform: Platform) -> HealthCheckResult:
         message=f"{_named('hidapi', _distribution_version('hidapi'))} importable")
 
 
-def _venv_hides_system_packages() -> bool:
-    """Whether this Python is a venv made without ``--system-site-packages``
-    -- pipx's default -- so a distro's python3-gi and python3-dbus are
-    invisible to it however they are installed."""
-    config = Path(sys.prefix) / "pyvenv.cfg"
-    hides = sys.prefix != sys.base_prefix and "include-system-site-packages = false" in (
-        config.read_text(encoding="utf-8") if config.is_file() else "")
-    log.info("_venv_hides_system_packages: %s (%s)", hides, sys.prefix)
-    return hides
-
-
 def check_power_events_linux(platform: Platform) -> HealthCheckResult:
     """dbus-python + PyGObject: how TRCC hears logind say the computer is
     going to sleep and has woken -- without them a panel is not restored
@@ -932,16 +921,15 @@ def check_power_events_linux(platform: Platform) -> HealthCheckResult:
         dbus, _glib, _loop = load_dbus_glib()
         import gi  # pyright: ignore[reportMissingImports]
     except ImportError as e:
-        install = platform.software_install_hint("dbus-gi")
-        if not _venv_hides_system_packages():
-            hint = install
-        elif "pipx" in sys.prefix:
-            hint = (f"{install}, then reinstall so TRCC can see them: pipx "
-                    f"uninstall trcc-linux && pipx install "
-                    f"--system-site-packages trcc-linux")
-        else:
-            hint = (f"{install}, then recreate {sys.prefix} with python3 -m "
-                    f"venv --system-site-packages and reinstall trcc-linux in it")
+        hint = platform.software_install_hint("dbus-gi")
+        if sys.prefix != sys.base_prefix:
+            # A venv finds them only beside the Python it was made from
+            # (``_hotplug._borrow_base_site_packages``): one installed for
+            # another Python is the same as none.
+            hint = (f"{hint} -- for the Python this venv was made from "
+                    f"({sys.base_prefix}, {sys.version_info.major}."
+                    f"{sys.version_info.minor})")
+        log.info("check_power_events_linux: %s; hint %r", e, hint)
         return HealthCheckResult(
             name="power-events", severity="WARN",
             message=f"dbus-python or PyGObject not importable ({e}) -- panels "

@@ -80,7 +80,7 @@ curl -LO https://github.com/Lexonight1/thermalright-trcc-linux/releases/latest/d
 
 ### pipx (any distro, if packages don't work)
 ```bash
-pipx install --system-site-packages trcc-linux
+pipx install trcc-linux
 ```
 
 Needs Python 3.10 or newer. Install the system packages first — your distro's section in the [Installation Guide](GUIDE_INSTALL.md#pypi-install-alternative) lists them.
