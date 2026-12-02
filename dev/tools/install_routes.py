@@ -288,13 +288,19 @@ def run_route(route: Route, guide: list[Section], work: Path, wheel: Path | None
     if wheel:
         mounts += ["-v", f"{wheel.parent}:/w:ro,Z"]
     env = [f"--env={pair}" for pair in route.env]
-    command = ["podman", "run", "--rm", "--memory=2g", "--cpus=2", *mounts, *env,
+    # podman's own --timeout kills the CONTAINER.  Python's kills only the
+    # podman client: three stuck routes ran on for six hours that way, their
+    # pasta helpers holding enough pipe memory that new pipes were made at a
+    # page or two, and ci_local's daemon smokes blocked on a full stderr
+    # (2026-12-02).  Python's stays as a backstop.
+    command = ["podman", "run", "--rm", f"--timeout={_SECONDS_PER_ROUTE}",
+               "--memory=2g", "--cpus=2", *mounts, *env,
                route.image, "sh", "-c",
                _RUNNER.format(ready=route.ready or "true", answer=route.answer,
                               tty=int(route.tty))]
     try:
         done = subprocess.run(command, cwd=work, capture_output=True, text=True,
-                              timeout=_SECONDS_PER_ROUTE, check=False)
+                              timeout=_SECONDS_PER_ROUTE + 60, check=False)
     except subprocess.TimeoutExpired:
         return Outcome(route, errors=(f"timed out after {_SECONDS_PER_ROUTE}s",))
     return _read(route, done.stdout + done.stderr)
