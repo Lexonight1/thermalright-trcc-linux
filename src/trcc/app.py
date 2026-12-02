@@ -19,6 +19,7 @@ from .adapters.theme.filesystem import FileContentStore
 from .core.commands import Command
 from .core.errors import (
     NotADeviceKey,
+    UsbBackendMissing,
 )
 from .core.events import (
     BackgroundChanged,
@@ -756,9 +757,11 @@ class App(CommandBus):
                 self._connect_for(cmd)
             try:
                 result = cmd.execute(self)
-            except NotADeviceKey as e:
-                # Settings refused an entry for a key naming no device: the
-                # Command's own failed Result, as a capability refusal is.
+            except (NotADeviceKey, UsbBackendMissing) as e:
+                # Settings refused an entry for a key naming no device, or
+                # there is no libusb to scan with: the Command's own failed
+                # Result, as a capability refusal is -- the App stays up and
+                # every UI hears why (no libusb killed it at boot, 2026-12-02).
                 result = cmd.refusal(str(e))
         if not getattr(result, "ok", True):
             # A per-tick Command that fails fails again next tick: warn once

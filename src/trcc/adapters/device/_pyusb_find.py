@@ -23,6 +23,9 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from usb.core import NoBackendError
+
+from ...core.errors import UsbBackendMissing
 from ...core.logs import per_frame
 
 log = logging.getLogger(__name__)
@@ -56,9 +59,20 @@ def find(*args: Any, **kwargs: Any) -> Any:
     Identical signature + return type.  Routes through ``libusb_package.find``
     where it's installed (Windows, via the bundled DLL) and falls back to
     ``usb.core.find`` everywhere else (Linux/macOS/BSD system libusb).
+
+    No libusb at all raises :class:`UsbBackendMissing` -- an ``OSError``, as
+    every caller expects a failed scan to be -- in place of pyusb's
+    ``NoBackendError``, a ``ValueError`` that killed the App at boot.
     """
     frame_log.debug("find: %s", kwargs)
-    return _find(*args, **kwargs)
+    try:
+        return _find(*args, **kwargs)
+    except NoBackendError as e:
+        log.warning("find: no libusb-1.0 backend (%s) -- no USB device can be "
+                    "listed or opened", e)
+        raise UsbBackendMissing(
+            "libusb-1.0 is not installed, so TRCC cannot see any USB device "
+            "-- `trcc doctor` names the package to install") from e
 
 
 def usb_path(dev: Any) -> str | None:

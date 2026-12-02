@@ -857,7 +857,8 @@ def _libusb_version(backend: Any) -> str | None:
 
 
 def check_usb_backend(platform: Platform) -> HealthCheckResult:
-    """pyusb and the libusb under it open every HID, bulk, LY and LED device.
+    """pyusb and the libusb under it list every device and open every HID,
+    bulk, LY and LED one.
     Asked through the same seam ``find()`` uses (``_pyusb_find.backend``)."""
     log.info("check_usb_backend: called")
     pyusb = _distribution_version("pyusb")
@@ -877,8 +878,9 @@ def check_usb_backend(platform: Platform) -> HealthCheckResult:
     if found is None:
         return HealthCheckResult(
             name="usb-backend", severity="WARN",
-            message=f"pyusb {pyusb}, but no libusb-1.0 -- HID, bulk, LY and "
-                    f"LED devices cannot be opened",
+            message=f"pyusb {pyusb}, but no libusb-1.0 -- TRCC cannot find "
+                    f"or open any device, SCSI panels included (the scan "
+                    f"lists every device through it)",
             fix_hint=platform.software_install_hint("libusb"))
     return HealthCheckResult(
         name="usb-backend", severity="OK",

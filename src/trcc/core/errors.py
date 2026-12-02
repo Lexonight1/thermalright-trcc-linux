@@ -49,6 +49,19 @@ class DeviceDisconnectedError(TransportError):
     """
 
 
+class UsbBackendMissing(TransportError, OSError):
+    """No libusb-1.0 under pyusb, so no USB device can be listed or opened.
+
+    pyusb says so with ``NoBackendError``, a ``ValueError``; every catch that
+    expects a scan to fail as an ``OSError`` -- ``trcc doctor``, ``trcc
+    report``, quickstart -- let that through, and the App died at its first
+    scan (measured 2026-12-02, Debian 13 without libusb).  This is both: a
+    TransportError, because the USB layer failed, and an ``OSError``, because
+    that is what a failed scan is caught as.  ``App.dispatch`` answers it as
+    the Command's own failed Result, as it does :class:`NotADeviceKey`.
+    """
+
+
 class PermissionError_(TransportError):
     """Host OS denied access (missing udev rule, kernel driver, etc.).
 
