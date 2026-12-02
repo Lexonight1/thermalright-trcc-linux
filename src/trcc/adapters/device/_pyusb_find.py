@@ -37,6 +37,19 @@ except ImportError:
     log.debug("pyusb backend: system libusb via usb.core.find")
 
 
+def backend() -> Any | None:
+    """The libusb backend :func:`find` uses -- libusb_package's bundled one
+    where it is installed, else the system's -- or None when there is none.
+    ``trcc doctor`` asks this, so it reports the libusb TRCC talks through."""
+    log.debug("backend: called")
+    try:
+        from libusb_package import get_libusb1_backend  # pyright: ignore[reportMissingImports]
+        return get_libusb1_backend()
+    except ImportError:
+        import usb.backend.libusb1
+        return usb.backend.libusb1.get_backend()
+
+
 def find(*args: Any, **kwargs: Any) -> Any:
     """Drop-in for ``usb.core.find()`` with a Windows-compatible backend.
 

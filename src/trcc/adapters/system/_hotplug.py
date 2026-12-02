@@ -102,6 +102,29 @@ def _import_pyudev() -> Any | None:
     return pyudev
 
 
+def load_dbus_glib() -> tuple[Any, Any, Any]:
+    """``dbus``, GLib and ``DBusGMainLoop`` -- what the logind power listener
+    imports, and the one list of it: ``trcc doctor`` asks this same function.
+    ``ImportError`` when dbus-python or PyGObject is missing."""
+    log.debug("load_dbus_glib: called")
+    import dbus  # pyright: ignore[reportMissingImports]
+
+    # NOTE (investigated 2026-06-27): importing gi emits two
+    # DeprecationWarnings on Python 3.14 (GLib.unix_signal_add_full +
+    # asyncio event-loop policy) from PyGObject's OWN internals — not our
+    # calls.  Latest gi (3.56.3) still warns; our 3.12 floor is clean.
+    # Upstream + cosmetic, and this guarded import already degrades
+    # gracefully.  Leave it — don't filter blindly or monkeypatch gi.
+    import gi  # noqa: F401  # pyright: ignore[reportMissingImports]
+    from dbus.mainloop.glib import (  # pyright: ignore[reportMissingImports]
+        DBusGMainLoop,
+    )
+    from gi.repository import (  # pyright: ignore[reportMissingImports]
+        GLib,  # pyright: ignore[reportAttributeAccessIssue]
+    )
+    return dbus, GLib, DBusGMainLoop
+
+
 def _import_dbus_glib() -> tuple[Any, Any] | None:
     """Import dbus + GLib for the logind power listener.
 
@@ -112,21 +135,7 @@ def _import_dbus_glib() -> tuple[Any, Any] | None:
     """
     log.debug("_import_dbus_glib: called")
     try:
-        import dbus  # pyright: ignore[reportMissingImports]
-
-        # NOTE (investigated 2026-06-27): importing gi emits two
-        # DeprecationWarnings on Python 3.14 (GLib.unix_signal_add_full +
-        # asyncio event-loop policy) from PyGObject's OWN internals — not our
-        # calls.  Latest gi (3.56.3) still warns; our 3.12 floor is clean.
-        # Upstream + cosmetic, and this guarded import already degrades
-        # gracefully.  Leave it — don't filter blindly or monkeypatch gi.
-        import gi  # noqa: F401  # pyright: ignore[reportMissingImports]
-        from dbus.mainloop.glib import (  # pyright: ignore[reportMissingImports]
-            DBusGMainLoop,
-        )
-        from gi.repository import (  # pyright: ignore[reportMissingImports]
-            GLib,  # pyright: ignore[reportAttributeAccessIssue]
-        )
+        dbus, GLib, DBusGMainLoop = load_dbus_glib()
     except ImportError as e:
         log.debug("logind power listener: dependency missing (%s)", e)
         return None
@@ -170,8 +179,8 @@ class _LinuxPowerListener:
         if deps is None:
             log.info(
                 "logind power listener: dbus-python or PyGObject not "
-                "installed — install with `pip install dbus-python "
-                "PyGObject` for suspend/resume events",
+                "importable — no suspend/resume events, so panels are not "
+                "restored after sleep; `trcc doctor` says how to add them",
             )
             return
         dbus, glib = deps

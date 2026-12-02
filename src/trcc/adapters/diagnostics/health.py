@@ -17,6 +17,8 @@ go through that function, so registration = inclusion.
 """
 from __future__ import annotations
 
+import ctypes
+import ctypes.util
 import logging
 import os
 import re
@@ -25,10 +27,11 @@ import subprocess
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import Any
 
 from ...core import toolchain
 from ...core.diagnostics import HealthCheckResult, HealthReport, Severity
-from ...core.models import OUR_PACKAGE, ModuleInfo
+from ...core.models import OUR_PACKAGE, SUBPROCESS_NO_WINDOW, ModuleInfo
 from ...core.ports import Paths, Platform
 from ..sensors._pawnio_cpu import PawnioCpu
 from ..sensors.nvml import NVML_RELOAD_HINT, GpuStateFn, nvml_init_state
@@ -256,7 +259,8 @@ def check_gpu_sensors(
     if initialized:
         return HealthCheckResult(
             name="gpu-sensors", severity="OK",
-            message="NVIDIA GPU sensors available (NVML initialized)",
+            message=f"NVIDIA GPU sensors available (NVML initialized, "
+                    f"{_named('nvidia-ml-py', _distribution_version('nvidia-ml-py'))})",
         )
     if not nvidia_gpu_present():
         return HealthCheckResult(
@@ -333,7 +337,8 @@ def check_ffmpeg_present(platform: Platform) -> HealthCheckResult:
     if found:
         return HealthCheckResult(
             name="ffmpeg", severity="OK",
-            message=f"{found} on PATH (video themes will decode)",
+            message=f"{_named(found, program_version('ffmpeg'))} on PATH "
+                    f"(video themes will decode)",
         )
     if off_path is not None:
         # Installed but unreachable.  Telling this user to install it sends
@@ -408,7 +413,7 @@ def check_qt_importable() -> HealthCheckResult:
     """PySide6 is required for the GUI; absence is WARN if headless."""
     log.info("check_qt_importable: called")
     try:
-        import PySide6  # noqa: F401
+        import PySide6
     except ImportError:
         version = toolchain.installed_elsewhere("PySide6")
         if version is not None:
@@ -425,9 +430,11 @@ def check_qt_importable() -> HealthCheckResult:
             message="PySide6 not installed (GUI mode unavailable)",
             fix_hint="pip install PySide6 — only needed for `trcc gui`",
         )
+    from PySide6 import QtCore
+
     return HealthCheckResult(
         name="pyside6", severity="OK",
-        message="PySide6 importable",
+        message=f"PySide6 {PySide6.__version__} (Qt {QtCore.qVersion()}) importable",
     )
 
 
@@ -755,7 +762,8 @@ def check_seven_zip_present(platform: Platform) -> HealthCheckResult:
     if found:
         return HealthCheckResult(
             name="7z", severity="OK",
-            message=f"{found} on PATH (theme-pack extraction available)",
+            message=f"{_named(found, program_version('7z'))} on PATH "
+                    f"(theme-pack extraction available)",
         )
     if off_path is not None:
         return HealthCheckResult(
@@ -769,6 +777,235 @@ def check_seven_zip_present(platform: Platform) -> HealthCheckResult:
         message=f"7z not found (tried: {toolchain.tried('7z')})",
         fix_hint=_install_advice(platform, "7z", "/usr/bin/7z"),
     )
+
+
+# =========================================================================
+# Dependency versions -- what a report needs to say beside "found"
+# =========================================================================
+
+#: How each program says its version: its arguments, and where the number
+#: sits in what it prints.  Read off real banners on 2026-12-02: ffmpeg 9.0.2,
+#: 7-Zip 26.06 as 7z, 7zz and 7za ("7-Zip (z) 26.06 (x64) : ..."), pw-record
+#: 1.6.12.  p7zip prints "7-Zip [64] 16.02", which the same pattern reads.
+_VERSION_PROBES: dict[str, tuple[tuple[str, ...], re.Pattern[str]]] = {
+    "ffmpeg": (("-version",), re.compile(r"ffmpeg version (\S+)")),
+    "7z": ((), re.compile(r"7-Zip[^:\n]*?(\d+\.\d+)")),
+    "pw-record": (("--version",), re.compile(r"Linked with libpipewire (\S+)")),
+}
+
+
+def program_version(tool: str) -> str | None:
+    """The version *tool* reports about itself, or None when it is not here,
+    has no probe, or does not say."""
+    probe, found = _VERSION_PROBES.get(tool), toolchain.resolve(tool)
+    if probe is None or found is None:
+        log.info("program_version: %s -- no probe or not found", tool)
+        return None
+    args, pattern = probe
+    try:
+        ran = subprocess.run([found, *args], capture_output=True, text=True,
+                             timeout=5, stdin=subprocess.DEVNULL,
+                             creationflags=SUBPROCESS_NO_WINDOW)
+    except (OSError, subprocess.SubprocessError) as e:
+        log.warning("program_version: %s did not run: %s", found, e)
+        return None
+    match = pattern.search(ran.stdout + ran.stderr)
+    version = match.group(1) if match else None
+    log.info("program_version: %s -> %s", found, version)
+    return version
+
+
+def _distribution_version(distribution: str) -> str | None:
+    """The installed version of a Python distribution, or None."""
+    import importlib.metadata as md
+
+    try:
+        version = md.version(distribution)
+    except md.PackageNotFoundError:
+        version = None
+    log.info("_distribution_version: %s -> %s", distribution, version)
+    return version
+
+
+def _named(name: str, version: str | None) -> str:
+    """``name version``, or the name alone when the version is unknown."""
+    log.debug("_named: %s %s", name, version)
+    return f"{name} {version}" if version else name
+
+
+class _LibusbVersion(ctypes.Structure):
+    """libusb's ``struct libusb_version`` (libusb.h)."""
+    _fields_ = [("major", ctypes.c_uint16), ("minor", ctypes.c_uint16),
+                ("micro", ctypes.c_uint16), ("nano", ctypes.c_uint16),
+                ("rc", ctypes.c_char_p), ("describe", ctypes.c_char_p)]
+
+
+def _libusb_version(backend: Any) -> str | None:
+    """The version of the libusb pyusb loaded -- asked of that very library,
+    so the report names the one TRCC talks through.  pyusb never calls
+    ``libusb_get_version`` itself, so typing it here changes nothing of its."""
+    try:
+        get = backend.lib.libusb_get_version
+        get.restype = ctypes.POINTER(_LibusbVersion)
+        found = get().contents
+        version = f"{found.major}.{found.minor}.{found.micro}"
+    except (AttributeError, OSError, ValueError) as e:
+        log.info("_libusb_version: unknown (%s)", e)
+        return None
+    log.info("_libusb_version: %s", version)
+    return version
+
+
+def check_usb_backend(platform: Platform) -> HealthCheckResult:
+    """pyusb and the libusb under it open every HID, bulk, LY and LED device.
+    Asked through the same seam ``find()`` uses (``_pyusb_find.backend``)."""
+    log.info("check_usb_backend: called")
+    pyusb = _distribution_version("pyusb")
+    if pyusb is None:
+        return HealthCheckResult(
+            name="usb-backend", severity="WARN",
+            message="pyusb not installed -- HID, bulk, LY and LED devices "
+                    "cannot be opened",
+            fix_hint="pyusb is part of trcc-linux: reinstall trcc-linux")
+    from ..device._pyusb_find import backend
+
+    try:
+        found = backend()
+    except Exception as e:                     # a broken libusb raises its own
+        log.warning("check_usb_backend: backend failed: %s", e)
+        found = None
+    if found is None:
+        return HealthCheckResult(
+            name="usb-backend", severity="WARN",
+            message=f"pyusb {pyusb}, but no libusb-1.0 -- HID, bulk, LY and "
+                    f"LED devices cannot be opened",
+            fix_hint=platform.software_install_hint("libusb"))
+    return HealthCheckResult(
+        name="usb-backend", severity="OK",
+        message=f"pyusb {pyusb}, {_named('libusb', _libusb_version(found))}")
+
+
+def check_hidapi_linux(platform: Platform) -> HealthCheckResult:
+    """hidapi sends HID output reports -- the only frames some HID firmware
+    accepts (the Frozen Warframe SE 4.07 is blank without it, #228)."""
+    log.info("check_hidapi_linux: called")
+    if sys.platform != "linux":
+        return HealthCheckResult(name="hidapi", severity="OK",
+                                 message="Not applicable here")
+    try:
+        import hid  # noqa: F401
+    except ImportError as e:
+        log.warning("check_hidapi_linux: %s", e)
+        return HealthCheckResult(
+            name="hidapi", severity="WARN",
+            message="hidapi not importable -- HID panels whose firmware takes "
+                    "frames only as HID reports stay blank",
+            fix_hint=platform.software_install_hint("hidapi"))
+    return HealthCheckResult(
+        name="hidapi", severity="OK",
+        message=f"{_named('hidapi', _distribution_version('hidapi'))} importable")
+
+
+def _venv_hides_system_packages() -> bool:
+    """Whether this Python is a venv made without ``--system-site-packages``
+    -- pipx's default -- so a distro's python3-gi and python3-dbus are
+    invisible to it however they are installed."""
+    config = Path(sys.prefix) / "pyvenv.cfg"
+    hides = sys.prefix != sys.base_prefix and "include-system-site-packages = false" in (
+        config.read_text(encoding="utf-8") if config.is_file() else "")
+    log.info("_venv_hides_system_packages: %s (%s)", hides, sys.prefix)
+    return hides
+
+
+def check_power_events_linux(platform: Platform) -> HealthCheckResult:
+    """dbus-python + PyGObject: how TRCC hears logind say the computer is
+    going to sleep and has woken -- without them a panel is not restored
+    after sleep -- and what Wayland screen capture is built on.  Asked through
+    the listener's own import (``_hotplug.load_dbus_glib``)."""
+    log.info("check_power_events_linux: called")
+    if sys.platform != "linux":
+        return HealthCheckResult(name="power-events", severity="OK",
+                                 message="Not applicable here")
+    from ..system._hotplug import load_dbus_glib
+
+    try:
+        dbus, _glib, _loop = load_dbus_glib()
+        import gi  # pyright: ignore[reportMissingImports]
+    except ImportError as e:
+        install = platform.software_install_hint("dbus-gi")
+        if not _venv_hides_system_packages():
+            hint = install
+        elif "pipx" in sys.prefix:
+            hint = (f"{install}, then reinstall so TRCC can see them: pipx "
+                    f"uninstall trcc-linux && pipx install "
+                    f"--system-site-packages trcc-linux")
+        else:
+            hint = (f"{install}, then recreate {sys.prefix} with python3 -m "
+                    f"venv --system-site-packages and reinstall trcc-linux in it")
+        return HealthCheckResult(
+            name="power-events", severity="WARN",
+            message=f"dbus-python or PyGObject not importable ({e}) -- panels "
+                    f"are not restored after sleep, and Wayland screen capture "
+                    f"is off",
+            fix_hint=hint)
+    return HealthCheckResult(
+        name="power-events", severity="OK",
+        message=f"dbus-python {dbus.__version__}, PyGObject {gi.__version__} "
+                f"-- TRCC hears suspend and resume")
+
+
+def check_screencast_sound() -> HealthCheckResult:
+    """sounddevice + PortAudio draw the screencast's sound bars -- nothing
+    else uses them.  PortAudio's version is asked without starting it
+    (``Pa_GetVersionText`` needs no ``Pa_Initialize``), so the check opens no
+    sound device."""
+    log.info("check_screencast_sound: called")
+    sounddevice = _distribution_version("sounddevice")
+    name = ctypes.util.find_library("portaudio")
+    portaudio = None
+    if name is not None:
+        try:
+            text = ctypes.CDLL(name).Pa_GetVersionText
+            text.restype = ctypes.c_char_p
+            portaudio = text().decode(errors="replace")
+        except (OSError, AttributeError) as e:
+            log.warning("check_screencast_sound: %s not usable: %s", name, e)
+    log.info("check_screencast_sound: sounddevice=%s portaudio=%s",
+             sounddevice, portaudio)
+    if sounddevice is None:
+        message = "no sounddevice -- a screencast draws no sound bars"
+    elif portaudio is None and sys.platform == "linux":
+        message = (f"sounddevice {sounddevice}, but no PortAudio library -- a "
+                   f"screencast draws no sound bars")
+    else:
+        message = (f"sounddevice {sounddevice}, "
+                   f"{portaudio or 'PortAudio bundled with it'} -- the "
+                   f"screencast's sound bars work")
+    return HealthCheckResult(name="screencast-sound", severity="OK",
+                             message=message)
+
+
+def check_audio_visuals(platform: Platform,
+                        modules: Sequence[ModuleInfo]) -> HealthCheckResult:
+    """What the Audio Visualizer module would hear the music with, and its
+    version -- asked of this OS's own ``SoundInput``, so the doctor and the
+    module cannot disagree.  WARN only while the module is on."""
+    log.info("check_audio_visuals: called")
+    sound = type(platform).SOUND_INPUT
+    if sound is None:
+        return HealthCheckResult(name="audio-visuals", severity="OK",
+                                 message="Audio visuals are not available on this OS")
+    if listener := sound.listener():
+        version = (program_version(listener) if listener in _VERSION_PROBES
+                   else _distribution_version(listener))
+        return HealthCheckResult(
+            name="audio-visuals", severity="OK",
+            message=f"audio visuals hear the music through "
+                    f"{_named(listener, version)}")
+    on = any(m.key == "visualizer" and m.enabled for m in modules)
+    return HealthCheckResult(
+        name="audio-visuals", severity="WARN" if on else "OK",
+        message=f"audio visuals would be silent: {sound.problem()}")
 
 
 # =========================================================================
@@ -801,6 +1038,11 @@ def run_health_checks(
         check_package_owner(platform),
         check_jpeg_encoder(),
         check_qt_importable(),
+        check_usb_backend(platform),
+        check_hidapi_linux(platform),
+        check_power_events_linux(platform),
+        check_screencast_sound(),
+        check_audio_visuals(platform, modules),
         check_udev_rules_linux(),
         check_world_open_scsi_linux(),
         check_module_devices(modules),

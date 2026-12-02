@@ -78,6 +78,12 @@ class MonitorSoundInput(SoundInput):
                 "-ar", str(SOUND_RATE), "pipe:1"]
 
     @classmethod
+    def listener(cls) -> str:
+        """The program that would listen: ``ffmpeg``, ``pw-record`` or ""."""
+        log.debug("MonitorSoundInput.listener")
+        return cls.tool()
+
+    @classmethod
     def problem(cls) -> str:
         """Nothing to listen with: ffmpeg with a PulseAudio server (or
         PipeWire's Pulse layer), or PipeWire's pw-record."""

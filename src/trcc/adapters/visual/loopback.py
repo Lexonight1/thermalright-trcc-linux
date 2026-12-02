@@ -51,6 +51,13 @@ class LoopbackSoundInput(SoundInput):
         log.debug("LoopbackSoundInput.problem: %r", problem)
         return problem
 
+    @classmethod
+    def listener(cls) -> str:
+        """``soundcard`` when it is installed, else ""."""
+        listener = "" if cls.problem() else "soundcard"
+        log.debug("LoopbackSoundInput.listener: %r", listener)
+        return listener
+
     def open(self) -> None:
         """Called on the reader's thread, inside its COM apartment: the
         default output's loopback."""

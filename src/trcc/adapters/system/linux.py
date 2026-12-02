@@ -481,6 +481,11 @@ _RPM_PACKAGES: Mapping[str, str] = MappingProxyType({
     "ffmpeg": "/usr/bin/ffmpeg",
     # By name: Fedora ships it in /usr/bin, EL in /usr/sbin (AppStream).
     "sensors-detect": "lm_sensors",
+    # Repology, 2026-12-02: Fedora 43 and CentOS Stream 10 name both so.
+    "dbus-gi": "python3-dbus python3-gobject",
+    # What the RPM itself Requires (release.yml).
+    "libusb": "libusb1",
+    "hidapi": "python3-hidapi",
 })
 
 #: Probe order, first match wins.  Preserved exactly from the class tuple it
@@ -508,7 +513,10 @@ _FAMILIES: tuple[LinuxFamily, ...] = (
         install_cmd="sudo apt install {pkg}",
         package_upgrade=download_and_install("trcc-linux-latest_all.deb",
                                              "sudo apt install"),
-        packages={"pynvml": "python3-pynvml", "sensors-detect": "lm-sensors"},
+        packages={"pynvml": "python3-pynvml", "sensors-detect": "lm-sensors",
+                  "dbus-gi": "python3-dbus python3-gi",   # Repology 2026-12-02
+                  # What the .deb itself Depends on (release.yml).
+                  "libusb": "libusb-1.0-0", "hidapi": "python3-hid"},
     ),
     LinuxFamily(
         name="Arch-family", manager="pacman",
@@ -520,7 +528,11 @@ _FAMILIES: tuple[LinuxFamily, ...] = (
         foreign_upgrade=("yay -Syu {pkg}   # or paru -Syu -- {pkg} comes from "
                          "the AUR, not TRCC's own " + OUR_PACKAGE),
         # Arch names it differently, and advising Debian's name here is #207.
-        packages={"pynvml": "python-nvidia-ml-py", "sensors-detect": "lm_sensors"},
+        packages={"pynvml": "python-nvidia-ml-py", "sensors-detect": "lm_sensors",
+                  "dbus-gi": "python-dbus python-gobject",   # Repology 2026-12-02
+                  # The Arch package's own depend (release.yml).  No hidapi
+                  # row: python-hid and python-hidapi conflict there (#293).
+                  "libusb": "libusb"},
     ),
     LinuxFamily(
         name="SUSE-family", manager="zypper",
@@ -616,6 +628,11 @@ _UNCONFIRMED_FALLBACK: dict[str, str] = {
     "pynvml": "pip install nvidia-ml-py",
     # lm-sensors (Debian), lm_sensors (Fedora, Arch), sensors (openSUSE).
     "sensors-detect": "install lm-sensors (lm_sensors) with your package manager",
+    # dbus-python + PyGObject: python3-dbus/python3-gi (Debian),
+    # python3-gobject (Fedora), python-* (Arch) -- confirmed per family above.
+    "dbus-gi": "install dbus-python and PyGObject with your package manager",
+    "libusb": "install libusb-1.0 with your package manager",
+    "hidapi": "install the hidapi Python module (pip install hidapi, or your distro's package)",
 }
 
 # Tools whose package name DIFFERS per distro.  One name for all of Linux is a

@@ -771,6 +771,14 @@ class SoundInput(ABC):
         log.debug("SoundInput.problem: %s has none", cls.__name__)
         return ""
 
+    @classmethod
+    def listener(cls) -> str:
+        """The program or Python package that hears the music here --
+        ``ffmpeg``, ``pw-record``, ``soundcard``, ``catap`` -- or "" when none
+        can.  Named so ``trcc doctor`` reports it and its version."""
+        log.debug("SoundInput.listener: %s names none", cls.__name__)
+        return ""
+
 
 class CaptureNotReady(OSError):
     """The capture source is starting up and will answer later.

@@ -102,6 +102,13 @@ class TapSoundInput(SoundInput):
         log.debug("TapSoundInput.problem: %r", problem)
         return problem
 
+    @classmethod
+    def listener(cls) -> str:
+        """``catap`` when this Mac can tap its output, else ""."""
+        listener = "" if cls.problem() else "catap"
+        log.debug("TapSoundInput.listener: %r", listener)
+        return listener
+
     def open(self) -> None:
         log.info("TapSoundInput.open")
         if problem := self.problem():
