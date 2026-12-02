@@ -1142,6 +1142,15 @@ Non-Linux bugs get the slowest, most disciplined approach in this repo. The Linu
    (not in stock Fedora), `pkg install p7zip` (deleted from FreeBSD as
    vulnerable), `pkg_add ffmpeg` (no such package on NetBSD).  Every one had
    been shipping.
+3b. **`python3.12 dev/tools/install_routes.py`** — runs every install route
+   `doc/GUIDE_INSTALL.md` gives, verbatim, in a capped container against a
+   wheel of the tree, then asks the installed TRCC where PySide6, `hid` and
+   dbus/gi came from.  ~4 min a route, one at a time: about an hour, so say so
+   before starting.  Online, so it cannot be a test;
+   `tests/test_install_routes.py` gates offline that every section installing
+   TRCC has a route or a stated reason.  A **BROKEN** row blocks: a command we
+   print does not install.  Earned 2026-12-02: a pipx change measured on five
+   distros broke Alpine, where PyPI has no musl PySide6.
 4. Commit + push existing changes to `main`
 5. Bump the version — **exactly two literals**: `src/trcc/__version__.py` and
    `pyproject.toml`.  **Do NOT add one to `flake.nix`** — it derives the version
