@@ -1176,9 +1176,15 @@ def test_a_redirected_report_says_it_is_not_the_report(
     report and names the file to attach -- in the output, and on stderr,
     which the redirect leaves on the terminal.
 
-    MUTATION CHECK: drop the not-a-terminal branch and both lines are gone."""
+    MUTATION CHECK: drop the not-a-terminal branch and both lines are gone.
+
+    The trcc launchers on PATH are this machine's, not the test's: a box with
+    two (~/.local/bin and /usr/bin) logged "2 trcc on PATH" onto the stderr
+    this compares, and failed here while CI passed (2026-12-02)."""
+    from trcc.adapters.diagnostics import install
     from trcc.ui.cli import system
     monkeypatch.setattr(system, "_to_a_terminal", lambda: False)
+    monkeypatch.setattr(install, "_find_executables", lambda name="trcc": ())
 
     result = cli_runner.invoke(_app(), ["report"])
 
