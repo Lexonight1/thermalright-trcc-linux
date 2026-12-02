@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.util
+import importlib
 import logging
 import os
 import re
@@ -409,8 +410,20 @@ def check_jpeg_encoder() -> HealthCheckResult:
                  "(4:2:0 below quality 91)"))
 
 
+#: Every Qt module the tree imports (measured 2026-12-02: QtCore, QtGui and
+#: QtWidgets, nothing else).  The renderer needs only the first two, so a
+#: missing QtWidgets costs the windows, not the panel.
+_QT_MODULES = ("QtCore", "QtGui", "QtWidgets")
+
+
 def check_qt_importable() -> HealthCheckResult:
-    """PySide6 is required for the GUI; absence is WARN if headless."""
+    """PySide6 is required for the GUI; absence is WARN if headless.
+
+    ``import PySide6`` alone proves nothing: Debian, Ubuntu and Void split
+    PySide6 by Qt module, and their QtCore package alone ships the whole
+    package's metadata, so a TRCC with no QtWidgets passed this check (found
+    2026-12-02).  Each module the tree uses is imported, and the first that
+    fails is named."""
     log.info("check_qt_importable: called")
     try:
         import PySide6
@@ -430,6 +443,25 @@ def check_qt_importable() -> HealthCheckResult:
             message="PySide6 not installed (GUI mode unavailable)",
             fix_hint="pip install PySide6 — only needed for `trcc gui`",
         )
+    for module in _QT_MODULES:
+        try:
+            importlib.import_module(f"PySide6.{module}")
+        except ImportError as e:
+            log.warning("check_qt_importable: PySide6 %s, but PySide6.%s failed: %s",
+                        PySide6.__version__, module, e)
+            return HealthCheckResult(
+                name="pyside6", severity="WARN",
+                message=f"PySide6 {PySide6.__version__}, but PySide6.{module} "
+                        f"did not import: {e} ("
+                        + ("no GUI window" if module == "QtWidgets"
+                           else "no GUI and no LCD frames") + ")",
+                fix_hint=(f"This PySide6 has no {module}: a distro that splits "
+                          f"PySide6 by Qt module installed only some of it. "
+                          f"Install the distro's package for {module}."
+                          if isinstance(e, ModuleNotFoundError) else
+                          "A system library it needs is missing -- the error "
+                          "above names the file."),
+            )
     from PySide6 import QtCore
 
     return HealthCheckResult(

@@ -235,3 +235,59 @@ def test_power_events_is_ok_when_the_listener_can_import(
     assert result.severity == "OK"
     assert result.message == ("dbus-python 1.3.2, PyGObject 1.3.2 -- TRCC hears "
                               "suspend and resume")
+
+
+
+def _fail_import(monkeypatch: pytest.MonkeyPatch, module: str, error: ImportError) -> None:
+    """The doctor's import of *module* raises *error*; every other import is
+    real.  Not ``sys.modules[module] = None``: the suite's teardown imports
+    Qt before monkeypatch puts it back."""
+    real = health.importlib.import_module
+
+    def failing(name: str) -> object:
+        if name == module:
+            raise error
+        return real(name)
+
+    monkeypatch.setattr(health.importlib, "import_module", failing)
+
+def test_a_split_pyside6_without_qtwidgets_is_a_warning_naming_it(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """Debian's python3-pyside6.qtcore alone made ``import PySide6`` pass, and
+    the doctor said OK while TRCC could open no window (2026-12-02).
+    MUTATION CHECK: drop "QtWidgets" from ``_QT_MODULES`` and this passes OK."""
+    import PySide6
+    _fail_import(monkeypatch, "PySide6.QtWidgets",
+                 ModuleNotFoundError("No module named 'PySide6.QtWidgets'"))
+    result = health.check_qt_importable()
+    assert (result.severity, result.message, result.fix_hint) == (
+        "WARN",
+        f"PySide6 {PySide6.__version__}, but PySide6.QtWidgets did not import: "
+        "No module named 'PySide6.QtWidgets' (no GUI window)",
+        "This PySide6 has no QtWidgets: a distro that splits PySide6 by Qt "
+        "module installed only some of it. Install the distro's package for "
+        "QtWidgets.")
+
+
+def test_a_qtgui_missing_its_system_library_names_the_file_and_the_frames(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """A wheel whose libGL is absent: QtGui raises a plain ImportError, and
+    the renderer needs QtGui, so the panel goes dark too."""
+    import PySide6
+    _fail_import(monkeypatch, "PySide6.QtGui", ImportError(
+        "libGL.so.1: cannot open shared object file: No such file or directory"))
+    result = health.check_qt_importable()
+    assert (result.severity, result.message, result.fix_hint) == (
+        "WARN",
+        f"PySide6 {PySide6.__version__}, but PySide6.QtGui did not import: "
+        "libGL.so.1: cannot open shared object file: No such file or directory "
+        "(no GUI and no LCD frames)",
+        "A system library it needs is missing -- the error above names the file.")
+
+
+def test_a_complete_pyside6_is_ok() -> None:
+    import PySide6
+    from PySide6 import QtCore
+    result = health.check_qt_importable()
+    assert (result.severity, result.message) == (
+        "OK", f"PySide6 {PySide6.__version__} (Qt {QtCore.qVersion()}) importable")
