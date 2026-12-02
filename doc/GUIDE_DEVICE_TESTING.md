@@ -2,18 +2,19 @@
 
 All 5 protocols (SCSI, HID, LED, Bulk, LY) are implemented and covered by the automated test suite. Several HID/LED devices have been validated by testers. If you have a device not listed below, please help test.
 
-## Supported HID Devices
+## Supported HID, LED and LY Devices
 
 Run `lsusb` and look for your VID:PID:
 
 | VID:PID | lsusb shows | Protocol | Known Products |
 |---------|-------------|----------|----------------|
 | `0416:5302` | Winbond Electronics Corp. USBDISPLAY | HID Type 2 (LCD) | Trofeo Vision, AS120 VISION, BA120 VISION, FROZEN WARFRAME PRO |
+| `0416:5406` | Winbond Electronics Corp. LCD Display | HID Type 3 (LCD) | Elite Vision 360 ARGB, Frozen Warframe 360 Pro |
 | `0418:5303` | AST Research LCD Display | HID Type 3 (LCD) | TARAN ARMS |
 | `0418:5304` | AST Research LCD Display | HID Type 3 (LCD) | TARAN ARMS |
 | `0416:8001` | Winbond Electronics Corp. LED Controller | HID LED (RGB) | AX120 DIGITAL, PA120 DIGITAL, HR10 2280 PRO DIGITAL, Phantom Spirit 120 Digital EVO, Assassin X 120R Digital ARGB, Peerless Assassin 120 Digital ARGB White |
 | `0416:5408` | Winbond Electronics Corp. USBDISPLAY | LY Bulk (LCD) | Trofeo Vision 9.16 LCD |
-| `0416:5409` | Winbond Electronics Corp. USBDISPLAY | LY1 Bulk (LCD) | |
+| `0416:5409` | Winbond Electronics Corp. USBDISPLAY | LY1 Bulk (LCD) | Trofeo Vision 9.16 LCD |
 
 ## Quick Start
 
@@ -21,7 +22,7 @@ The fastest way to get started:
 
 ```bash
 pip install trcc-linux   # pyusb comes with it
-trcc system setup        # one-time setup — udev rules, SELinux policy (if enforcing), desktop entry; applies without asking (sudo asks for your password)
+trcc system setup        # one-time setup — udev rules + a device group for you, SELinux policy (if enforcing), desktop entry, TRCC as your user service; sudo asks for your password, and it may offer a full ffmpeg for Apple videos
 ```
 
 `trcc system setup --dry-run` shows what it would change without changing anything.
@@ -101,7 +102,7 @@ Check:
 1. Does the device show up in the left sidebar?
 2. Does it show the correct product name/image, or a generic one?
 3. Can you select a theme and send it to the LCD?
-4. If "Send failed" appears, check the terminal output for error messages
+4. If the panel stays blank, run `trcc device issues`, then `trcc report`, and attach `~/trcc-report.txt` to an issue (the running TRCC's log is in it — the GUI's terminal does not show it)
 
 ## Troubleshooting
 
@@ -126,7 +127,7 @@ After the HID handshake, the sidebar button updates based on the PM (product mod
 ### GUI opens but device isn't in the sidebar
 
 1. Run `trcc detect` — if the device appears there but not in the GUI, it may be a routing issue
-2. Run `trcc -vv gui` for debug logging and share the terminal output
+2. Run `trcc device issues` (every device that failed to connect, and why), then `trcc report` and attach `~/trcc-report.txt`
 
 ## What to Report
 
@@ -161,7 +162,7 @@ TRCC Linux supports 5 USB protocol types:
 
 - **SCSI** (`87CD:70DB`, `0402:3922`) — USB Mass Storage; on Linux, frames go to `/dev/sgN` through the kernel's SG_IO ioctl
 - **HID Type 2** (`0416:5302`) — USB HID, DA/DB/DC/DD magic bytes, RGB565 frames with 20-byte header (512-byte aligned)
-- **HID Type 3 / F5** (`0418:5303`, `0418:5304`, `0416:5406`) — 16-byte `F5 00` handshake / `F5 01` frame headers, fixed-size frames with ACK; 0x65/0x66 are identity values in the panel's reply, not a prefix (`VALID_IDENTITY` in `adapters/device/_f5.py`)
+- **HID Type 3 / F5** (`0418:5303`, `0418:5304`, `0416:5406`) — 16-byte `F5 00` handshake / `F5 01` frame headers, fixed-size frames with ACK; 0x36/0x65/0x66 are identity values in the panel's reply, not a prefix (`VALID_IDENTITY` in `adapters/device/_f5.py`); the frame size follows the identity (320x240 for 0x36, 320x320 otherwise)
 - **HID LED** (`0416:8001`) — USB HID, 64-byte reports for RGB LED color/effect control
 - **Bulk** (`87AD:70DB`) — Raw USB vendor-specific protocol via pyusb (GrandVision/Mjolnir Vision/Wonder Vision Pro/Frozen Warframe Pro)
 - **LY** (`0416:5408`, `0416:5409`) — USB bulk protocol for LY-type LCDs (Trofeo Vision 9.16 LCD), 512-byte chunked frames with 16-byte headers

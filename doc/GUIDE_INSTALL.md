@@ -99,7 +99,7 @@ It will ask for your password — type it and press Enter (the password won't sh
 trcc gui
 ```
 
-That's it! If your device isn't detected, restart your computer and try again — that's usually all it takes. Still nothing? See the [Device Testing Guide](GUIDE_DEVICE_TESTING.md) or run `trcc report` and [open an issue](https://github.com/Lexonight1/thermalright-trcc-linux/issues/new) with the output.
+That's it! If your device isn't detected, restart your computer and try again — that's usually all it takes. To keep your panels running after you log out, also run `trcc system setup` once as yourself. Still nothing? See the [Device Testing Guide](GUIDE_DEVICE_TESTING.md) or run `trcc report` and [open an issue](https://github.com/Lexonight1/thermalright-trcc-linux/issues/new) with the output.
 
 ---
 
@@ -107,7 +107,7 @@ That's it! If your device isn't detected, restart your computer and try again �
 
 Covers: Ubuntu 25.10+ (including **26.04 / Python 3.14**) and its flavours (Kubuntu, Xubuntu, Lubuntu), Debian 13+
 
-> **Ubuntu 24.04 and everything built on it** (Linux Mint 22, Pop!_OS 24.04, Zorin OS 18, KDE neon, elementary OS 8), **and older releases** (Ubuntu 22.04, Mint 21.x, Debian 11/12, Pop!_OS 22.04, Zorin OS 17, elementary OS 7) — use the [Legacy DEB](#ubuntu-2204--2404--mint-21x--22x--debian-12-legacy-deb) instead, which bundles its own Python environment. Ubuntu 24.04 does not ship PySide6 at all, so this package cannot install there (#316).
+> **Ubuntu 24.04 and everything built on it** (Linux Mint 22, Pop!_OS 24.04, Zorin OS 18, KDE neon, elementary OS 8), **and older releases** (Ubuntu 22.04, Mint 21.x, Debian 12, Pop!_OS 22.04, Zorin OS 17, elementary OS 7) — use the [Legacy DEB](#ubuntu-2204--2404--mint-21x--22x--debian-12-legacy-deb) instead, which bundles its own Python environment. Ubuntu 24.04 does not ship PySide6 at all, so this package cannot install there (#316).
 
 > **On Ubuntu 26.04 (Python 3.14):** use **v9.7.5 or newer** — earlier `.deb`s installed to a Python-version-specific path and failed with `ModuleNotFoundError: No module named 'trcc'`.
 
@@ -123,7 +123,7 @@ one step. (The `./` matters — without it, apt looks for a package by that name
 
 ```bash
 cd ~/Downloads
-sudo apt install ./trcc-linux_*_all.deb
+sudo apt install ./trcc-linux_*-1_all.deb
 ```
 
 **Step 3 — Launch:**
@@ -132,7 +132,7 @@ sudo apt install ./trcc-linux_*_all.deb
 trcc gui
 ```
 
-That's it! If your device isn't detected, restart your computer and try again — that's usually all it takes. Still nothing? See the [Device Testing Guide](GUIDE_DEVICE_TESTING.md) or run `trcc report` and [open an issue](https://github.com/Lexonight1/thermalright-trcc-linux/issues/new) with the output.
+That's it! If your device isn't detected, restart your computer and try again — that's usually all it takes. To keep your panels running after you log out, also run `trcc system setup` once as yourself. Still nothing? See the [Device Testing Guide](GUIDE_DEVICE_TESTING.md) or run `trcc report` and [open an issue](https://github.com/Lexonight1/thermalright-trcc-linux/issues/new) with the output.
 
 > **`python3-pyside6.qtcore … is not installable`?** Your release does not ship PySide6 (Ubuntu 24.04 and the distros built on it) — enabling `universe` does not help. Use the [Legacy DEB](#ubuntu-2204--2404--mint-21x--22x--debian-12-legacy-deb).
 
@@ -143,6 +143,14 @@ That's it! If your device isn't detected, restart your computer and try again �
 Covers: Ubuntu 22.04 LTS, Ubuntu 24.04 LTS, Linux Mint 21.x, Linux Mint 22.x, Debian 12 (Bookworm), Pop!_OS 22.04 / 24.04, Zorin OS 17 / 18, KDE neon, elementary OS 7 / 8
 
 The standard `.deb` requires `python3-pyside6` and other packages that aren't in Ubuntu 22.04's repos. This legacy package installs Python dependencies into `/opt/trcc-linux` via pip — no system Python conflicts, no `--break-system-packages`. It builds that environment from the system `python3`, and TRCC needs Python 3.10 or newer — check with `python3 --version`.
+
+**In one line:**
+
+```bash
+wget -O /tmp/trcc-linux-latest.legacy_all.deb https://github.com/Lexonight1/thermalright-trcc-linux/releases/latest/download/trcc-linux-latest.legacy_all.deb && sudo apt install /tmp/trcc-linux-latest.legacy_all.deb
+```
+
+**Or step by step:**
 
 **Step 1 — Download** the `*legacy*_all.deb` file from the [latest release](https://github.com/Lexonight1/thermalright-trcc-linux/releases/latest).
 
@@ -195,7 +203,7 @@ sudo pacman -U trcc-linux-*-any.pkg.tar.zst
 trcc gui
 ```
 
-That's it! If your device isn't detected, restart your computer and try again — that's usually all it takes. Still nothing? See the [Device Testing Guide](GUIDE_DEVICE_TESTING.md) or run `trcc report` and [open an issue](https://github.com/Lexonight1/thermalright-trcc-linux/issues/new) with the output.
+That's it! If your device isn't detected, restart your computer and try again — that's usually all it takes. To keep your panels running after you log out, also run `trcc system setup` once as yourself. Still nothing? See the [Device Testing Guide](GUIDE_DEVICE_TESTING.md) or run `trcc report` and [open an issue](https://github.com/Lexonight1/thermalright-trcc-linux/issues/new) with the output.
 
 ---
 
@@ -441,7 +449,7 @@ trcc gui
 sudo apk add python3 pipx sg3_utils py3-pyside6 portaudio ffmpeg p7zip
 
 # Step 2: Install optional extras
-sudo apk add lm-sensors grim py3-gobject3 py3-dbus
+sudo apk add lm-sensors-detect grim py3-gobject3 py3-dbus
 
 # Step 3: Install TRCC
 pipx install trcc-linux
@@ -521,7 +529,7 @@ cd thermalright-trcc-linux
 sudo ./install.sh
 ```
 
-The script installs pip if it is missing, installs TRCC and its Python deps (in a virtual environment on immutable distros), then runs `trcc system setup` as root to install the udev rules. It does not install other system packages — add 7-Zip, ffmpeg and PortAudio with your package manager. After it finishes: restart your computer, then run `trcc gui`.
+The script installs pip if it is missing, installs TRCC and its Python deps (in a virtual environment on immutable distros), then runs `trcc system setup` as root to install the udev rules. Run `trcc system setup` once more as yourself afterwards: as root it cannot install the App's per-user service, which keeps your panels running after you log out. It does not install other system packages — add 7-Zip, ffmpeg and PortAudio with your package manager. After it finishes: restart your computer, then run `trcc gui`.
 
 To uninstall: `sudo ./install.sh --uninstall`.
 
@@ -663,7 +671,7 @@ sudo rm -f /etc/udev/rules.d/70-trcc-lcd.rules /etc/udev/rules.d/99-trcc-lcd.rul
 
 Your settings (`~/.trcc`) and your own themes (`~/.trcc-user`) stay; delete those folders too for a clean slate.
 
-> **Tested in an Arch container set up like SteamOS, not yet on a Steam Deck.** If something goes wrong, please open an issue with the output of `trcc report`.
+> **Tested on SteamOS 3.8 in a virtual machine, not yet on a Steam Deck.** If something goes wrong, please open an issue with the output of `trcc report`.
 
 **Alternative — Distrobox**, if you would rather keep TRCC in a container (`distrobox` and `podman` come with SteamOS 3.5 and later):
 
@@ -763,7 +771,7 @@ Download [`trcc-latest-setup.exe`](https://github.com/Lexonight1/thermalright-tr
 **Requirements:**
 - Windows 10 or 11
 - NVIDIA GPU sensors work with nothing extra — they come from NVIDIA's own driver
-- For bulk USB devices (GrandVision, Mjolnir Vision, Stream Vision, Wonder Vision): install [Zadig](https://zadig.akeo.ie/) and switch the driver to WinUSB. Run `trcc system setup` for guidance. SCSI devices (most models) work with the default Windows driver.
+- For non-SCSI devices (HID, Bulk and LY — e.g. GrandVision, Mjolnir Vision, Stream Vision, Wonder Vision, Trofeo Vision): install [Zadig](https://zadig.akeo.ie/) and switch the driver to WinUSB. Run `trcc system setup` for guidance. SCSI devices (most models) work with the default Windows driver.
 - No administrator needed: the installer adds TRCC's Windows service (TRCCService), which drives SCSI panels and reads PawnIO on TRCC's behalf
 
 **Verify:**
@@ -796,7 +804,7 @@ Download [`trcc-latest-macos.dmg`](https://github.com/Lexonight1/thermalright-tr
 - macOS 11+ (Big Sur or later)
 - Nothing extra to install for the DMG — it bundles libusb, 7-Zip and ffmpeg
 - LCD devices using SCSI (most models) need `sudo` to detach the kernel driver — HID devices work without root
-- On Apple Silicon Macs, sensor reading requires `sudo` for `powermetrics` access
+- On Apple Silicon Macs, temperatures need no root; CPU/GPU power and GPU usage come from `powermetrics`, which only runs when TRCC itself runs with `sudo`
 
 **CLI access:**
 ```bash
@@ -809,8 +817,8 @@ alias trcc='/Applications/TRCC.app/Contents/MacOS/TRCC'
 ## FreeBSD (experimental)
 
 ```bash
-# CLI + API only
-pkg install py311-pip libusb py311-pyusb py311-hid
+# CLI + API only (PySide6 is still required: TRCC draws every LCD frame with it)
+pkg install py311-pip libusb py311-pyusb py311-hid py311-pyside6
 pip install trcc-linux
 trcc system setup
 trcc serve    # or trcc detect, trcc display …, etc.
@@ -990,7 +998,7 @@ openssl pkeyutl -verify -pubin -inkey trcc-release-main.pub -rawin -in SHA256SUM
 sha256sum -c SHA256SUMS.txt --ignore-missing
 ```
 
-`OK` next to your file means it is exactly what was released. Source code is GPL-3.0, fully auditable — no binaries, no obfuscation, no telemetry.
+`OK` next to your file means it is exactly what was released. Source code is GPL-3.0-or-later and fully auditable — no obfuscation, no telemetry. The Windows and macOS installers bundle third-party programs (7-Zip, ffmpeg, libusb, libjpeg-turbo; PawnIO on Windows), each under its own licence.
 
 ---
 
@@ -1002,6 +1010,7 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 | `sg3_utils` / `sg3-utils` | Not used by TRCC — it talks to SCSI panels directly (the kernel's SG_IO interface). The distro packages still list it as a dependency |
 | `PySide6` / `python3-pyside6` | The GUI toolkit — TRCC also draws every LCD frame with it, so the CLI needs it too |
 | `ffmpeg` | Video and GIF playback on the LCD |
+| `turbojpeg` / `libturbojpeg0` / `libjpeg-turbo` | Full-colour JPEG frames for the JPEG panels (#336). The distro packages depend on it; for pip it is optional — without it TRCC uses Qt's encoder, which can lose colour detail on busy frames |
 | `p7zip` / `7zip` / `/usr/bin/7z` | Unpacks the theme, cloud and mask archives — without it the theme browser stays empty |
 | `lm-sensors` / `lm_sensors` | Provides `sensors-detect`, which finds the driver your motherboard's fan chip needs (`trcc doctor` suggests it when fans can't be read) — optional. TRCC reads the sensors from sysfs itself |
 | `grim` | Screen capture on Wayland desktops — optional |
@@ -1027,6 +1036,7 @@ not been restored. Remove the pieces directly:
 ```bash
 trcc system autostart disable                 # drop the autostart entry
 trcc system ram-lighting disable              # BEFORE uninstalling: take back the RAM-bus grant, if you enabled it (switching RGB Lighting off does it too)
+sudo /usr/bin/trcc-module-devices disable-all  # take back any installed module's USB devices
 systemctl --user disable --now trccd.service && rm ~/.config/systemd/user/trccd.service   # the App's user service setup added
 pipx uninstall trcc-linux                     # or pip uninstall trcc-linux, or your package manager
 sudo rm -f /etc/udev/rules.d/70-trcc-lcd.rules /etc/udev/rules.d/99-trcc-lcd.rules /etc/udev/rules.d/70-trcc-rgb.rules   # udev rules (99-: before 2026-10; rgb: before 2026-11)
@@ -1035,7 +1045,6 @@ sudo groupdel trcc                            # the device group setup made (opt
 sudo rm -f /etc/modprobe.d/trcc-lcd.conf
 sudo rm -f /etc/modules-load.d/trcc-sg.conf /etc/modules-load.d/trcc-rapl.conf
 rm -f ~/.local/share/applications/trcc-linux.desktop   # menu entry setup added (pip/source only)
-sudo /usr/bin/trcc-module-devices disable-all  # take back any installed module's USB devices
 sudo rm -f /usr/bin/trcc-ram-access /usr/bin/trcc-ram-access-off \
            /usr/bin/trcc-module-devices /usr/bin/trcc-module-devices-off \
            /usr/share/polkit-1/actions/com.github.lexonight1.trcc.policy   # setup's polkit files (pip/source only)

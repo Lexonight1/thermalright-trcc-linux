@@ -29,8 +29,8 @@ Bulk devices use raw USB vendor-specific transfers via PyUSB. Products: GrandVis
 |--------|--------|----------|------|-------|
 | 0x0416 | 0x5302 | HID      | 2 (H)   | LCD display via HID bulk transfer |
 | 0x0416 | 0x5406 | HID      | 3 (F5)  | LCD display via F5 bulk transfer |
-| 0x0418 | 0x5303 | HID      | 3 (ALi) | LCD display via HID bulk transfer |
-| 0x0418 | 0x5304 | HID      | 3 (ALi) | LCD display via HID bulk transfer |
+| 0x0418 | 0x5303 | HID      | 3 (F5)  | LCD display via F5 bulk transfer |
+| 0x0418 | 0x5304 | HID      | 3 (F5)  | LCD display via F5 bulk transfer |
 
 ### HID LED Devices
 
@@ -316,7 +316,8 @@ The source of truth is `LEDMode` in `src/trcc/core/led_models.py`.
 | 3 | Rainbow | 768-entry color table shifted across segments |
 | 4 | Temp-linked | Color from CPU/GPU temperature |
 | 5 | Load-linked | Color from CPU/GPU load |
-| 6 | OpenRGB | The colours OpenRGB sends over DDP (TRCC's own; not in the Windows app) |
+
+OpenRGB is not a mode: with the RGB Lighting module on, a cooler shows the colours OpenRGB sends it over DDP, and its own mode again when they stop. (It was mode 6 up to 9.12.)
 
 ## Bulk USB Protocol
 
@@ -336,8 +337,8 @@ Each frame is a 64-byte header followed by the payload. Header fields are LE uin
 |---------|------------|
 | GrandVision 360 AIO | 480×480 |
 | Mjolnir Vision 360 | 480×480 |
-| Wonder Vision Pro 360 | 480×480 |
-| Frozen Warframe Pro | 480×480 |
+| Wonder Vision Pro 360 | 1600×720 (PM 64) |
+| Frozen Warframe Pro | 320×320 (PM 32, 100) or 1600×720 (PM 63, 64) |
 
 ## LY Bulk Protocol
 

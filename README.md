@@ -49,9 +49,9 @@
 
 > Huge thanks to **[@Xentrino](https://github.com/Xentrino)**, **[@javisaman](https://github.com/javisaman)**, **[@loosethoughts19-hash](https://github.com/loosethoughts19-hash)**, **[@Mr-Renegade](https://github.com/Mr-Renegade)**, **[@knappstar](https://github.com/knappstar)**, **[@woebygon](https://github.com/woebygon)**, **[@Smokemic](https://github.com/Smokemic)**, **[@chava-byte](https://github.com/chava-byte)**, **[@nihilistqueen](https://github.com/nihilistqueen)**, **[@rhuggins573-crypto](https://github.com/rhuggins573-crypto)**, **[@unfirthman](https://github.com/unfirthman)**, **[@Milrite](https://github.com/Milrite)**, **[@BAS-HARBERS](https://github.com/BAS-HARBERS)**, **Glyn**, **dugalex**, **Dunvcpi**, **RichardK**, **Ryan**, **Rick**, **jamtland**, **AussieMakerGeek**, **oranura**, **Jyero Rayguster**, **Ziusz**, **Patrick / DrMeatball**, **Jacob**, **Erik C Zeek**, **James**, and an anonymous supporter for the beers and the coffees — you're all legends. 🍺☕
 
-Native Linux port of the Thermalright LCD Control Center (Windows TRCC 2.1.2). Control and customize the LCD displays and LED segment displays on Thermalright CPU coolers, AIO pump heads, and fan hubs — entirely from Linux.
+Native Linux port of the Thermalright LCD Control Center (Windows TRCC). Control and customize the LCD displays and LED segment displays on Thermalright CPU coolers, AIO pump heads, and fan hubs — entirely from Linux.
 
-> **This project wouldn't exist without our testers.** I only own one device. Every supported device in this list works because someone plugged it in, ran `trcc report`, and told me what broke. 32 testers helped us go from "SCSI only" to full C# feature parity with 6 USB protocols, 19 FBL device profiles, and 13 LED styles. Open source at its best — see [Contributors](#contributors) below.
+> **This project wouldn't exist without our testers.** I only own one device. Every supported device in this list works because someone plugged it in, ran `trcc report`, and told me what broke. 32 testers helped us go from "SCSI only" to full C# feature parity with 6 USB protocols, 21 FBL device profiles, and 13 LED styles. Open source at its best — see [Contributors](#contributors) below.
 
 > Unofficial community project, not affiliated with Thermalright. Built with [Claude](https://claude.ai) (AI) for protocol reverse engineering and code generation, guided by human architecture decisions and logical assessment.
 
@@ -99,8 +99,8 @@ Best option for very old distros (Ubuntu 20.04, Debian 11) or if you prefer Pyth
 
 ```bash
 # Install system dependencies first
-sudo apt install pipx libusb-1.0-0 sg3-utils p7zip-full libxcb-cursor0  # Debian/Ubuntu/Mint
-sudo dnf install pipx libusb-1.0.0 sg3_utils p7zip                      # Fedora
+sudo apt install pipx libusb-1.0-0 sg3-utils p7zip-full ffmpeg libxcb-cursor0  # Debian/Ubuntu/Mint
+sudo dnf install pipx libusb1 sg3_utils /usr/bin/7z /usr/bin/ffmpeg             # Fedora
 
 # Install trcc-linux
 pipx install trcc-linux
@@ -109,9 +109,11 @@ trcc system setup        # interactive wizard — udev rules, desktop entry
 
 Then **restart your computer** and run `trcc gui`.
 
+> **Full-colour JPEG frames:** also install libjpeg-turbo's TurboJPEG library — `libturbojpeg0` or `libturbojpeg` on Debian/Ubuntu, `turbojpeg` on Fedora. Without it TRCC uses Qt's encoder, which can lose colour detail on busy frames; `trcc doctor` says which one you have.
+
 > `pipx` not installed? `sudo apt install pipx` (Debian/Ubuntu), `sudo dnf install pipx` (Fedora), `sudo pacman -S python-pipx` (Arch). See the **[Install Guide](doc/GUIDE_INSTALL.md)** for your distro.
 
-> **NVIDIA GPU metrics?** The app detects your card and offers to install the sensor reader on first launch (it installs into your environment automatically). To add it upfront instead: `pipx install "trcc-linux[nvidia]"`.
+> **NVIDIA GPU metrics?** Nothing extra to install: the reader (`nvidia-ml-py`) comes with `trcc-linux`. `trcc doctor` says whether it found your card.
 
 ### Automatic (git clone)
 
@@ -218,7 +220,7 @@ curl -X POST http://127.0.0.1:8080/devices/0402:3922/led/color \
 ### Tips
 
 **Mounting your device vertically?**
-Set the angle to **90°** (or 270°) in the GUI, then open **Cloud Themes** — the browser will automatically show portrait-orientation themes for your device's rotated dimensions. Download and apply one of those for a proper vertical layout. Local themes are landscape-only; portrait layouts come from the cloud theme packs.
+Set the angle to **90°** (or 270°) in the GUI. On a non-square panel, the local themes, cloud themes and masks all switch to the portrait set for your device's rotated size — TRCC downloads both orientations — and the panel loads a portrait theme.
 
 ## Documentation
 
@@ -257,11 +259,11 @@ Set the angle to **90°** (or 270°) in the GUI, then open **Cloud Themes** — 
 | **Media** | Video/GIF playback on LCD, video trimmer, image cropper, screen cast (X11 + Wayland), mic audio visualization |
 | **Overlay Editor** | Text, sensors, date/time overlays — font picker, dynamic scaling, color picker |
 | **Hardware Sensors** | 77+ sensors — CPU/GPU temp, fan speed, power, usage, each memory module, GPU hot spot — customizable dashboard. On Windows, [HWiNFO](https://www.hwinfo.com/) with Shared Memory Support adds the memory modules and GPU hot spot / memory junction |
-| **LED Control** | 13 LED styles, zone carousel, breathing/rainbow/static/wave modes, per-zone color |
+| **LED Control** | 13 LED styles, zone carousel, static/breathing/colorful/rainbow modes plus temperature- and load-linked colour, per-zone color |
 | **Modules** | Optional features you switch on and off on the **Modules** page, in every window and from the CLI and API — no restart. A module that is off is hidden and costs nothing. **RGB Lighting** is built in; the **Audio Visualizer** you install from **Get modules**. See the [Modules Guide](doc/GUIDE_MODULES.md) |
 | **Audio Visualizer** *(module, install from Get modules)* | What your computer is playing, drawn on the panel with the theme's mask and readings on top — TRCC Pipes, Spike Circle, Cavalier's eleven modes, KarmaViz and MilkDrop. **Off, Background or Box:** fill the panel, or play in a box in a corner over a theme that keeps playing |
 | **RGB Lighting** *(module, built in)* | Corsair RGB RAM, ASUS Aura motherboard headers, and anything OpenRGB drives, on one page — a built-in effect per stick or header, lights that show CPU or GPU temp or load (green → yellow → orange → red), or lights that follow the cooler's colours; and OpenRGB 1.0+ can light the coolers in turn, over DDP |
-| **Display** | 16 resolutions (240x240 to 1920x462), 0/90/180/270 rotation, 3 brightness levels |
+| **Display** | 16 resolutions (320x176 up to 1920x462 and 1600x720), 0/90/180/270 rotation, brightness 0–100% |
 | **Multi-device** | Per-device config, auto-detect, multi-device with device selection |
 | **Security** | udev rules that give the devices to you and the `trcc` group only, polkit policy, SELinux support, no root required after setup |
 
@@ -299,7 +301,6 @@ Run `lsusb` to find your USB ID (`xxxx:xxxx` after `ID`), then match it below.
 | USB ID | Devices |
 |--------|---------|
 | `87CD:70DB` | FROZEN HORIZON PRO, FROZEN MAGIC PRO, FROZEN VISION V2, CORE VISION, ELITE VISION, AK120, AX120, PA120 DIGITAL, Wonder Vision |
-| `0416:5406` | LC1, LC2, LC3, LC5 (AIO pump heads) |
 | `0402:3922` | FROZEN WARFRAME, FROZEN WARFRAME 360, FROZEN WARFRAME SE, ELITE VISION 360 |
 
 **Bulk USB devices** — raw USB protocol:
@@ -319,6 +320,7 @@ Run `lsusb` to find your USB ID (`xxxx:xxxx` after `ID`), then match it below.
 | `0416:5302` | Trofeo Vision LCD, Assassin Spirit 120 Vision ARGB, AS120 VISION, BA120 VISION, FROZEN WARFRAME, FROZEN WARFRAME 360, FROZEN WARFRAME SE, FROZEN WARFRAME PRO, ELITE VISION, LC5 |
 | `0418:5303` | TARAN ARMS |
 | `0418:5304` | TARAN ARMS |
+| `0416:5406` | Elite Vision 360 ARGB, Frozen Warframe 360 Pro |
 
 **HID LED devices** — RGB LED control:
 | USB ID | Devices |
@@ -343,7 +345,7 @@ src/trcc/
 ├── _boot.py        # Composition root — the shared App's proxy, or an in-process App
 ├── daemon.py       # The shared App every UI finds or starts (TRCC_DAEMON=0 opts out)
 ├── ipc.py          # Command dispatch over a Unix socket
-└── assets/         # GUI images, desktop entry, polkit policy, systemd service
+└── assets/         # Fonts, icons, desktop entry, polkit policy, systemd service (GUI images: ui/gui/assets/)
 ```
 
 **Hexagonal architecture** — GUI, CLI, and API are interchangeable adapters over the same core services. Adding a new interface (Android app, Home Assistant plugin) means writing a new adapter, not touching business logic.
@@ -364,9 +366,9 @@ If a probe goes `BAD`, that's the bug — fix in `src/`, re-run, see `PASS`. Eve
 
 | Protocol | Transport | Devices |
 |----------|-----------|---------|
-| SCSI | SG_IO ioctl | Frozen Warframe, Elite Vision, AK/AX120, PA120, LC1-5 |
+| SCSI | SG_IO ioctl | Frozen Warframe, Elite Vision, AK/AX120, PA120 |
 | HID Type 2 | pyusb interrupt | Trofeo Vision, Assassin Spirit, AS/BA120, Frozen Warframe SE/PRO |
-| HID Type 3 | pyusb interrupt | TARAN ARMS |
+| HID Type 3 | pyusb interrupt | TARAN ARMS, Elite Vision 360 ARGB, Frozen Warframe 360 Pro |
 | Bulk | pyusb bulk | GrandVision 360, Mjolnir Vision 360, Wonder Vision Pro 360, Frozen Warframe Pro |
 | LY | pyusb bulk (chunked) | Trofeo Vision 9.16 LCD |
 | LED | pyusb HID | All LED segment display devices (13 styles) |

@@ -1,6 +1,6 @@
 # Modules
 
-A **module** is a feature you can switch on or off on the **Modules** page, in every TRCC window. A module that is off costs nothing: TRCC does not even load its code.
+A **module** is a feature you can switch on or off on the **Modules** page, in every TRCC window. A module that is off costs nothing: TRCC does not load its `app.py`, services or window pages (its commands still answer, saying it is off).
 
 > **Where this stands.** **RGB Lighting** is built into TRCC. The **Audio Visualizer** is an add-on: no TRCC package carries it, and you install it from TRCC's signed module list, as you would a module someone else wrote — see [Getting more modules](#getting-more-modules).
 
@@ -8,7 +8,7 @@ A **module** is a feature you can switch on or off on the **Modules** page, in e
 
 ## Using the Modules page
 
-Open it from the Control Center's title bar (gui) or the sidebar (qtgui). Each module is one row:
+Open it from the Control Center's title bar (gui), the HUD's Modules panel (hudgui) or the sidebar (qtgui). Each module is one row:
 
 - **Its symbol** on the left, its **name**, and one sentence on **what it does**.
 - **Guide ›** opens that module's section of this guide.
@@ -109,7 +109,7 @@ PYTHONPATH=src python3.12 dev/tools/new_module.py weather --title "Weather" \
     --out ~/src/trcc-weather --author "Your Name"
 ```
 
-Set its `guide` in `module.json` to your README. `hello` is a real, working module with one of everything: the tests load it through the same catalog as every built-in and drive each part, so the skeleton cannot silently go stale.
+Set its `guide` in `module.json` to your README. `hello` is a real, working module with a root, a Command, a page, a CLI group and an API router: the tests load it through the same catalog as every built-in and drive each part, so the skeleton cannot silently go stale.
 
 ### One folder, fixed names
 
@@ -177,7 +177,7 @@ A module that raises in any hook is switched back off and its row says why — i
 
 ### Capabilities
 
-A module never gets the App itself. It gets a **host** that offers only what its `module.json` declares. Beside the events (`host.subscribe`, `host.publish`), each capability is one small port on the host — `host.panels`, `host.background`, `host.settings`, `host.themes`, `host.sound`, `host.gpu`, `host.files`, `host.frames`, `host.readings`, `host.hardware`, `host.password`, `host.network` — and reaching one its manifest does not declare is refused:
+A module never gets the App itself. It gets a **host** that offers only what its `module.json` declares. Beside the events (`host.subscribe`, `host.publish`), each capability is one small port on the host — `host.panels`, `host.background`, `host.settings`, `host.themes`, `host.sound`, `host.gpu`, `host.files`, `host.frames`, `host.readings`, `host.metrics`, `host.hardware`, `host.lights`, `host.password`, `host.network` — and reaching one its manifest does not declare is refused:
 
 | Capability | What it lets the module do |
 |---|---|

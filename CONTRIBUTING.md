@@ -21,12 +21,12 @@ commit, so a committed page can never drift from the tree it describes:
 
 | Touching | Regenerates |
 |---|---|
-| `src/trcc/ui/cli/` or the version | man pages (`man/man1/*.1`) |
-| `src/trcc/ui/cli/` | `doc/REFERENCE_CLI.md` |
+| `src/trcc/ui/cli/`, a module's `ui/cli/`, or the version | man pages (`man/man1/*.1`) |
+| `src/trcc/ui/cli/` or a module's `ui/cli/` | `doc/REFERENCE_CLI.md` |
 | `src/trcc/` | `doc/REFERENCE_PORTS.md` |
 | `src/trcc/` | `doc/REFERENCE_COMMANDS.md` |
 | `src/trcc/` | `doc/REFERENCE_API.md` |
-| `src/trcc/` | packaged setup files (`packaging/udev/`, `packaging/modprobe/`) |
+| `src/trcc/` | packaged setup files (`packaging/udev/`, `packaging/modprobe/`, `packaging/sysusers/`) |
 
 Each has a test as the backstop, so CI fails if a page is stale.
 
@@ -50,7 +50,7 @@ pyright                      # type check
 
 Most tests sit directly in `tests/`, named after what they cover
 (`test_ipc_wire.py`, `test_app_start_session.py`). A few subdirectories
-group the ones that benefit from it: `tests/adapters/{infra,rgb,system}/` and
+group the ones that benefit from it: `tests/adapters/{infra,system}/` and
 `tests/ui/presentation/`.
 
 All PRs must pass the suite, `ruff check`, and `pyright` with 0 errors.

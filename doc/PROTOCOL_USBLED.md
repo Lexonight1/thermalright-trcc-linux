@@ -208,7 +208,7 @@ Packet size   Chunks   Example
 
 ## LED Effect Modes
 
-Six effect modes, each implemented as a timer function in FormLED.cs. The timer fires every ~30ms. trcc implements these six as `LEDMode` 0-5 (`src/trcc/core/led_models.py`) and adds its own mode 6, OpenRGB.
+Six effect modes, each implemented as a timer function in FormLED.cs. The timer fires every ~30ms. trcc implements these six as `LEDMode` 0-5 (`src/trcc/core/led_models.py`). OpenRGB is not a mode: with the RGB Lighting module on, a cooler shows what OpenRGB sends it.
 
 ### Mode 0: Static (DSCL_Timer)
 
@@ -417,7 +417,7 @@ Cache keys include the USB bus path (e.g. `2-1.4`) to disambiguate multiple devi
 |---|---|
 | `adapters/device/led.py` | `Led` — handshake, PM/SUB parse, probe cache, packet builder, 64-byte chunking |
 | `core/led_protocol.py` | PM → style registry, handshake-header overrides, wire-order remap |
-| `core/led_models.py` | `LEDMode`, `LedStyle`, `LED_STYLES`, `LedPayload` |
+| `core/led_models.py` | `LEDMode`, `LED_STYLES`, `LedStyleSpec`, `LedPayload` (`LedStyle` is in `core/models.py`) |
 | `services/led_effects.py` | `LEDEffectEngine` — effect computation |
 | `ui/gui/uc_led_control.py` | PySide6 GUI panel |
 | `ui/gui/uc_screen_led.py` | LED segment visualization widget |

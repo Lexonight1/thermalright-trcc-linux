@@ -69,7 +69,7 @@ trcc --version
 
 ## No device detected
 
-**Symptom:** `trcc detect` prints "No devices connected." (or `trcc display resume` prints "No compatible TRCC device detected.").
+**Symptom:** `trcc detect` prints "No supported devices found." (or `trcc display resume` prints "No compatible TRCC device detected.").
 
 **Cause (SCSI panels — 0402:3922, 87cd:70db):** The LCD isn't showing up as a SCSI device.
 
@@ -283,11 +283,7 @@ trcc device reset 0402:3922    # your key from `trcc detect`
 
 ### GUI looks wrong / elements overlapping
 
-**Cause:** HiDPI scaling interfering with the fixed-size layout.
-
-```bash
-QT_AUTO_SCREEN_SCALE_FACTOR=0 trcc gui
-```
+**Cause:** HiDPI scaling interfering with the fixed-size layout. Qt 6, which TRCC uses, cannot switch high-DPI scaling off (the old `QT_AUTO_SCREEN_SCALE_FACTOR=0` does nothing). [Open an issue](https://github.com/Lexonight1/thermalright-trcc-linux/issues) with a screenshot and `trcc report`.
 
 ### Colors are wrong (red/blue swapped)
 
@@ -478,6 +474,9 @@ usb-storage quirk:
 ```
 
 See [Install Guide → NixOS](GUIDE_INSTALL.md#nixos) for the full setup.
+
+For the panels to keep working after you log out, also add
+`users.users.<you>.extraGroups = [ "trcc" ];`.
 
 **RGB memory lighting** cannot be switched on from the RGB page on NixOS: add
 `programs.trcc-linux.ramLighting = true;` beside `enable`, rebuild, and restart.

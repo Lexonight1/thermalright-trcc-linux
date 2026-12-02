@@ -20,7 +20,7 @@ that scrolls away. (Why this file exists: "not now" with no home becomes
 
 ## Design (locked)
 Separate **policy** from **execution**, inject execution (the codebase's own
-idiom: `SlideshowService` = pure cursor, `make_timer`/`MetricsLoop` = driver).
+idiom: `SlideshowService` = pure cursor, `MetricsLoop` / the `BaseSendTask` drivers = driver).
 
 | Layer | Component | Depends on | Responsibility |
 |---|---|---|---|
@@ -43,7 +43,7 @@ on `SendWorkers` and `Connections`; the design table above is current.*
 | # | Increment | Status | Verify |
 |---|---|---|---|
 | 1 | `SendTask`+`SendScheduler` ports; `DeviceSender` (serialize·cache·keepalive, `volatile` flag); `ThreadSendScheduler`+`SyncSendScheduler`; unit tests (Sync, no sleeps) + a thread no-interleave test | **DONE** 2026-06-04 — `ports.py`, `services/device_sender.py`, `adapters/infra/send_scheduler.py`, `tests/test_device_sender.py` (12 tests); ruff/pyright clean, suite 1242 | ✓ |
-| 2 | `App.senders` registry + `App.send(key,payload,*,wait)` facade + lifecycle (create/start `ConnectDevice`; stop/drop `detach`/`close`); `ThreadSendScheduler` default-injected; `VOLATILE_FRAME_WIRES`+`Device.needs_keepalive` (historical: `VOLATILE_FRAME_WIRES` was removed 2026-08-19; `Device.needs_keepalive` alone decides now — `core/models.py`); `submit(wait=)` semantics (absorbed old #4) | **DONE** 2026-06-04 — `app.py`, `models.py`, `ports.py`, `commands/device.py`, `tests/test_app_senders.py`; suite 1246 | ✓ |
+| 2 | `App.senders` registry + `App.send(key,payload,*,wait)` facade + lifecycle (create/start `ConnectDevice`; stop/drop `detach`/`close`); `ThreadSendScheduler` default-injected; `VOLATILE_FRAME_WIRES`+`Device.needs_keepalive` (historical: `VOLATILE_FRAME_WIRES` was removed 2026-08-19; `Device.needs_keepalive` alone decides now — `core/ports/device.py`); `submit(wait=)` semantics (absorbed old #4) | **DONE** 2026-06-04 — `app.py`, `models.py`, `ports.py`, `commands/device.py`, `tests/test_app_senders.py`; suite 1246 | ✓ |
 | 3 | Reroute the 8 wire-write sites → `app.send` (**all `wait=True`** for now — preserves every caller's synchronous result + error handling via exception-propagating `submit`; no worse than today's sync latency). Writes now flow through the workers | **DONE** 2026-06-04 — 8 sites in `device.py`/`theme.py`/`led.py`/`system.py`; `submit` relays wire exceptions; LED test helper starts a sender; suite 1247 | ✓ |
 | 4 | ~~Actor submit semantics~~ — **folded into #2** (`submit(wait=)`) | **DONE** (in #2) | — |
 | 5 | Intrinsic keepalive verified end-to-end (volatile resend @150ms, reset on new frame; the cadence is per device now — see the 2026-10-18 note below) | **DONE** 2026-06-04 — `dev/smoke_keepalive.py`: Bulk +7 / SCSI +0; mock GUI headless no tracebacks | ✓ |
@@ -71,12 +71,12 @@ now expects both to resend.
 
 | Item | Why later | Re-entry trigger | Status |
 |---|---|---|---|
-| Unify background loops (metrics + slideshow + keepalive) under one shared scheduler (extract a generic `Pumpable`) | DRY refactor; unsafe while introducing the sender | Phase 1 merged + green on hardware | **PARTLY DONE** — the slideshow, screencast, visual, stream, game-mode and reconnect drivers run as `SendTask`s on the scheduler through `BaseSendTask` (`services/_send_task.py`); `MetricsLoop`, `VideoLoop` and `LedAnimationLoop` still own a thread each |
+| Unify background loops (metrics + slideshow + keepalive) under one shared scheduler (extract a generic `Pumpable`) | DRY refactor; unsafe while introducing the sender | Phase 1 merged + green on hardware | **PARTLY DONE** — `SlideshowDriver`, `SourceDriver` (screencast, stream and visual), `InsetDriver`, the game-mode task and `ReconnectWatcher` run as `SendTask`s on the scheduler through `BaseSendTask` (`services/_send_task.py`); `MetricsLoop`, `VideoLoop` and `LedAnimationLoop` still own a thread each |
 | asyncio / pool execution model | blocking USB ⇒ thread-per-device is the honest fit now | only if profiling shows the thread model bottlenecks | DEFERRED |
-| `wait=False` on the video/metrics **hot path** (so per-frame producers never block on USB) | safe only once the metrics observer no longer needs the synchronous result on its own thread | after #8 (observer submits non-blocking) | **DONE** (in #8) — `RenderAndSend` calls `app.send(key, frame, wait=False)` (`core/commands/device.py`); `App.send` returns without waiting (`app.py`) |
+| `wait=False` on the video/metrics **hot path** (so per-frame producers never block on USB) | safe only once the metrics observer no longer needs the synchronous result on its own thread | after #8 (observer submits non-blocking) | **DONE** (in #8) — `RenderAndSend` calls `app.senders.send(key, frame, wait=False)` (`core/commands/frames.py`); `SendWorkers.send` returns without waiting (`services/send_workers.py`) |
 
 ## Adjacent subsystems (separate work — listed so they're not lost)
-- Per-device json config persistence (background/mask per device) — **done**: `DeviceSettings.mask_path` / `background_path` (`core/models.py`), saved in `trcc.json`.
+- Per-device json config persistence (background/mask per device) — **done**: `DeviceSettings.mask_path` / `background` (a `BackgroundChoice`, `core/models.py`), saved in `trcc.json`.
 - HID/LY mock handshake scripting (`tests/mock_platform.py`) — **done**: `mock_handshake` scripts the HID type-2/type-3 and LY replies.
 - Encode-rotation table (Tier-1 widescreen panels) — **wired**: `get_profile` resolves it through `resolve_encode_rotation` (`core/protocol.py`), and `bulk_lcd.py` calls it with the live SUB byte. Wire output on real glass is still unconfirmed — `memory/project_geometry_subsystem_and_mock.md` §1b.
 - The rest of the cutover audit backlog — `memory/project_full_cutover_audit.md`.

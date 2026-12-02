@@ -186,7 +186,7 @@ Mirror a region of your screen to the LCD:
 - **Border toggle** — show/hide the capture region border on screen
 - **Audio toggle** — enable mic visualization (spectrum bars at the bottom of the frame)
 
-Changing W or H keeps the region's aspect ratio.
+Changing W or H keeps the region the same shape as your LCD, so what you frame is what the panel shows.
 
 Toggle the panel OFF to return to your last theme.
 
@@ -389,11 +389,11 @@ trcc system list-languages       # show all available languages
 ## Tips and Tricks
 
 ### Autostart on Login
+The first time you open `trcc gui` it turns autostart on. TRCC then starts minimized to tray at login and restores your last theme.
 ```bash
-trcc system autostart enable     # per-user, no sudo
 trcc system autostart status     # check whether it is on
+trcc system autostart disable    # turn it off (enable turns it back on); per-user, no sudo
 ```
-Installs the autostart entry. TRCC starts minimized to tray and restores your last theme.
 
 ### Run in Background (Headless)
 ```bash
@@ -423,11 +423,11 @@ the frameless Windows-style shell.
 TRCC supports multiple LCD/LED devices simultaneously. Each device gets its own config, theme, and overlay settings. Click a device in the sidebar to switch.
 
 ### Brightness Schedule
-Set brightness from the CLI or API on a cron job:
+Set brightness from the CLI or API on a cron job. Cron does not set `XDG_RUNTIME_DIR`, which is where the running TRCC listens, so give it on each line — without it the job cannot find TRCC and starts a second one:
 ```bash
 # Low brightness at night (crontab -e)
-0 22 * * * trcc display set-brightness 0402:3922 30
-0 8  * * * trcc display set-brightness 0402:3922 100
+0 22 * * * XDG_RUNTIME_DIR=/run/user/$(id -u) trcc display set-brightness 0402:3922 30
+0 8  * * * XDG_RUNTIME_DIR=/run/user/$(id -u) trcc display set-brightness 0402:3922 100
 ```
 
 ### Custom Overlay Fonts

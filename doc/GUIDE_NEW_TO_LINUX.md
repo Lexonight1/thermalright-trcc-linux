@@ -109,13 +109,9 @@ trcc gui
 
 You should see the same familiar interface you know from Windows. Click your device, pick a theme, done.
 
-**Want it to start automatically when you log in?**
-```bash
-trcc system autostart enable
-```
-
-This adds the autostart entry (no sudo needed). `trcc system autostart status`
-tells you whether it is on, and `disable` removes it again.
+**It starts automatically when you log in.** The first time you open `trcc gui`
+it turns autostart on (no sudo needed). `trcc system autostart status` tells you
+whether it is on, and `trcc system autostart disable` turns it off.
 
 ---
 

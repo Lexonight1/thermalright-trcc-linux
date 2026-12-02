@@ -1,13 +1,13 @@
 # TRCC Linux — UI Methods of Operation
 
 The companion to `METHOD.md`. That one is about matching the **device's**
-return; this one is about keeping the **four UIs** — CLI, API, GUI, qtgui — a
-single application wearing four faces, never four applications that happen to
+return; this one is about keeping the **five UIs** — CLI, API, gui, hudgui, qtgui — a
+single application wearing five faces, never five applications that happen to
 share a repo.
 
 ## The premise
 
-There is **one** app. The GUI, the CLI, the REST API, and the qtgui skin are
+There is **one** app. The gui, hudgui, qtgui, the CLI and the REST API are
 *views* onto it. A user who does something in one UI must get the identical
 result they'd get doing it in any other, because underneath they are the same
 behaviour, the same state, and the same lifecycle. A capability that works in
@@ -25,10 +25,10 @@ them; it only *invokes* them.
    dispatched on the one bus: `app.dispatch(SomeCommand(...))`. The UI
    translates its native input (a click, an argv, a JSON body) into that
    Command and renders the `Result`. It holds **zero** domain logic. Same
-   action → same Command in all four UIs.
+   action → same Command in all five UIs.
 2. **State → one `Settings`, persisted to `trcc.json`.** All mutable app +
    per-device state (resolution, orientation, current theme, background,
-   format prefs) lives in `services/settings.py` → `Settings`, persisted to
+   temperature unit — clock formats belong to each overlay element) lives in `services/settings.py` → `Settings`, persisted to
    `paths.config_dir()/trcc.json` (`CONFIG_FILE`). Every UI reaches it through
    the App — as `app.settings` in-process, and through Commands and Queries in
    daemon mode (the default), where the `AppProxy` exposes only the bus and
@@ -39,7 +39,7 @@ them; it only *invokes* them.
    steps are identical everywhere: **detect → connect (+ data install) →
    restore → stream** (below). A UI decides *when* to run a step (GUI on window-ready,
    CLI on command, API on request), never *what* the step does.
-4. **Launch → one contract: `run(platform) -> int`.** Every leaf UI is injected
+4. **Launch → one contract: `UserInterface.start(platform) -> int`** (`ui/_base.py`). Every leaf UI is injected
    the `Platform` *port* — the abstraction the mock replaces (`MockPlatform`) —
    and asks for its App with it (`UserInterface.compose` →
    `_boot.trcc(platform=…, renderer=…)`, the one App factory). That returns
@@ -47,7 +47,7 @@ them; it only *invokes* them.
    build in-process — a stand-in platform such as `MockPlatform` is one. **Inject the Platform, not a pre-built App:** the GUI's
    Qt-before-renderer and single-instance-before-build ordering can't receive an
    injected App, so the platform is the only *uniform* seam (DIP — depend on the
-   port; each UI owns its own renderer lifecycle). The GUI + qtgui share
+   port; each UI owns its own renderer lifecycle). gui, hudgui and qtgui share
    `qapp.build_qt_app(platform)`; the API composes a headless `QtRenderer`. This
    is what lets one `dev/mock.py --ui {cli,api,gui,qtgui}` drive any UI against
    the same `MockPlatform` (real dev-box sensors, faked device).
@@ -77,12 +77,12 @@ path:
   /dev/sg1") reaches its message. Per-tick Commands never connect — a panel
   that is unplugged would be retried at frame rate. So a UI needs no connect
   step of its own. The CLI still dispatches `ConnectDevice` itself in
-  `resume`, `quickstart`, `hid-debug` / `led-debug` and its reconnect loop
-  (`ui/cli/_ctx.py`). (#150, and
+  `device connect`, `resume`, `quickstart`, `hid-debug` / `led-debug` and its reconnect loop
+  (`ui/cli/{device,display,main,system,_ctx}.py`). (#150, and
   before 2026-09-28 the CLI connected before 21 verbs, the API before 9 routes
   and 6 not at all.)
 - **A session shows each panel's saved display — `PanelPrime.prime`, once, in core.**
-  Every long-lived UI (daemon, gui, qtgui, API) runs `start_session`. From
+  Every long-lived UI (daemon, gui, hudgui, qtgui, API) runs `start_session`. From
   then on a panel that connects, or whose themes finish installing, is
   restored with `RestoreDeviceState` — unless it already shows a theme or is
   held by a pushed frame. With nothing saved it shows **Theme1**. The handlers
@@ -102,7 +102,7 @@ path:
   logging section — the same rule binds every UI.)
 
 The test of a good entry contract: you can state it as "at *entry X*, dispatch
-*Command Y*," and it reads the same for all four UIs.
+*Command Y*," and it reads the same for all five UIs.
 
 ## The first-run / lifecycle sequence
 
@@ -140,7 +140,7 @@ drift to resist.
 
 ## The parity gate
 
-`tests/test_ui_parity.py` pins which UIs reach each Command, across all four
+`tests/test_ui_parity.py` pins which UIs reach each Command, across all five
 trees, using the collector in `dev/tools/ui_contract.py`: the CLI and API must
 dispatch the same Commands, no Command may be reached by neither GUI, and a
 Command reachable from at most one UI must be recorded. Every intentional

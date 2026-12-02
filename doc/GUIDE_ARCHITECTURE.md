@@ -10,9 +10,9 @@ client that builds a **Command** and dispatches it, then renders the typed
 **Result**. Nothing else crosses the boundary.
 
 ```text
-   trcc gui     trcc qtgui      trcc api        trcc <cmd>
-       │            │               │               │
-       └────────────┴───────┬───────┴───────────────┘
+   trcc gui  trcc hud  trcc qtgui   trcc api     trcc <cmd>
+       │         │         │           │             │
+       └─────────┴─────────┴─────┬─────┴─────────────┘
                             │   app.dispatch(SomeCommand(...)) -> Result
                             ▼
                           App                    (app.py)
@@ -26,7 +26,9 @@ client that builds a **Command** and dispatches it, then renders the typed
                                 SensorsUpdated, ErrorOccurred, …
 ```
 
-A UI never imports a service or an adapter. If it needs something the bus does
+A UI reaches the App only through the bus. It may import core and pure service
+helpers; adapter imports are limited to composition roots plus a shrinking
+baseline (`test_no_new_ui_adapter_imports`). If it needs something the bus does
 not expose, the answer is a new Command, not an import — see
 [`doc/REFERENCE_COMMANDS.md`](REFERENCE_COMMANDS.md) for the full surface.
 
@@ -46,7 +48,8 @@ imports no adapter, ever.
 | `adapters/device/` | one class per wire: `ScsiLcd`, `HidLcd`, `BulkLcd`, `LyLcd`, `Led`. |
 | `adapters/system/` | one class per OS: `LinuxOS`, `WindowsPlatform`, `MacOSPlatform`, `BsdOS`. |
 | `adapters/render/qt.py` | `QtRenderer` — composites, draws text, rotates and encodes every frame. (The Audio Visualizer module's visuals, in `modules/visualizer/`, also paint with Qt.) |
-| `ui/{cli,api,gui,qtgui}/` | the four front-ends. Thin. |
+| `ui/{cli,api,gui,hudgui,qtgui}/` | the five front-ends. Thin. |
+| `ui/settings_panel/` | the settings panel gui and hudgui share. |
 | `ui/presentation/` | toolkit-free presentation models shared by the graphical UIs. |
 | `app.py` | the `App`: owns devices, services, the bus, and `dispatch`. Each job it does is a class of its own: `Connections` (attach, connect, hotplug, reconnect) and its `SendWorkers`, `PanelPrime` (a connecting panel shows its saved display), `PanelDrawing` / `ModuleFeeds` / `ModuleResources` (what modules draw, read and borrow), `PreviewBackfill`, `UpdateCheck` -- in `services/` -- and `ModuleCatalog` and `OrientationReload` beside `app.py`. |
 | `_boot.py` | the one factory every UI calls. |
@@ -89,8 +92,9 @@ If the shared App fails to start, the UI logs a warning and runs in-process.
 `AppProxy` implements the `CommandBus` port: `dispatch(cmd) -> Result`, `events`
 (the App's events, streamed over the channel and republished on a local bus),
 `remote`, and `on_app_gone` (told when the App stops on purpose or dies). Beyond
-the port it has only `close` and two logged no-ops (`start_session`,
-`discover_and_connect`), because the App already did that work. Every other
+the port it has only `close`, a logged no-op `start_session`, and
+`discover_and_connect`, which only asks the App for its fleet — the App already
+did that work. Every other
 attribute raises. That is deliberate: a
 UI that reaches for `app.settings` or `app.devices` works locally and breaks
 remotely, so the proxy makes the mistake loud rather than silent.
@@ -117,7 +121,8 @@ be represented is dropped to `null` with a warning, rather than crashing the
 call.
 
 Devices are addressed by **`key`** — the `"vid:pid"` string, e.g.
-`"0402:3922"` — everywhere: in Commands, on the wire, and in `app.devices`.
+`"0402:3922"`, plus `@port` (e.g. `"87ad:70db@1-13"`) when two units of one model
+are attached — everywhere: in Commands, on the wire, and in `app.devices`.
 
 ## Command bus
 
@@ -127,7 +132,8 @@ and nothing else; naming the kind is what makes a missing read obvious rather
 than archaeological.
 
 Dispatch is pure polymorphism — `App.dispatch` ends in `cmd.execute(self)`.
-Before that it does two things each Command declares for itself. If the
+Before that it does three things each Command declares for itself. If the
+Command's `MODULE` is off or not installed, dispatch returns the refusal. If the
 Command's `REQUIRES` names a capability the device lacks, dispatch returns the
 Command's own failed Result without running it. If `USES_DEVICE` is set,
 dispatch connects the device first. There is no handler map and no registration
@@ -225,8 +231,8 @@ widgets**:
 
 Because they hold no toolkit, they unit-test with plain `pytest` (no
 `QApplication`), and a different presentation — the native-skin `ui/qtgui`
-rebuild, a future TUI or web UI — can bind the *same* logic. Both `ui/gui`
-(PySide6 legacy skin) and `ui/qtgui` are thin View layers that read these models
+rebuild, a future TUI or web UI — can bind the *same* logic. `ui/gui`
+(PySide6 legacy skin), `ui/hudgui` and `ui/qtgui` are thin View layers that read these models
 and poke their own widgets; neither owns the decisions.
 
 ### The boundary gate
@@ -244,7 +250,8 @@ data change (a registry row + its geometry/PM/SUB), not new UI branching.
 ## Settings
 
 `app.settings` holds app-wide and per-device state — orientation, language,
-temperature unit, format preferences, current theme and mask — persisted to
+temperature unit, current theme and mask (clock formats belong to each overlay
+element) — persisted to
 `trcc.json`. Widgets read it through Commands and never keep their
 own copy. Resolution is not a setting: it comes from the device's handshake.
 
@@ -265,7 +272,8 @@ documents below.
 ## Conventions
 
 - **Dependencies point inward.** `core/` imports nothing above it. A UI reaching
-  into `services/` or `adapters/` is a bug with a test that names it.
+  into `adapters/` outside a composition root is a bug with a test that names
+  it (`test_no_new_ui_adapter_imports`).
 - **Inject collaborators**, do not import them at the point of use. That is what
   makes the mock platform possible.
 - **Every function gets a log line.** Diagnosis happens through `trcc report`,
@@ -275,7 +283,7 @@ documents below.
 - **Type hints on public APIs**, `pathlib` over `os.path`, `dataclass` over
   dict, `Enum` over strings.
 - **Generated docs are generated.** Do not hand-edit `REFERENCE_CLI.md`,
-  `REFERENCE_PORTS.md`, `REFERENCE_COMMANDS.md` or the man pages — the
+  `REFERENCE_PORTS.md`, `REFERENCE_COMMANDS.md`, `REFERENCE_API.md` or the man pages — the
   pre-commit hook rebuilds them and a test fails if the committed copy is stale.
 
 ## Reference

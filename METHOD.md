@@ -84,11 +84,11 @@ would have sent.
 
 ## The unified-UI rule
 
-Every user action is **one Command**, dispatched identically by the GUI, CLI,
-and API. A UI translates its native input into that Command; it never owns
+Every user action is **one Command**, dispatched identically by gui, hudgui,
+qtgui, the CLI and the API. A UI translates its native input into that Command; it never owns
 domain logic. Example: moving an overlay element is one `UpdateOverlayElement`
 Command — the gui's grid and qtgui's editor carry the element's id from
-`ResolveOverlay`, the CLI and API name it directly, and all four dispatch the
+`ResolveOverlay`, the CLI and API name it directly, and all five dispatch the
 same Command.
 
 ## Anti-patterns — the ways this method breaks

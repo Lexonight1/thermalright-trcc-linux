@@ -19,7 +19,7 @@ Shared terminology so everyone uses the same names.
 | Term | Meaning |
 |------|---------|
 | **Local theme** | User-saved theme on disk (tab 1) — directory with `00.png`, `config1.dc` |
-| **Cloud theme** | Downloadable MP4 video from czhorde.cc servers (tab 2) |
+| **Cloud theme** | Downloadable MP4 video from Thermalright's czhorde.com / czhorde.cc servers (tab 2) |
 | **Mask** | Overlay layout template downloaded from cloud (tab 3) — `zt{resolution}/` |
 | **config1.dc** | Binary overlay config file — text positions, fonts, sensor bindings |
 | **Reference theme** | A theme whose manifest names its background/mask by a path relative to a data root (`web/{w}{h}/<id>`) instead of bundling the bytes — resolved user library first, then the default/cloud library (`adapters/theme/filesystem.py`) |
@@ -44,7 +44,8 @@ Shared terminology so everyone uses the same names.
 | **UCDevice** | Device sidebar with detection and selection |
 | **UCLedControl** | LED RGB control panel (every style in `LED_STYLES`, `core/led_models.py`) |
 | **UCScreenLED** | LED segment visualization (colored circles) |
-| **Carousel** | Auto-rotating theme slideshow |
+| **Slideshow** | An LCD's auto-rotating themes (`SlideshowService`, `SlideshowDriver`, `SetSlideshow`) |
+| **Carousel** | The LED segment display's page/zone rotation (an LCD's rotating themes are the **Slideshow**) |
 | **Screencast** | Live screen capture sent to LCD |
 
 ## Data Flow
@@ -112,7 +113,7 @@ The `App` owns them and keeps its bus; each job is one class. The meanings are t
 | **adapters/theme/** | Themes on disk (`filesystem.py`) + the cloud catalog (`cloud.py`) |
 | **adapters/repo/** | Data-archive download from GitHub (`data_install.py`, `github_releases.py`, `http.py`) |
 | **adapters/infra/** | Infrastructure I/O — logging, IPC sockets/pipes, TLS, background runners (data install, video export), send scheduler |
-| **services/** | Core hexagon — pure Python business logic, no framework deps. Strict DI — RuntimeError if deps not injected. |
+| **services/** | Core hexagon — pure Python business logic, no framework deps. Strict DI — adapters are required constructor arguments. |
 | **Composition root** | `_boot.trcc()` returns the App every UI dispatches on — an `AppProxy` to the shared App, or an in-process `App` when `_boot._local_reason` names a reason. `App` (`app.py`) builds the services with their adapters and owns the one Command bus |
-| **Strict DI** | Service and device constructors raise `RuntimeError` if required adapter dependencies are missing. No lazy fallback imports. No deferred adapter imports in core/. |
+| **Strict DI** | Services take their adapters as required constructor arguments (no defaults, no lazy fallback imports); core/ and services/ import no adapter (`tests/test_architecture_boundaries.py`). |
 | **Platform** | ABC in `core/ports/platform.py`; per-OS subclass in `adapters/system/`, picked by `current_platform()`. Its `paths()` returns the OS's `Paths` (see Directories) |

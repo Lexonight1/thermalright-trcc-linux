@@ -213,7 +213,7 @@ src/trcc/
 ├── core/        # models, port ABCs, Commands/Queries, Results, events
 ├── services/    # business logic, no GUI imports
 ├── adapters/    # device wires, per-OS platforms, renderer, sensors
-├── ui/          # gui, qtgui, cli, api, presentation (thin)
+├── ui/          # gui, hudgui, qtgui, cli, api, presentation, settings_panel (thin)
 └── app.py       # the App: owns devices and services, dispatches Commands
 ```
 
