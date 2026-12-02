@@ -138,7 +138,8 @@ trcc report
 
 That is an alias for `trcc system debug-report`. It gathers the install and
 platform details, resolved paths, detected devices, the handshake probe
-(PM byte, resolution, serial), sensor readings, powercap state, your
+(PM byte, resolution, serial), how the running app connected each device
+(which transport opened, which path it took), sensor readings, powercap state, your
 settings, the health checks, and the tail of `~/.trcc/trcc.log` — everything
 needed to diagnose a device, in one file: it saves `trcc-report.txt` in your
 home folder and prints where. Attach that file to a

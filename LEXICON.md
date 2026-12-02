@@ -100,6 +100,7 @@ The `App` owns them and keeps its bus; each job is one class. The meanings are t
 | **UpdateCheck** | The update watch's check, and its report to every window (`services/update_check.py`) |
 | **DrawingServices · FeedServices · ResourceServices** | The three narrow ports a module's host calls -- what it draws, what flows, what it borrows -- bundled as **ModuleServices** (`core/ports/modules.py`) |
 | **wire_ab** | `dev/tools/wire_ab.py`: runs two TRCC trees' real App on a mock panel and diffs every USB read and write -- how "release X drew, Y does not" is answered (#343) |
+| **hid_path_probe** | `dev/tools/hid_path_probe.py`: connects a real panel with TRCC's `HidLcd` and streams a picture down ONE path (`--via bulk`, `--via bulk --poll-in`, `--via hidapi`) so the person at the panel can say which path draws -- for blank firmware-4.07 panels (#343, #267) |
 
 ## Adapters (Hexagonal Architecture)
 | Term | Meaning |
