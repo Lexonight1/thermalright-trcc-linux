@@ -269,6 +269,9 @@ Install with pipx -- there is no maintained ebuild:
 # Step 1: Install system dependencies
 sudo emerge --ask dev-python/pipx sys-apps/sg3_utils media-video/ffmpeg media-libs/portaudio app-arch/7zip
 
+# Optional: restore after sleep and Wayland screen capture
+sudo emerge --ask dev-python/dbus-python dev-python/pygobject
+
 # Step 2: Install TRCC
 pipx install trcc-linux
 
@@ -297,6 +300,9 @@ sudo dnf install pipx sg3_utils python3-pyside6 portaudio /usr/bin/ffmpeg /usr/b
 
 # Step 2: Install optional extras (hardware sensors, Wayland screen capture)
 sudo dnf install lm_sensors grim python3-gobject python3-dbus python3-gstreamer1 gstreamer1-plugins-base pipewire-gstreamer
+
+# Fedora 45 only: hidapi has no wheel for Python 3.15 yet, so pip builds it
+sudo dnf install gcc pkgconf-pkg-config libusb1-devel systemd-devel python3-devel
 
 # Step 3: Install TRCC
 pipx install trcc-linux
@@ -411,10 +417,10 @@ trcc gui
 
 ```bash
 # Step 1: Install system dependencies
-sudo xbps-install sg3_utils python3-pipx python3-pyside6 portaudio ffmpeg p7zip
+sudo xbps-install sg3_utils python3-pipx portaudio ffmpeg p7zip
 
 # Step 2: Install optional extras
-sudo xbps-install lm_sensors grim python3-gobject python3-dbus python3-gst
+sudo xbps-install lm_sensors grim python3-gobject python3-dbus gst1-python3
 
 # Step 3: Install TRCC
 pipx install trcc-linux
@@ -428,16 +434,7 @@ trcc gui
 
 > To upgrade later: `pipx upgrade trcc-linux`
 
-> **Void musl:** If packages fail to build, you may need:
-> ```bash
-> sudo xbps-install python3-devel gcc
-> ```
-
-> If `python3-pyside6` isn't in the repo:
-> ```bash
-> sudo xbps-install qt6-base
-> pip install PySide6
-> ```
+> **Void musl is not supported.** PyPI has no PySide6 for musl, and Void's own PySide6 carries no package metadata, so pip cannot see it and the install stops at `No matching distribution found for pyside6`.
 
 ---
 
@@ -451,7 +448,7 @@ sudo apk add python3 pipx sg3_utils py3-pyside6 portaudio ffmpeg p7zip
 sudo apk add lm-sensors-detect grim py3-gobject3 py3-dbus
 
 # Step 3: Install TRCC
-pipx install trcc-linux
+pipx install --system-site-packages trcc-linux
 
 # Step 4: Run the setup wizard
 trcc system setup
@@ -462,11 +459,7 @@ trcc gui
 
 > To upgrade later: `pipx upgrade trcc-linux`
 
-> **Alpine musl:** If `py3-pyside6` isn't available:
-> ```bash
-> sudo apk add python3-dev gcc musl-dev qt6-qtbase-dev
-> pip install PySide6
-> ```
+> **Why `--system-site-packages` here:** PyPI has no PySide6 for musl, so TRCC uses Alpine's `py3-pyside6`.
 
 ---
 
@@ -743,7 +736,7 @@ apx trcc-system run -- trcc gui
 ```bash
 # Install dependencies
 sudo apt update
-sudo apt install python3-pip python3-venv sg3-utils python3-pyside6 libportaudio2 ffmpeg p7zip
+sudo apt install python3-pip python3-venv sg3-utils libportaudio2 ffmpeg p7zip libegl1 python3-gi python3-dbus
 
 # Install TRCC
 pip install --break-system-packages trcc-linux
@@ -854,7 +847,7 @@ Covers: Fedora Asahi Remix on Apple M1/M2/M3/M4 Macs
 Follow the [Fedora / Nobara (pip)](#fedora--nobara-pip) instructions — Asahi is Fedora-based:
 
 ```bash
-sudo dnf install python3-pip sg3_utils python3-pyside6 portaudio /usr/bin/ffmpeg /usr/bin/7z
+sudo dnf install python3-pip sg3_utils python3-pyside6 portaudio /usr/bin/ffmpeg /usr/bin/7z python3-gobject python3-dbus
 pip install trcc-linux
 trcc system setup
 trcc gui
@@ -872,7 +865,7 @@ TRCC works on ARM64 (aarch64) systems:
 
 ```bash
 # Raspberry Pi OS / Armbian (Debian-based)
-sudo apt install python3-pip python3-venv sg3-utils python3-pyside6 libportaudio2 ffmpeg p7zip
+sudo apt install python3-pip python3-venv sg3-utils libportaudio2 ffmpeg p7zip libegl1 python3-gi python3-dbus
 pip install --break-system-packages trcc-linux
 trcc system setup
 trcc gui

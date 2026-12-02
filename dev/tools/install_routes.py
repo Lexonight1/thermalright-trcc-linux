@@ -180,7 +180,8 @@ ROUTES: tuple[Route, ...] = (
     Route("openSUSE (pip)", "docker.io/opensuse/tumbleweed:latest",
           "zypper -n --gpg-auto-import-keys refresh", tty=True),
     Route("Void Linux", "ghcr.io/void-linux/void-glibc-full:latest", _XBPS),
-    Route("Void Linux", "ghcr.io/void-linux/void-musl-full:latest", _XBPS),
+    # No Void musl route: the guide says musl does not work (no musl PySide6
+    # on PyPI, and Void's own carries no metadata pip can see; 2026-12-02).
     Route("Alpine Linux", "docker.io/library/alpine:latest"),
     Route("ChromeOS (Crostini)", _DEBIAN_12, _APT, "Crostini is Debian 12", _DEBCONF),
     Route("Asahi Linux (Apple Silicon)", f"{_FEDORA}:44", "",
