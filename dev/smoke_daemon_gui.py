@@ -47,6 +47,7 @@ sys.path.insert(0, str(_DEV.parent))
 
 from _mock_bootstrap import DEV_TRCC
 from _mock_daemon import SPECS
+from _smoke_runtime import output_tail, spawn_to_file
 
 _FAILURES: list[str] = []
 
@@ -75,21 +76,15 @@ def main() -> int:
     from trcc.daemon import kill_daemon
     from trcc.proxy import AppProxy
 
-    daemon = subprocess.Popen(
-        [sys.executable, str(_DEV / "_mock_daemon.py")],
-        env=child_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-    )
+    output = runtime_dir / "daemon.out"
+    daemon = spawn_to_file([sys.executable, str(_DEV / "_mock_daemon.py")],
+                           output, env=child_env)
     try:
         if not ipc.wait_for_daemon(timeout=15.0):
-            # Kill BEFORE reading.  A daemon that never bound is usually still
-            # alive -- often blocked writing to these very pipes -- so
-            # ``communicate`` waits for an exit that is not coming and raises
-            # TimeoutExpired.  The error path then destroys the only evidence
-            # of why the daemon failed, which is the one thing it exists for.
             daemon.kill()
-            out, err = daemon.communicate()
+            daemon.wait()
             print("daemon failed to come up.")
-            print(f"  stdout: {out}\n  stderr: {err[-2000:]}")
+            print(f"  output: {output_tail(output)}")
             return 1
 
         proxy = AppProxy()

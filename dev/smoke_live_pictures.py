@@ -140,6 +140,7 @@ def main() -> int:
     env.pop("WAYLAND_DISPLAY", None)
 
     from _mock_bootstrap import DEV_TRCC
+    from _smoke_runtime import output_tail, spawn_to_file
 
     from trcc import ipc
     from trcc.core.commands import (
@@ -161,12 +162,13 @@ def main() -> int:
         shutil.copy2(conf, kept)
 
     def start() -> subprocess.Popen[str]:
-        d = subprocess.Popen([sys.executable, str(_DEV / "_mock_daemon.py")],
-                             env=env, stdout=subprocess.DEVNULL,
-                             stderr=subprocess.PIPE, text=True)
+        output = runtime / "daemon.out"
+        d = spawn_to_file([sys.executable, str(_DEV / "_mock_daemon.py")],
+                          output, env=env)
         if not ipc.wait_for_daemon(timeout=20.0):
-            d.kill()                    # kill BEFORE reading (smoke_daemon_gui)
-            print(f"daemon did not come up:\n{d.communicate()[1][-2000:]}")
+            d.kill()
+            d.wait()
+            print(f"daemon did not come up:\n{output_tail(output)}")
             raise SystemExit(1)
         return d
 

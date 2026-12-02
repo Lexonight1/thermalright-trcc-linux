@@ -58,7 +58,13 @@ _DEV = Path(__file__).resolve().parent
 _REPO = _DEV.parent
 sys.path[:0] = [str(_DEV), str(_REPO / "src"), str(_REPO)]
 
-from _smoke_runtime import Section, print_section, print_summary_and_exit
+from _smoke_runtime import (
+    Section,
+    output_tail,
+    print_section,
+    print_summary_and_exit,
+    spawn_to_file,
+)
 
 #: Marks the private re-run, so it does not start itself again.
 _PRIVATE = "TRCC_SMOKE_MODULES_PRIVATE"
@@ -439,13 +445,14 @@ def _daemon(keys: list[str], template: bool) -> Section:
         return section
     root = Path(tempfile.mkdtemp(prefix="trcc-smoke-daemon-"))
     command = [sys.executable, str(Path(__file__).resolve()), "--serve", str(root)]
-    server = subprocess.Popen([*command, *(["--template"] if template else [])],
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    output = root / "server.out"
+    server = spawn_to_file([*command, *(["--template"] if template else [])], output)
     try:
         if not ipc.wait_for_daemon(timeout=20.0):
             server.kill()
-            out, err = server.communicate()
-            section.fail("starts", RuntimeError(f"never bound: {(err or out)[-400:]}"))
+            server.wait()
+            section.fail("starts", RuntimeError(
+                f"never bound: {output_tail(output, 400)}"))
             return section
         proxy = AppProxy()
         listed = {m.key for m in proxy.dispatch(ListModules()).modules}

@@ -35,11 +35,13 @@ Output layout (so reporters' paste-bombs are diff-able):
 from __future__ import annotations
 
 import platform
+import subprocess
 import sys
 import traceback
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
+from pathlib import Path
 from typing import Any
 
 
@@ -177,13 +179,38 @@ def trace_to_lines(exc: BaseException, max_lines: int = 6) -> list[str]:
     return traceback.format_exception(type(exc), exc, exc.__traceback__)[-max_lines:]
 
 
+def spawn_to_file(command: list[str], output: Path, **popen: Any) -> subprocess.Popen[str]:
+    """Start *command* with its stdout and stderr in the file *output*.
+
+    Never an unread pipe: a child that logs into one blocks the moment it
+    fills, holding its log handler's lock, and every thread that logs after it
+    waits too.  A pipe is 64 KB until the user's pipe memory nears
+    ``fs.pipe-user-pages-soft`` -- then a page or two, and a daemon's few KB of
+    offline warnings hung smoke_daemon_gui and smoke_live_pictures (measured
+    2026-12-02, with three long-running podman containers).  A file never fills.
+    """
+    print(f"  (child output: {output})")
+    with output.open("w", encoding="utf-8") as sink:
+        return subprocess.Popen(command, stdout=sink, stderr=subprocess.STDOUT,
+                                text=True, **popen)
+
+
+def output_tail(output: Path, chars: int = 2000) -> str:
+    """The last *chars* a :func:`spawn_to_file` child wrote -- why it failed."""
+    if not output.exists():
+        return f"(no output file: {output})"
+    return output.read_text(encoding="utf-8", errors="replace")[-chars:]
+
+
 __all__ = [
     'Section',
+    'output_tail',
     'print_header',
     'print_section',
     'print_summary_and_exit',
     'require_os',
     'safe_call',
     'short_exc',
+    'spawn_to_file',
     'trace_to_lines',
 ]
