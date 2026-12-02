@@ -11,9 +11,10 @@ Shared terminology so everyone uses the same names.
 | **Bulk** | Raw USB vendor-specific bulk transfer protocol (GrandVision/Mjolnir Vision) |
 | **LY** | USB bulk protocol for LY-type LCDs (0416:5408/5409), chunked 512-byte frames |
 | **PM** | Product Model byte from HID handshake — identifies device variant |
+| **SUB** | The handshake byte beside PM (the C#'s `receive[5]`, `UCDevice.cs:1114`) — with PM it picks the model and how the panel is mounted |
 | **FBL** | Firmware Byte Layout — maps PM to screen resolution |
 | **PID** | USB Product ID (e.g., `0x5302`, `0x8001`) |
-| **VID** | USB Vendor ID — Thermalright is `0x0416` |
+| **VID** | USB Vendor ID — TRCC's coolers use `0x0416` (Winbond), `0x0418`, `0x0402`, `0x87AD` and `0x87CD` |
 
 ## Theme System
 | Term | Meaning |
@@ -103,9 +104,29 @@ The `App` owns them and keeps its bus; each job is one class. The meanings are t
 | **wire_ab** | `dev/tools/wire_ab.py`: runs two TRCC trees' real App on a mock panel and diffs every USB read and write -- how "release X drew, Y does not" is answered (#343) |
 | **hid_path_probe** | `dev/tools/hid_path_probe.py`: connects a real panel with TRCC's `HidLcd` and streams a picture down ONE path (`--via bulk`, `--via bulk --poll-in`, `--via hidapi`) so the person at the panel can say which path draws -- for blank firmware-4.07 panels (#343, #267) |
 
+## The bus, the drivers and modules
+Every UI speaks to the App through one bus. The meanings are the classes' own docstrings.
+
+| Term | Meaning |
+|------|---------|
+| **Command** | A user action: one `execute`, one `Result` (`core/commands/_base.py`) |
+| **Query** | A question -- a Command that answers and changes nothing (`core/commands/_base.py`) |
+| **Result** | What every Command returns, or a subclass of it (`core/results.py`) |
+| **CommandBus** | What every UI talks to: send a Command, observe the bus. `App`, `AppProxy` and every `UserInterface` are one (`core/ports/sending.py`) |
+| **AppProxy** | A UI's handle on the shared App: forwards every `dispatch` to it over the socket or pipe (`proxy.py`) |
+| **DeviceSender** | Serializes writes to one device and keeps volatile wires alive (`services/device_sender.py`) |
+| **BaseSendTask** | A send task driven on a fixed cadence for one device; the base of the drivers below (`services/_send_task.py`) |
+| **SourceDriver** | Sends one panel's live picture -- screencast, stream or audio visual -- every tick (`services/source_driver.py`) |
+| **InsetDriver** | Sends a panel's theme with a module's Box over it, at the Box's rate, while the Box drives the panel (`services/source_driver.py`) |
+| **Module** | One feature a user switches on or off on the Modules page, in every UI (`core/ports/modules.py`) |
+| **ModuleHost** | What a module may do to the App, and nothing more -- one small port per capability (`core/ports/modules.py`) |
+| **BaseModule** | What a module extends; registers itself under the `key=` it names (`adapters/modules/_base.py`) |
+
 ## Adapters (Hexagonal Architecture)
 | Term | Meaning |
 |------|---------|
+| **ui/hudgui/** | hudgui (`trcc hud`) — the gui redesigned as a HUD: a menu bar, the live panel preview, one panel at a time dropping down over it |
+| **ui/settings_panel/** | The settings panel gui and hudgui share (theme settings, overlay grid, colour picker) |
 | **adapters/device/** | One `Device` subclass per wire (SCSI, HID, Bulk, LY, LED) + their transports |
 | **adapters/system/** | Per-OS `Platform` subclasses (linux, windows, macos, bsd) + OS integration (udev, autostart, polkit, SELinux) |
 | **adapters/sensors/** | Sensor sources (hwmon, LHM, SMC, NVML, psutil, …), composed into one view by `aggregator.py` |

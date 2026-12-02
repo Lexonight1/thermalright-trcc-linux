@@ -80,7 +80,7 @@ curl -LO https://github.com/Lexonight1/thermalright-trcc-linux/releases/latest/d
 
 ### pipx (any distro, if packages don't work)
 ```bash
-pipx install trcc-linux
+pipx install --system-site-packages trcc-linux
 ```
 
 Needs Python 3.10 or newer. Install the system packages first — your distro's section in the [Installation Guide](GUIDE_INSTALL.md#pypi-install-alternative) lists them.
@@ -128,6 +128,9 @@ To see your device:
 ```bash
 trcc detect
 ```
+
+Or let TRCC walk you through it: `trcc quickstart` runs the doctor, scans for
+devices and tells you what to do next. It is safe to run any time.
 
 ---
 
@@ -221,6 +224,9 @@ Everything you could do on Windows works on Linux:
 | Check health | `trcc doctor` |
 | Set up permissions | `trcc system setup` |
 | Generate bug report | `trcc report` |
+| Guided first run | `trcc quickstart` |
+| Where my files and logs are | `trcc system paths` |
+| The upgrade command for my install | `trcc system upgrade` |
 | Update (Arch / Fedora / Ubuntu) | re-run the Step 3 line for your distro — it always fetches the latest |
 | Update (pipx) | `pipx upgrade trcc-linux` |
 | Start API server | `trcc serve` |

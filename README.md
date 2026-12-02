@@ -75,7 +75,7 @@ Pre-built packages are available for every major distro. No pip, no venv, no PEP
 | Gentoo | [Gentoo](doc/GUIDE_INSTALL.md#gentoo) |
 | SteamOS (Steam Deck) | [One-line script](doc/GUIDE_INSTALL.md#steamos-steam-deck) |
 | Windows 10/11 | [Windows](doc/GUIDE_INSTALL.md#windows-experimental) |
-| macOS 11+ | [macOS](doc/GUIDE_INSTALL.md#macos-experimental) |
+| macOS (built on 26 / 15) | [macOS](doc/GUIDE_INSTALL.md#macos-experimental) |
 | FreeBSD | [FreeBSD](doc/GUIDE_INSTALL.md#freebsd-experimental) |
 
 Each guide has a one-liner copy-paste command and step-by-step instructions. After installing, run `trcc gui` — TRCC picks the cooler up automatically. (Not detected? Restart your computer and try again.)
@@ -99,17 +99,19 @@ Best option for very old distros (Ubuntu 20.04, Debian 11) or if you prefer Pyth
 
 ```bash
 # Install system dependencies first
-sudo apt install pipx libusb-1.0-0 sg3-utils p7zip-full ffmpeg libxcb-cursor0  # Debian/Ubuntu/Mint
-sudo dnf install pipx libusb1 sg3_utils /usr/bin/7z /usr/bin/ffmpeg             # Fedora
+sudo apt install pipx libusb-1.0-0 sg3-utils p7zip-full ffmpeg libxcb-cursor0 python3-gi python3-dbus  # Debian/Ubuntu/Mint
+sudo dnf install pipx libusb1 sg3_utils /usr/bin/7z /usr/bin/ffmpeg python3-gobject python3-dbus  # Fedora
 
 # Install trcc-linux
-pipx install trcc-linux
+pipx install --system-site-packages trcc-linux
 trcc system setup        # interactive wizard — udev rules, desktop entry
 ```
 
 Then **restart your computer** and run `trcc gui`.
 
 > **Full-colour JPEG frames:** also install libjpeg-turbo's TurboJPEG library — `libturbojpeg0` or `libturbojpeg` on Debian/Ubuntu, `turbojpeg` on Fedora. Without it TRCC uses Qt's encoder, which can lose colour detail on busy frames; `trcc doctor` says which one you have.
+
+> **Why `--system-site-packages`:** it lets TRCC use your distro's `python3-gi` and `python3-dbus`, which pip cannot build for you. Without them the panel does not come back after the computer sleeps, and Wayland screen capture is off. pip still checks every package against TRCC's version ranges and installs its own copy where yours does not fit.
 
 > `pipx` not installed? `sudo apt install pipx` (Debian/Ubuntu), `sudo dnf install pipx` (Fedora), `sudo pacman -S python-pipx` (Arch). See the **[Install Guide](doc/GUIDE_INSTALL.md)** for your distro.
 
@@ -169,7 +171,7 @@ trcc system modules list                        # Optional features (RGB Lightin
 trcc system rgb                                 # List the RGB lights TRCC can drive
 trcc system linked-color temp --sensor gpu      # RAM/board lights show the GPU temperature
 trcc report                                     # Generate diagnostic report
-trcc doctor                                     # Check system dependencies
+trcc doctor                                     # Check dependencies and their versions
 trcc system setup                               # Interactive setup wizard
 ```
 
@@ -300,7 +302,7 @@ Run `lsusb` to find your USB ID (`xxxx:xxxx` after `ID`), then match it below.
 **SCSI devices** — fully supported:
 | USB ID | Devices |
 |--------|---------|
-| `87CD:70DB` | FROZEN HORIZON PRO, FROZEN MAGIC PRO, FROZEN VISION V2, CORE VISION, ELITE VISION, AK120, AX120, PA120 DIGITAL, Wonder Vision |
+| `87CD:70DB` | Vision-series panels — the panel says which (FROZEN VISION V2, CORE VISION, ELITE VISION, FROZEN WARFRAME, …) |
 | `0402:3922` | FROZEN WARFRAME, FROZEN WARFRAME 360, FROZEN WARFRAME SE, ELITE VISION 360 |
 
 **Bulk USB devices** — raw USB protocol:

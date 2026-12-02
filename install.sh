@@ -504,7 +504,7 @@ The installer bootstraps pip, installs trcc-linux, then delegates to
 
 Supported distros:
   Fedora, Ubuntu, Debian, Arch, Manjaro, openSUSE, Void, Gentoo,
-  Alpine, Nobara, Solus, Clear Linux, Bazzite, SteamOS, and more.
+  Alpine, Nobara, Solus, Bazzite, SteamOS, and more.
 
 For NixOS or manual install, see doc/GUIDE_INSTALL.md
 EOF

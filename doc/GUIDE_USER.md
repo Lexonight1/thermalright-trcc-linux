@@ -290,6 +290,7 @@ Commands that act on a device take its `VID:PID` key as the first argument —
 
 ```bash
 # Device management
+trcc quickstart                               # guided first run: doctor, device scan, what to do next
 trcc detect                                   # list connected devices
 trcc device state 0402:3922                   # identity, handshake + profile
 
@@ -297,11 +298,14 @@ trcc device state 0402:3922                   # identity, handshake + profile
 trcc display send-image 0402:3922 image.png   # send an image to the LCD
 trcc display load-theme 0402:3922 ~/.trcc/data/theme320320/Theme1   # load a theme
 trcc display set-brightness 0402:3922 80      # set brightness to 80%
+trcc display sleep 0402:3922                  # blank the panel until restore-theme
+trcc display restore-theme 0402:3922          # put the saved display back
 trcc display set-orientation 0402:3922 90     # rotate display
 
 # Build a theme and save it: a picture or video, an optional mask, and readings
 trcc theme create 0402:3922 MyTheme --bg photo.jpg --mask frame.png \
      --metric 'cpu:temp:160,90:#ff8800:24'   # quote it: # starts a shell comment
+trcc theme export-current 0402:3922 ~/mine.tr  # export what the panel shows (.tr, the Windows app's format, or .zip)
 
 # LED
 trcc led color 0416:8001 ff0000               # set LED to red
@@ -309,9 +313,11 @@ trcc led mode 0416:8001 breathing             # breathing effect
 trcc led toggle 0416:8001 off                 # turn off LEDs
 
 # System
-trcc doctor                                   # check dependencies
+trcc doctor                                   # check dependencies and their versions
 trcc report                                   # generate diagnostic report
 trcc system info                              # show system info
+trcc system paths                             # where config, data, logs and your themes live (--key for one device)
+trcc system upgrade                           # print the upgrade command for how you installed
 
 # Interactive
 trcc shell                                    # interactive shell with tab completion

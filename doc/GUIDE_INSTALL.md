@@ -28,10 +28,9 @@ A step-by-step guide for every major Linux distro. Each section is self-containe
 | Void Linux | — | [pip](#void-linux) |
 | Alpine Linux | — | [pip](#alpine-linux) |
 | Solus | — | [pip](#solus) |
-| Clear Linux | — | [pip](#clear-linux) |
 | Windows 10/11 | [Installer](#windows-experimental) | — |
-| macOS 11+ (Apple Silicon) | [DMG](#macos-experimental) | — |
-| macOS 11+ (Intel) | [DMG](#macos-experimental) | [pipx](#macos-experimental) |
+| macOS, Apple Silicon (built on 26) | [DMG](#macos-experimental) | — |
+| macOS, Intel (built on 15) | [DMG](#macos-experimental) | [pipx](#macos-experimental) |
 | FreeBSD | — | [pip](#freebsd-experimental) |
 | Asahi Linux (Apple Silicon) | — | [pip](#asahi-linux-apple-silicon) |
 | Raspberry Pi / ARM SBCs | — | [pip](#raspberry-pi--arm-sbcs) |
@@ -268,10 +267,10 @@ Install with pipx -- there is no maintained ebuild:
 
 ```bash
 # Step 1: Install system dependencies
-sudo emerge --ask dev-python/pipx sys-apps/sg3_utils media-video/ffmpeg media-libs/portaudio
+sudo emerge --ask dev-python/pipx sys-apps/sg3_utils media-video/ffmpeg media-libs/portaudio app-arch/7zip
 
 # Step 2: Install TRCC
-pipx install trcc-linux
+pipx install --system-site-packages trcc-linux
 
 # Step 3: Run the setup wizard (device permissions, desktop shortcut)
 trcc system setup
@@ -297,10 +296,10 @@ If native packages aren't available for your distro, or you prefer pip. This req
 sudo dnf install pipx sg3_utils python3-pyside6 portaudio /usr/bin/ffmpeg /usr/bin/7z
 
 # Step 2: Install optional extras (hardware sensors, Wayland screen capture)
-sudo dnf install lm_sensors grim python3-gobject python3-dbus pipewire-devel
+sudo dnf install lm_sensors grim python3-gobject python3-dbus python3-gstreamer1 gstreamer1-plugins-base pipewire-gstreamer
 
 # Step 3: Install TRCC
-pipx install trcc-linux
+pipx install --system-site-packages trcc-linux
 
 # Step 4: Run the setup wizard (device permissions, desktop shortcut)
 trcc system setup
@@ -333,7 +332,7 @@ sudo apt install pipx libusb-1.0-0 libportaudio2 sg3-utils p7zip-full libxcb-cur
 sudo apt install lm-sensors grim python3-gi python3-dbus python3-gst-1.0
 
 # Step 3: Install TRCC
-pipx install trcc-linux
+pipx install --system-site-packages trcc-linux
 
 # Step 4: Run the setup wizard
 trcc system setup
@@ -365,7 +364,7 @@ sudo pacman -S python-pipx sg3_utils pyside6 portaudio ffmpeg p7zip
 sudo pacman -S lm_sensors grim python-gobject python-dbus gst-python
 
 # Step 3: Install TRCC via pipx
-pipx install trcc-linux
+pipx install --system-site-packages trcc-linux
 
 # Step 4: Run the setup wizard
 trcc system setup
@@ -388,7 +387,7 @@ sudo zypper install python3-pipx sg3_utils libgthread-2_0-0 portaudio ffmpeg 7zi
 sudo zypper install sensors grim python3-gobject python3-dbus-python python3-gst
 
 # Step 3: Install TRCC
-pipx install trcc-linux
+pipx install --system-site-packages trcc-linux
 
 # Step 4: Run the setup wizard
 trcc system setup
@@ -401,7 +400,7 @@ trcc gui
 
 > **openSUSE MicroOS:** Use `transactional-update` instead of `zypper`:
 > ```bash
-> sudo transactional-update pkg install sg3_utils python3-pipx python3-pyside6 ffmpeg
+> sudo transactional-update pkg install sg3_utils python3-pipx python3-pyside6 ffmpeg 7zip
 > sudo reboot
 > ```
 > Then continue from Step 3.
@@ -418,7 +417,7 @@ sudo xbps-install sg3_utils python3-pipx python3-pyside6 portaudio ffmpeg p7zip
 sudo xbps-install lm_sensors grim python3-gobject python3-dbus python3-gst
 
 # Step 3: Install TRCC
-pipx install trcc-linux
+pipx install --system-site-packages trcc-linux
 
 # Step 4: Run the setup wizard
 trcc system setup
@@ -452,7 +451,7 @@ sudo apk add python3 pipx sg3_utils py3-pyside6 portaudio ffmpeg p7zip
 sudo apk add lm-sensors-detect grim py3-gobject3 py3-dbus
 
 # Step 3: Install TRCC
-pipx install trcc-linux
+pipx install --system-site-packages trcc-linux
 
 # Step 4: Run the setup wizard
 trcc system setup
@@ -475,38 +474,14 @@ trcc gui
 
 ```bash
 # Step 1: Install system dependencies
-sudo eopkg install sg3_utils python3-pip portaudio ffmpeg
+sudo eopkg install sg3_utils python3-pip portaudio ffmpeg 7zip
 
 # Step 2: Install optional extras
 sudo eopkg install lm-sensors grim python3-gobject python3-dbus
 
 # Step 3: Install pipx, then TRCC
 pip install pipx
-pipx install trcc-linux
-
-# Step 4: Run the setup wizard
-trcc system setup
-
-# Step 5: Launch
-trcc gui
-```
-
-> To upgrade later: `pipx upgrade trcc-linux`
-
----
-
-### Clear Linux
-
-```bash
-# Step 1: Install system dependencies
-sudo swupd bundle-add python3-basic devpkg-sg3_utils devpkg-portaudio ffmpeg
-
-# Step 2: Install optional extras
-sudo swupd bundle-add sysadmin-basic devpkg-pipewire
-
-# Step 3: Install pipx, then TRCC
-pip install pipx
-pipx install trcc-linux
+pipx install --system-site-packages trcc-linux
 
 # Step 4: Run the setup wizard
 trcc system setup
@@ -577,8 +552,11 @@ After the reboot, install it again with the one-liner above — it picks the RPM
 **Option B — pip in a venv (if RPM doesn't work):**
 
 ```bash
+# Step 0: Layer the two programs TRCC runs, then reboot (once)
+rpm-ostree install /usr/bin/ffmpeg /usr/bin/7z && systemctl reboot
+
 # Step 1: Create a Python virtual environment (system Python is read-only)
-python3 -m venv ~/trcc-env
+python3 -m venv --system-site-packages ~/trcc-env
 source ~/trcc-env/bin/activate
 
 # Step 2: Install TRCC
@@ -626,13 +604,24 @@ sudo dnf install python3-pip sg3_utils python3-pyside6 portaudio /usr/bin/ffmpeg
 pip install trcc-linux
 exit
 
-# Back on the host — set up device permissions
-trcc system setup
-# Launch
+# Back on the HOST — set up device access.
+# The app is installed inside the container, so the host can't run `trcc system setup`;
+# install the same device files the packages do, straight from the repo (/etc is writable here)
+base=https://raw.githubusercontent.com/Lexonight1/thermalright-trcc-linux/main/packaging
+sudo curl -fsSLo /etc/udev/rules.d/70-trcc-lcd.rules "$base/udev/70-trcc-lcd.rules"
+sudo curl -fsSLo /etc/modprobe.d/trcc-lcd.conf "$base/modprobe/trcc-lcd.conf"
+sudo curl -fsSLo /etc/modules-load.d/trcc-sg.conf "$base/modprobe/trcc-sg.conf"
+sudo curl -fsSLo /etc/modules-load.d/trcc-rapl.conf "$base/modprobe/trcc-rapl.conf"
+# The rules give the coolers to you at the seat and to the group named "trcc"
+sudo groupadd -f --system trcc && sudo usermod -aG trcc "$USER"
+sudo udevadm control --reload-rules && sudo udevadm trigger
+sudo modprobe sg; sudo modprobe intel_rapl_msr
 
 # Run from Distrobox
 distrobox enter trcc -- trcc gui
 ```
+
+> If a panel stays blank from the container while the device shows up, use Option A: the RPM also loads TRCC's SELinux policy, which a container cannot.
 
 ---
 
@@ -661,6 +650,9 @@ To remove it:
 
 ```bash
 trcc system ram-lighting disable          # first, if you enabled RAM lighting (switching RGB Lighting off does it too)
+# take back any installed module's USB devices, with TRCC's own copy of the helper (/usr/bin has none on SteamOS)
+py=~/.local/share/trcc-linux/bin/python
+sudo "$py" -I "$("$py" -I -c 'import trcc, pathlib; print(pathlib.Path(trcc.__file__).parent / "assets" / "trcc-module-devices")')" disable-all
 systemctl --user disable --now trccd.service && rm ~/.config/systemd/user/trccd.service
 rm -rf ~/.local/share/trcc-linux ~/.local/bin/trcc ~/.local/share/applications/trcc-linux.desktop
 sudo rm -f /etc/udev/rules.d/70-trcc-lcd.rules /etc/udev/rules.d/99-trcc-lcd.rules /etc/udev/rules.d/70-trcc-rgb.rules \
@@ -718,15 +710,25 @@ Covers: Vanilla OS 2.x (Orchid)
 apx subsystems create --name trcc-system --stack fedora
 
 # Install dependencies inside the subsystem
-apx trcc-system install python3-pip sg3_utils python3-pyside6 ffmpeg
+apx trcc-system install python3-pip sg3_utils python3-pyside6 ffmpeg-free 7zip
 
 # Enter the subsystem and install TRCC
 apx trcc-system enter
 pip install trcc-linux
 exit
 
-# Set up udev rules on the host
-trcc system setup
+# Set up device access on the HOST (ABRoot keeps your /etc changes through updates).
+# The app is installed inside the container, so the host can't run `trcc system setup`;
+# install the same device files the packages do, straight from the repo (/etc is writable here)
+base=https://raw.githubusercontent.com/Lexonight1/thermalright-trcc-linux/main/packaging
+sudo curl -fsSLo /etc/udev/rules.d/70-trcc-lcd.rules "$base/udev/70-trcc-lcd.rules"
+sudo curl -fsSLo /etc/modprobe.d/trcc-lcd.conf "$base/modprobe/trcc-lcd.conf"
+sudo curl -fsSLo /etc/modules-load.d/trcc-sg.conf "$base/modprobe/trcc-sg.conf"
+sudo curl -fsSLo /etc/modules-load.d/trcc-rapl.conf "$base/modprobe/trcc-rapl.conf"
+# The rules give the coolers to you at the seat and to the group named "trcc"
+sudo groupadd -f --system trcc && sudo usermod -aG trcc "$USER"
+sudo udevadm control --reload-rules && sudo udevadm trigger
+sudo modprobe sg; sudo modprobe intel_rapl_msr
 
 # Run
 apx trcc-system run -- trcc gui
@@ -801,7 +803,7 @@ Download [`trcc-latest-macos.dmg`](https://github.com/Lexonight1/thermalright-tr
 > To upgrade later: `pipx upgrade trcc-linux`
 
 **Requirements:**
-- macOS 11+ (Big Sur or later)
+- A recent macOS. The DMGs are built on macOS 26 (Apple Silicon) and macOS 15 (Intel), and the Qt libraries inside both record macOS 26 as their minimum (so do the Apple Silicon DMG's Homebrew libraries); whether older versions run is untested — please report either way
 - Nothing extra to install for the DMG — it bundles libusb, 7-Zip and ffmpeg
 - LCD devices using SCSI (most models) need `sudo` to detach the kernel driver — HID devices work without root
 - On Apple Silicon Macs, temperatures need no root; CPU/GPU power and GPU usage come from `powermetrics`, which only runs when TRCC itself runs with `sudo`
@@ -1014,7 +1016,7 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 | `p7zip` / `7zip` / `/usr/bin/7z` | Unpacks the theme, cloud and mask archives — without it the theme browser stays empty |
 | `lm-sensors` / `lm_sensors` | Provides `sensors-detect`, which finds the driver your motherboard's fan chip needs (`trcc doctor` suggests it when fans can't be read) — optional. TRCC reads the sensors from sysfs itself |
 | `grim` | Screen capture on Wayland desktops — optional |
-| `python3-gobject` / `python3-dbus` | PipeWire screen capture for GNOME/KDE on Wayland — optional |
+| `python3-gobject` / `python3-dbus` | Hearing the computer suspend and resume, so the panel comes back after sleep; and PipeWire screen capture for GNOME/KDE on Wayland. A pipx install sees them only when made with `pipx install --system-site-packages` — pip then reuses any distro package that fits TRCC's version range and installs its own copy of the rest |
 | `portaudio` / `libportaudio2` | Audio I/O library — the sound bar a screen cast can draw (the Audio Visualizer module hears your computer through ffmpeg or PipeWire instead) |
 | `pyusb` + `libusb` | USB communication for HID LCD/LED devices (pulled in by pip automatically) |
 

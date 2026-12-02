@@ -8,9 +8,6 @@ These devices have been tested on real hardware and confirmed working with TRCC 
 
 | Product | Connection | Screen | Tested By |
 |---------|-----------|--------|-----------|
-| FROZEN HORIZON PRO | SCSI (87CD:70DB) | 320x320 | Developer |
-| FROZEN MAGIC PRO | SCSI (87CD:70DB) | 320x320 | Developer |
-| FROZEN VISION V2 | SCSI (87CD:70DB) | 320x320 | Developer |
 | FROZEN WARFRAME | SCSI (0402:3922) | 320x320 | Developer |
 | FROZEN WARFRAME 240 | SCSI (0402:3922) | 320x240 | [gizbo](https://github.com/gizbo) |
 | FROZEN WARFRAME SE | HID (0416:5302) | 320x240 | [apj202-ops](https://github.com/apj202-ops), [RenanASD](https://github.com/RenanASD) |
@@ -18,7 +15,7 @@ These devices have been tested on real hardware and confirmed working with TRCC 
 | Elite Vision 360 ARGB | HID (0416:5406) | 320x320 | [AleksandroSN](https://github.com/AleksandroSN) |
 | Frozen Warframe 360 Pro | HID (0416:5406) | 320x320 | [WillVinzant](https://github.com/WillVinzant) |
 | GrandVision 360 AIO | Bulk (87AD:70DB) | 480x480 | [bipobuilt](https://github.com/bipobuilt), [cadeon](https://github.com/cadeon) |
-| Mjolnir Vision 360 | Bulk (87AD:70DB) | 480x480 | [Pikarz](https://github.com/Pikarz) |
+| Mjolnir Vision 360 | Bulk (87AD:70DB) | 320x240 | [Pikarz](https://github.com/Pikarz) |
 | Levita Vision | Bulk (87AD:70DB) | 1600x720 | [oranura](https://github.com/oranura) |
 | Wonder Vision Pro 360 | Bulk (87AD:70DB) | — | [Civilgrain](https://github.com/Civilgrain) |
 | Trofeo Vision LCD | HID (0416:5302) | 1280x480 | [PantherX12max](https://github.com/PantherX12max), [N8ghtz](https://github.com/N8ghtz) |
@@ -55,6 +52,7 @@ These have a full pixel LCD (320x176 up to 1920x462 and 1600x720) for custom the
 
 | Product | Chinese Name |
 |---------|-------------|
+| Frozen Vision V2 | 冰封视界 V2 |
 | Core Vision | 核芯视界 |
 | Core Matrix VISION | 矩阵视界 |
 | Mjolnir Vision PRO | 雷神之锤 PRO |

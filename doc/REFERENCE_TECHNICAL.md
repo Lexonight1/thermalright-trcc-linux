@@ -336,7 +336,8 @@ Each frame is a 64-byte header followed by the payload. Header fields are LE uin
 | Product | Resolution |
 |---------|------------|
 | GrandVision 360 AIO | 480×480 |
-| Mjolnir Vision 360 | 480×480 |
+| Mjolnir Vision 360 | 320×240 (PM 5 or 50) |
+| Mjolnir Vision PRO | 640×480 (PM 7 or 14, SUB 2) |
 | Wonder Vision Pro 360 | 1600×720 (PM 64) |
 | Frozen Warframe Pro | 320×320 (PM 32, 100) or 1600×720 (PM 63, 64) |
 
