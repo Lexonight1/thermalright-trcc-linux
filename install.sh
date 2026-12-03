@@ -270,8 +270,13 @@ venv_linked() {
 }
 
 check_trcc_on_path() {
-    if command -v trcc &>/dev/null; then
-        info "trcc $(trcc --version 2>/dev/null || echo '') is ready."
+    # Asked of the user's own login shell: this script runs as root, and
+    # root's PATH has no ~/.local/bin, so it warned "not on your PATH" about a
+    # trcc the user's shell finds (measured in Debian 13, 2026-12-03).
+    local found
+    found="$(sudo -u "$REAL_USER" -i command -v trcc 2>/dev/null || true)"
+    if [ -n "$found" ]; then
+        info "trcc is ready: $found"
         return
     fi
 
