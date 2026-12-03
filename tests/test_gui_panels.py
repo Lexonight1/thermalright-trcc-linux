@@ -1256,6 +1256,19 @@ def test_status_panel_records_events(gui_app: App) -> None:
     del bus
 
 
+def test_status_panel_opens_with_a_failed_scan(gui_app: App) -> None:
+    """A scan that failed before the panel opened (no libusb) is the first
+    line of its log -- the App kept it.  MUTATION CHECK: drop the scan_error
+    branch in StatusPanel and the log opens empty."""
+    from trcc.ui.qtgui.panels.status_panel import StatusPanel
+
+    gui_app.connections.issues.note_scan("libusb-1.0 is not installed")
+    panel = StatusPanel(gui_app, _bus(gui_app))
+    lines = [panel._event_list.item(i).text() for i in range(panel._event_list.count())]
+    assert [line.split("  ", 1)[1] for line in lines if "[scan]" in line] == [  # after "HH:MM:SS  "
+        "ERROR    [scan] TRCC could not look for devices: libusb-1.0 is not installed"]
+
+
 # =========================================================================
 # Main window smoke
 # =========================================================================
