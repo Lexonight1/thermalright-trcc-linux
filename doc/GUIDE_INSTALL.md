@@ -332,7 +332,9 @@ trcc gui
 ```bash
 # Step 1: Install system dependencies
 sudo apt update
-sudo apt install pipx libusb-1.0-0 libportaudio2 sg3-utils p7zip-full libxcb-cursor0 ffmpeg
+sudo apt install pipx libusb-1.0-0 libportaudio2 sg3-utils p7zip-full ffmpeg
+# The libraries Qt's window needs (a desktop usually has most of them already)
+sudo apt install libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-util1 libxcb-xkb1 libxkbcommon-x11-0
 
 # Step 2: Install optional extras (hardware sensors, Wayland screen capture)
 sudo apt install lm-sensors grim python3-gi python3-dbus python3-gst-1.0
@@ -388,6 +390,8 @@ trcc gui
 ```bash
 # Step 1: Install system dependencies
 sudo zypper install python3-pipx sg3_utils libgthread-2_0-0 portaudio ffmpeg 7zip
+# The libraries Qt's window needs (a desktop usually has most of them already)
+sudo zypper install libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-util1 libxcb-xkb1 libxkbcommon-x11-0
 
 # Step 2: Install optional extras (hardware sensors, Wayland screen capture)
 sudo zypper install sensors grim python3-gobject python3-dbus-python python3-gst
@@ -418,6 +422,8 @@ trcc gui
 ```bash
 # Step 1: Install system dependencies
 sudo xbps-install sg3_utils python3-pipx portaudio ffmpeg p7zip
+# The libraries Qt's window needs (a desktop usually has most of them already)
+sudo xbps-install xcb-util-cursor xcb-util-wm xcb-util-image xcb-util-keysyms xcb-util-renderutil xcb-util libxkbcommon-x11
 
 # Step 2: Install optional extras
 sudo xbps-install lm_sensors grim python3-gobject python3-dbus gst1-python3
@@ -550,10 +556,11 @@ rpm-ostree install /usr/bin/ffmpeg /usr/bin/7z && systemctl reboot
 
 # Step 1: Create a Python virtual environment (system Python is read-only)
 python3 -m venv ~/trcc-env
-source ~/trcc-env/bin/activate
 
-# Step 2: Install TRCC
-pip install trcc-linux
+# Step 2: Install TRCC, and put it on your PATH -- as pipx does, so there is
+# nothing to activate, now or later
+~/trcc-env/bin/pip install trcc-linux
+mkdir -p ~/.local/bin && ln -sf ~/trcc-env/bin/trcc ~/.local/bin/trcc
 
 # Step 3: Set up device permissions
 trcc system setup
@@ -562,18 +569,7 @@ trcc system setup
 trcc gui
 ```
 
-**To launch TRCC in the future:**
-```bash
-source ~/trcc-env/bin/activate
-trcc gui
-```
-
-> **Tip:** Add an alias so you don't have to type the activate command every time:
-> ```bash
-> echo 'alias trcc-start="source ~/trcc-env/bin/activate && trcc gui"' >> ~/.bashrc
-> source ~/.bashrc
-> # Now just type: trcc-start
-> ```
+**To launch TRCC later:** `trcc gui`, from any terminal.
 
 **Optional desktop shortcut** (launches from your app menu):
 ```bash
@@ -737,6 +733,7 @@ apx trcc-system run -- trcc gui
 # Install dependencies
 sudo apt update
 sudo apt install python3-pip python3-venv sg3-utils libportaudio2 ffmpeg p7zip libegl1 python3-gi python3-dbus
+sudo apt install libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-util1 libxcb-xkb1 libxkbcommon-x11-0
 
 # Install TRCC
 pip install --break-system-packages trcc-linux
@@ -812,7 +809,7 @@ alias trcc='/Applications/TRCC.app/Contents/MacOS/TRCC'
 
 ```bash
 # CLI + API only (PySide6 is still required: TRCC draws every LCD frame with it)
-pkg install py311-pip libusb py311-pyusb py311-hid py311-pyside6
+pkg install py312-pip py312-pyusb py312-hid py312-pyside6
 pip install trcc-linux
 trcc system setup
 trcc serve    # or trcc detect, trcc display …, etc.
@@ -820,13 +817,14 @@ trcc serve    # or trcc detect, trcc display …, etc.
 
 ```bash
 # GUI (adds Qt6/PySide6)
-pkg install py311-pip libusb py311-pyusb py311-hid py311-pyside6 7-zip ffmpeg
+pkg install py312-pip py312-pyusb py312-hid py312-pyside6 7-zip ffmpeg
 pip install trcc-linux
 trcc system setup
 trcc gui
 ```
 
 **Notes:**
+- FreeBSD's packages are built for its default Python, 3.12; libusb is part of the base system, so there is no package to install for it
 - SCSI devices are driven over libusb (USB bulk-only transport), which needs root to detach the umass kernel driver
 - CPU temp requires `kldload coretemp` (Intel) or `kldload amdtemp` (AMD)
 - HID devices work over libusb (pyusb)
@@ -866,6 +864,7 @@ TRCC works on ARM64 (aarch64) systems:
 ```bash
 # Raspberry Pi OS / Armbian (Debian-based)
 sudo apt install python3-pip python3-venv sg3-utils libportaudio2 ffmpeg p7zip libegl1 python3-gi python3-dbus
+sudo apt install libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-util1 libxcb-xkb1 libxkbcommon-x11-0
 pip install --break-system-packages trcc-linux
 trcc system setup
 trcc gui

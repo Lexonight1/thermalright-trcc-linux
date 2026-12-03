@@ -220,7 +220,42 @@ def where(name):
         return f"FAIL {type(e).__name__}: {str(e)[:80]}"
     return re.split(r"/(?:site|dist)-packages", module.__file__)[0]
 
-out = {"PySide6": where("PySide6.QtWidgets"), "hid": where("hid")}
+def window():
+    """What Qt's X11 window plugin cannot load here.  A container has no
+    desktop, so this is what the route leaves to the desktop -- a row to read,
+    not a verdict: QtWidgets importing proves no window can open (12-03)."""
+    try:
+        from PySide6.QtCore import QLibraryInfo
+        plugin = (QLibraryInfo.path(QLibraryInfo.LibraryPath.PluginsPath)
+                  + "/platforms/libqxcb.so")
+        import glob, os
+        if not os.path.exists(plugin):
+            return f"no X11 plugin at {plugin}"
+        # ldd first; glibc's own loader lists the same.  Void's ldd is on PATH
+        # but will not start -- it is a bash script, and its image has no bash
+        # (12-03) -- so a loader is tried whenever ldd fails to run.
+        loaders = [["ldd"]] + [[path, "--list"] for path in
+                               glob.glob("/lib*/ld-linux*.so*") + glob.glob("/usr/lib*/ld-linux*.so*")]
+        for loader in loaders:
+            try:
+                ldd = subprocess.run([*loader, plugin], capture_output=True,
+                                     text=True, timeout=30)
+                break
+            except OSError:
+                continue
+        else:
+            return "unchecked: neither ldd nor a glibc loader would run"
+    except Exception as e:
+        return f"unchecked: {type(e).__name__}: {str(e)[:60]}"
+    text = ldd.stdout + ldd.stderr
+    # glibc ldd, musl ldd, and glibc's loader -- which stops at the first
+    # library it cannot open, so it names one at a time.
+    missing = sorted({a or b or c for a, b, c in re.findall(
+        r"^\s*(\S+) => not found|Error loading shared library (\S+?):"
+        r"|error while loading shared libraries: (\S+?):", text, re.M)})
+    return "every library found" if not missing else "needs " + " ".join(missing)
+
+out = {"PySide6": where("PySide6.QtWidgets"), "hid": where("hid"), "window": window()}
 try:
     from trcc.adapters.system._hotplug import load_dbus_glib
     dbus = load_dbus_glib()[0]
