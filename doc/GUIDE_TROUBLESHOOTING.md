@@ -223,14 +223,16 @@ The device was detected but didn't respond to the handshake query — `trcc devi
 2. **Firmware consumed the handshake** — some devices only respond once per USB power cycle. Unplug the USB header, wait 5 seconds, replug, then immediately run `trcc system hid-debug KEY` (your key from `trcc detect`, e.g. `0416:5302`)
 3. **Unknown device** — if the device model isn't in our mapping table, [open an issue](https://github.com/Lexonight1/thermalright-trcc-linux/issues) with the `trcc system hid-debug KEY` output
 
-### No USB backend (pyusb `NoBackendError`)
+### No USB backend (no libusb-1.0)
 
-**Cause:** pyusb (installed with TRCC) cannot find the system libusb library.
+**What you see:** `trcc doctor` reports `usb-backend` as WARN: "no libusb-1.0 -- TRCC cannot find or open any device". Before 9.12.5 every command stopped at startup with pyusb's `NoBackendError` instead.
 
-**Fix:** Install libusb:
+**Cause:** pyusb (installed with TRCC) cannot find the system libusb library, and TRCC lists every device through it, SCSI panels included.
+
+**Fix:** install the library -- `trcc doctor` prints the line for your distro:
 ```bash
-sudo apt install libusb-1.0-0-dev    # Debian/Ubuntu
-sudo dnf install libusb1-devel       # Fedora
+sudo apt install libusb-1.0-0        # Debian/Ubuntu
+sudo dnf install libusb1             # Fedora
 sudo pacman -S libusb                # Arch
 ```
 

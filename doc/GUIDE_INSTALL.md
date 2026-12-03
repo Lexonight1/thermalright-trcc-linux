@@ -497,7 +497,7 @@ cd thermalright-trcc-linux
 sudo ./install.sh
 ```
 
-The script installs pip if it is missing, installs TRCC and its Python deps (in a virtual environment on immutable distros), then runs `trcc system setup` as root to install the udev rules. Run `trcc system setup` once more as yourself afterwards: as root it cannot install the App's per-user service, which keeps your panels running after you log out. It does not install other system packages — add 7-Zip, ffmpeg and PortAudio with your package manager. After it finishes: restart your computer, then run `trcc gui`.
+The script installs pip if it is missing, installs TRCC and its Python deps (in a virtual environment at `~/trcc-env` on immutable distros, and wherever the distro's PySide6 is only partly installed -- it links `trcc` into `~/.local/bin`, so there is nothing to activate), then runs `trcc system setup` as root to install the udev rules. Run `trcc system setup` once more as yourself afterwards: as root it cannot install the App's per-user service, which keeps your panels running after you log out. It does not install other system packages — add 7-Zip, ffmpeg and PortAudio with your package manager. After it finishes: restart your computer, then run `trcc gui`.
 
 To uninstall: `sudo ./install.sh --uninstall`.
 

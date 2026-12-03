@@ -125,7 +125,7 @@ cd thermalright-trcc-linux
 sudo ./install.sh
 ```
 
-Detects your distro, installs system packages, Python deps, udev rules, and desktop shortcut.
+Installs TRCC and its Python dependencies, then runs `trcc system setup` for the udev rules and the desktop shortcut. System packages (7-Zip, ffmpeg, PortAudio) come from your package manager.
 
 ### Supported distros
 

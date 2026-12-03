@@ -112,6 +112,7 @@ Every UI speaks to the App through one bus. The meanings are the classes' own do
 | **Command** | A user action: one `execute`, one `Result` (`core/commands/_base.py`) |
 | **Query** | A question -- a Command that answers and changes nothing (`core/commands/_base.py`) |
 | **Result** | What every Command returns, or a subclass of it (`core/results.py`) |
+| **UsbBackendMissing** | No libusb-1.0 under pyusb, so no USB device can be listed or opened; `App.dispatch` answers it as the Command's own failed Result, so the App stays up (`core/errors.py`) |
 | **CommandBus** | What every UI talks to: send a Command, observe the bus. `App`, `AppProxy` and every `UserInterface` are one (`core/ports/sending.py`) |
 | **AppProxy** | A UI's handle on the shared App: forwards every `dispatch` to it over the socket or pipe (`proxy.py`) |
 | **DeviceSender** | Serializes writes to one device and keeps volatile wires alive (`services/device_sender.py`) |
