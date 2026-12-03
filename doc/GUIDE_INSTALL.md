@@ -792,7 +792,7 @@ Download [`trcc-latest-macos.dmg`](https://github.com/Lexonight1/thermalright-tr
 > To upgrade later: `pipx upgrade trcc-linux`
 
 **Requirements:**
-- A recent macOS. The DMGs are built on macOS 26 (Apple Silicon) and macOS 15 (Intel), and the Qt libraries inside both record macOS 26 as their minimum (so do the Apple Silicon DMG's Homebrew libraries); whether older versions run is untested — please report either way
+- macOS 15 or newer, from the release after 9.12.5: every binary in both DMGs declares macOS 15.0 or older as the oldest it runs on, and the build fails if one ever asks for more (`dev/tools/macho_minos.py`). The 9.12.5 DMGs and earlier declare macOS 26. That is what the app declares; it has not yet been run on a real macOS 15 — please report either way
 - Nothing extra to install for the DMG — it bundles libusb, 7-Zip and ffmpeg
 - LCD devices using SCSI (most models) need `sudo` to detach the kernel driver — HID devices work without root
 - On Apple Silicon Macs, temperatures need no root; CPU/GPU power and GPU usage come from `powermetrics`, which only runs when TRCC itself runs with `sudo`
