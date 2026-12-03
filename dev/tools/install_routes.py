@@ -338,7 +338,17 @@ def run_route(route: Route, guide: list[Section], work: Path, wheel: Path | None
                               timeout=_SECONDS_PER_ROUTE + 60, check=False)
     except subprocess.TimeoutExpired:
         return Outcome(route, errors=(f"timed out after {_SECONDS_PER_ROUTE}s",))
-    return _read(route, done.stdout + done.stderr)
+    output = done.stdout + done.stderr
+    outcome = _read(route, output)
+    if "ROUTE_RC=" not in output:
+        # The container ended before its report: podman's own --timeout, an
+        # image that would not pull, the 2 GB cap.  Say so, with what it did
+        # print -- the v9.12.6 gate read two Fedora routes as "failed before
+        # any step" and kept nothing to say why (2026-12-03).
+        tail = [line[:160] for line in output.splitlines() if line.strip()][-4:]
+        outcome.errors = (f"no route report: podman exited {done.returncode}",
+                          *tail, *outcome.errors)
+    return outcome
 
 
 def _read(route: Route, output: str) -> Outcome:
