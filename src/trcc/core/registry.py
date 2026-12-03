@@ -32,10 +32,6 @@ frame_log = per_frame(__name__)
 # decide whether to render a text-only sidebar entry.
 LCD_DEFAULT_BUTTON: str = "A1CZTV"
 
-# LCD brightness levels the hardware accepts.  Cycled by the brightness
-# button on the bottom controls strip.
-BRIGHTNESS_STEPS: tuple[int, ...] = (25, 50, 100)
-
 # =========================================================================
 # ALL_DEVICES — hardware registry
 # =========================================================================
