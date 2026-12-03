@@ -859,6 +859,26 @@ def _distribution_version(distribution: str) -> str | None:
     return version
 
 
+def _installed(distribution: str, module: str) -> str | None:
+    """*distribution*'s version if it is installed, "" when *module* is there
+    but its package metadata is not, None when *module* is not there at all.
+
+    Metadata alone is not presence: PyInstaller bundles a module but not its
+    dist-info, so every frozen Windows and macOS trcc reported "pyusb not
+    installed" since 9.12.5 -- while pyusb ran every device on macOS (the CI
+    smoke of v9.12.6's frozen apps, 2026-12-03).  ``find_spec`` works inside
+    a frozen app and imports nothing."""
+    import importlib.util
+
+    version = _distribution_version(distribution)
+    if version is not None:
+        return version
+    present = importlib.util.find_spec(module) is not None
+    log.info("_installed: %s has no metadata; module %s %s", distribution,
+             module, "found" if present else "absent")
+    return "" if present else None
+
+
 def _named(name: str, version: str | None) -> str:
     """``name version``, or the name alone when the version is unknown."""
     log.debug("_named: %s %s", name, version)
@@ -893,7 +913,7 @@ def check_usb_backend(platform: Platform) -> HealthCheckResult:
     bulk, LY and LED one.
     Asked through the same seam ``find()`` uses (``_pyusb_find.backend``)."""
     log.info("check_usb_backend: called")
-    pyusb = _distribution_version("pyusb")
+    pyusb = _installed("pyusb", "usb")
     if pyusb is None:
         return HealthCheckResult(
             name="usb-backend", severity="WARN",
@@ -910,13 +930,14 @@ def check_usb_backend(platform: Platform) -> HealthCheckResult:
     if found is None:
         return HealthCheckResult(
             name="usb-backend", severity="WARN",
-            message=f"pyusb {pyusb}, but no libusb-1.0 -- TRCC cannot find "
+            message=f"{_named('pyusb', pyusb or None)}, but no libusb-1.0 -- TRCC cannot find "
                     f"or open any device, SCSI panels included (the scan "
                     f"lists every device through it)",
             fix_hint=platform.software_install_hint("libusb"))
     return HealthCheckResult(
         name="usb-backend", severity="OK",
-        message=f"pyusb {pyusb}, {_named('libusb', _libusb_version(found))}")
+        message=f"{_named('pyusb', pyusb or None)}, "
+                f"{_named('libusb', _libusb_version(found))}")
 
 
 def check_hidapi_linux(platform: Platform) -> HealthCheckResult:
@@ -982,7 +1003,7 @@ def check_screencast_sound() -> HealthCheckResult:
     (``Pa_GetVersionText`` needs no ``Pa_Initialize``), so the check opens no
     sound device."""
     log.info("check_screencast_sound: called")
-    sounddevice = _distribution_version("sounddevice")
+    sounddevice = _installed("sounddevice", "sounddevice")
     name = ctypes.util.find_library("portaudio")
     portaudio = None
     if name is not None:
@@ -997,10 +1018,10 @@ def check_screencast_sound() -> HealthCheckResult:
     if sounddevice is None:
         message = "no sounddevice -- a screencast draws no sound bars"
     elif portaudio is None and sys.platform == "linux":
-        message = (f"sounddevice {sounddevice}, but no PortAudio library -- a "
-                   f"screencast draws no sound bars")
+        message = (f"{_named('sounddevice', sounddevice or None)}, but no "
+                   f"PortAudio library -- a screencast draws no sound bars")
     else:
-        message = (f"sounddevice {sounddevice}, "
+        message = (f"{_named('sounddevice', sounddevice or None)}, "
                    f"{portaudio or 'PortAudio bundled with it'} -- the "
                    f"screencast's sound bars work")
     return HealthCheckResult(name="screencast-sound", severity="OK",

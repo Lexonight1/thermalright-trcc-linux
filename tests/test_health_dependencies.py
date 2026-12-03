@@ -315,3 +315,37 @@ def test_no_libusb_names_a_real_remedy_off_linux(table: str, hint: str) -> None:
     import importlib
     module, name = table.split(":")
     assert getattr(importlib.import_module(module), name)["libusb"] == hint
+
+
+def _no_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A frozen app: PyInstaller bundles modules, not their dist-info."""
+    monkeypatch.setattr(health, "_distribution_version", lambda distribution: None)
+
+
+def test_a_frozen_app_has_pyusb_though_it_carries_no_metadata(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every frozen Windows and macOS trcc said "pyusb not installed" since
+    9.12.5 -- pyusb ran every device there (CI's v9.12.6 smoke, 2026-12-03).
+    MUTATION CHECK: decide presence by metadata again and this warns."""
+    from trcc.adapters.device import _pyusb_find
+
+    _no_metadata(monkeypatch)
+    monkeypatch.setattr(_pyusb_find, "backend", lambda: None)
+    result = health.check_usb_backend(LinuxOS(_FAMILIES[0]))
+    assert result.message.startswith("pyusb, but no libusb-1.0 -- ")
+
+
+def test_a_frozen_app_has_sounddevice_though_it_carries_no_metadata(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    _no_metadata(monkeypatch)
+    assert not health.check_screencast_sound().message.startswith("no sounddevice")
+
+
+def test_a_module_that_is_really_absent_is_still_reported(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    import importlib.util
+    _no_metadata(monkeypatch)
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name: None)
+    result = health.check_usb_backend(LinuxOS(_FAMILIES[0]))
+    assert (result.severity, result.message) == (
+        "WARN", "pyusb not installed -- HID, bulk, LY and LED devices cannot be opened")
