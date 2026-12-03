@@ -1,5 +1,49 @@
 # Changelog
 
+## v9.12.5
+
+### Added
+
+- **`trcc doctor` names every dependency and its version** -- ffmpeg, 7-Zip,
+  PySide6 and Qt, nvidia-ml-py -- and checks five things it never looked
+  at: libusb (through pyusb), hidapi, dbus-python + PyGObject (what brings
+  the panel back after sleep), the screencast's sound library, and what the
+  audio visuals hear the music with. Each comes with an install line --
+  the package names for Debian/Ubuntu, Fedora and Arch. `trcc report`
+  carries the same lines.
+- **`trcc report` keeps how each device was reached** -- which transport
+  opened, which path the App took, what the handshake said -- under
+  "## Connect (from log)", so two panels that answer the same can be told
+  apart from a report (#343).
+
+### Fixed
+
+- **A pipx or venv install brings the panel back after sleep and captures
+  Wayland screens.** It finds the distro's dbus-python and PyGObject by
+  itself, so a plain `pipx install trcc-linux` is enough; no
+  `--system-site-packages` (which, on Debian and Ubuntu, could leave TRCC
+  without a window).
+- **No libusb no longer stops TRCC from starting.** Without libusb-1.0
+  every command failed at startup, `trcc doctor` included -- the one meant
+  to name the missing package. The app now stays up and the doctor names
+  the package to install. The GUI does not yet say why it finds no device.
+- **The doctor notices a PySide6 that cannot open a window.** It checked
+  only that PySide6 imported; on a distro that splits PySide6 into pieces
+  (Debian, Ubuntu, Void), or with a system library missing, it said OK while
+  the GUI could not start. It now imports the Qt parts TRCC uses and names
+  the one that fails.
+- **install.sh**: with only part of a distro PySide6 installed, it now
+  installs TRCC into its own environment instead of leaving it without a
+  window; and an install into that environment puts `trcc` on your PATH, so
+  `source ~/trcc-env/bin/activate` is no longer a step.
+- **Install guide**, each route run in a container: Alpine needs
+  `--system-site-packages` again (PyPI has no PySide6 for musl); Void's
+  GStreamer package is `gst1-python3`, and Void musl is marked unsupported;
+  Fedora 45 gets the tools to build hidapi, which has no wheel for Python
+  3.15 yet; ChromeOS and Raspberry Pi no longer ask for `python3-pyside6`,
+  which Debian 12 does not have, and gain `libegl1`; Asahi and Gentoo get
+  the packages that bring the panel back after sleep.
+
 ## v9.12.4
 
 ### Fixed
