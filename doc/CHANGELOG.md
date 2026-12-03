@@ -1,5 +1,39 @@
 # Changelog
 
+## v9.12.6
+
+### Fixed
+
+- **macOS: the app needs macOS 15, not 26.** Read from their bytes, the
+  9.12.5 DMGs carried binaries asking for macOS 26 -- Qt's Python bindings
+  and the bundled Homebrew libraries -- so a Mac on 15 could refuse them.
+  Every binary in both DMGs now declares macOS 15.0 or older, and the build
+  fails if one ever asks for more. It has not yet been run on a real
+  macOS 15 -- please tell us either way.
+- **A failed device scan says why.** Without libusb, the window opened
+  with "No devices found" and nothing else. The gui now opens with "TRCC
+  could not look for devices: libusb-1.0 is not installed...", the qtgui
+  status panel and `trcc device issues` say the same, and the API's
+  `/devices/issues` carries it as `scan_error`.
+- **The doctor's install lines name a real package on every system.**
+  openSUSE, Void and Alpine got a generic sentence for libusb, hidapi and
+  dbus-python/PyGObject; they now get their own package names. Off Linux
+  the libusb line read "Install libusb and ensure it is on PATH" -- macOS
+  now says `brew install libusb`, OpenBSD and NetBSD `pkg_add libusb1`,
+  FreeBSD that it is part of the base system, Windows to reinstall.
+- **The legacy .deb depends on the libraries Qt's window needs**, so a
+  minimal Ubuntu 22.04/24.04 desktop opens the window instead of failing.
+- **install.sh** no longer warns "not on your PATH" about a `trcc` your
+  shell finds -- it was checking root's PATH, not yours.
+
+### Install guide
+
+Every pip route installs the libraries Qt's window needs (checked in a
+container per route: "every library found" on all 13). The FreeBSD line
+named packages FreeBSD no longer has (`py311-*`, `libusb`) and now names
+`py312-*`. The Fedora Atomic venv links `trcc` onto your PATH, so there is
+no `source activate` step.
+
 ## v9.12.5
 
 ### Added
