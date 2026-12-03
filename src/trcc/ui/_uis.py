@@ -431,7 +431,7 @@ class GuiUI(_QtUI, key="gui"):
             # Surface devices found but not connected, read from the bus: the
             # failures fired before the window subscribed.
             window.notify_device_failures(
-                self.dispatch(DeviceConnectionIssues()).issues,
+                self.dispatch(DeviceConnectionIssues()),
             )
         return self._exec()
 

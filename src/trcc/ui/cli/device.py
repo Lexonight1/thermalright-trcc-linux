@@ -14,6 +14,7 @@ from ...core.commands import (
     DiscoverDevices,
     ResetDevice,
 )
+from .._errors import format_scan_error
 from ._ctx import DeviceKey, get_app
 
 log = logging.getLogger(__name__)
@@ -86,6 +87,10 @@ def issues() -> None:
     """
     log.info("cli device issues")
     result = get_app().dispatch(DeviceConnectionIssues())
+    if result.scan_error:
+        log.warning("cli device issues: the scan failed: %s", result.scan_error)
+        typer.echo(format_scan_error(result.scan_error))
+        raise typer.Exit(code=1)
     if not result.issues:
         typer.echo("No connection issues.")
         return

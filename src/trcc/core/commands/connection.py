@@ -436,9 +436,11 @@ class DeviceConnectionIssues(Query[ConnectionIssuesResult]):
     def execute(self, app: App) -> ConnectionIssuesResult:
         log.debug("execute: app=%s", app)
         issues = app.connections.issues.current()
+        scan_error = app.connections.issues.scan_error
         return ConnectionIssuesResult(
-            ok=True, issues=issues,
-            message=f"{len(issues)} device(s) failed to connect",
+            ok=True, issues=issues, scan_error=scan_error,
+            message=(f"the device scan failed: {scan_error}" if scan_error
+                     else f"{len(issues)} device(s) failed to connect"),
         )
 
 

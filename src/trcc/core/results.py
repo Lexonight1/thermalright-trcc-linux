@@ -91,6 +91,9 @@ class ConnectionIssuesResult(Result):
     have happened before the UI subscribed.
     """
     issues: list[ConnectResult] = field(default_factory=list)
+    # Why the device scan itself failed (no libusb, say), or "": then no
+    # device was found to fail, and ``issues`` alone would read as "all fine".
+    scan_error: str = ""
 
 
 @dataclass(frozen=True, slots=True)

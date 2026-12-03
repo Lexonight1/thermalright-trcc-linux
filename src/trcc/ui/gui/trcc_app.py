@@ -69,7 +69,11 @@ from ...core.models import (
     Kind,
     ThemeDir,
 )
-from ...core.results import ControlCenterSnapshotResult, LanguageEntry
+from ...core.results import (
+    ConnectionIssuesResult,
+    ControlCenterSnapshotResult,
+    LanguageEntry,
+)
 from ..bus_bridge import BusBridge, DeviceSettingsEvent
 from ..device_selection import DeviceSelection
 from ..module_page import ModulePage
@@ -681,27 +685,36 @@ class TRCCApp(QMainWindow):
         if handler is not None:
             handler.update_metrics(metrics, temp_unit=self._last_temp_unit)
 
-    def notify_device_failures(self, failures: list[Any]) -> None:
-        """Surface devices that were found but failed to connect.
+    def notify_device_failures(self, result: ConnectionIssuesResult) -> None:
+        """Surface a scan that failed, and devices found but not connected.
 
-        Called once after ``show()`` with the failures the splash-time
-        discover+connect collected.  Each carries an OS-correct hint the
-        Platform supplied via ``check_permissions()`` (e.g. "run as
-        administrator" on Windows, "run `trcc system setup`" on Linux), so the
-        user sees *why* the panel is blank instead of an empty window.  No-op
-        when nothing failed.
+        Called once after ``show()`` with the App's ``DeviceConnectionIssues``
+        answer.  Each failed device carries an OS-correct hint the Platform
+        supplied via ``check_permissions()`` (e.g. "run as administrator" on
+        Windows, "run `trcc system setup`" on Linux), so the user sees *why*
+        the panel is blank instead of an empty window.  A failed scan found no
+        device at all -- no libusb, say -- and is said first.  No-op when
+        nothing failed.
         """
-        if not failures:
+        from .._errors import format_scan_error
+        failures = result.issues
+        if not failures and not result.scan_error:
             return
-        log.warning("notify_device_failures: %d device(s) did not connect",
-                    len(failures))
-        lines = [f"• {f.key}: {f.message}" for f in failures]
+        log.warning("notify_device_failures: scan_error=%r, %d device(s) did "
+                    "not connect", result.scan_error, len(failures))
+        parts: list[str] = []
+        if result.scan_error:
+            parts.append(format_scan_error(result.scan_error))
+        if failures:
+            lines = [f"• {f.key}: {f.message}" for f in failures]
+            parts.append("Some devices were found but did not connect:\n\n"
+                         + "\n".join(lines))
         hints: list[str] = []
         for f in failures:
             for hint in getattr(f, "hints", []):
                 if hint not in hints:
                     hints.append(hint)
-        body = "Some devices were found but did not connect:\n\n" + "\n".join(lines)
+        body = "\n\n".join(parts)
         if hints:
             body += "\n\n" + "\n".join(hints)
         from PySide6.QtWidgets import QMessageBox

@@ -22,7 +22,7 @@ from contextlib import AbstractContextManager
 from typing import TYPE_CHECKING, Any
 
 from ..core.errors import DeviceNotFoundError, TransportError
-from ..core.events import DeviceAttached, DeviceDetached
+from ..core.events import DeviceAttached, DeviceDetached, ErrorOccurred
 from ..core.logs import per_frame
 from ..core.models import (
     DeviceInfo,
@@ -61,6 +61,18 @@ class ConnectIssues:
         # GUI not existing yet when the failure happened).
         self._connect_issues: dict[str, ConnectResult] = {}
         self._unretryable: set[str] = set()
+        # Why the device scan itself failed -- no libusb, say -- or "".  No key:
+        # a failed scan found nothing to name, which is why it is kept apart.
+        self.scan_error = ""
+
+    def note_scan(self, message: str) -> None:
+        """Record why the device scan failed, or with ``""`` that it worked."""
+        if message:
+            log.warning("note_scan: the device scan failed: %s", message)
+        elif self.scan_error:
+            log.info("note_scan: the device scan works again (was: %s)",
+                     self.scan_error)
+        self.scan_error = message
 
     def retryable(self, key: str) -> bool:
         """Whether retrying *key* could help -- no permanent failure recorded."""
@@ -574,6 +586,12 @@ class Connections:
         self._coldplug_done = True
         _say("Discovering devices…")
         result = self._bus.dispatch(DiscoverDevices())
+        # A scan that failed found nothing to connect, and nothing would say
+        # why: the window read "0 devices" with no libusb (2026-12-02).  Kept
+        # for a UI that opens later; published for the ones already open.
+        self.issues.note_scan("" if result.ok else result.message)
+        if not result.ok:
+            self._events.publish(ErrorOccurred(message=result.message, kind="scan"))
         # Connect each scanned UNIT, not each catalog product: two identical
         # coolers are one product and two units, and only the scan's key
         # carries the port that tells them apart (#287).  Iterating products

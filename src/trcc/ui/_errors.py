@@ -26,3 +26,13 @@ def format_device_error(obj: Any) -> str:
     if hints:
         return message + "\n" + "\n".join(hints)
     return message
+
+
+def format_scan_error(message: str) -> str:
+    """A failed device scan, in the words every UI shows it with.
+
+    Kept apart from a connect failure: no device was found to fail, so a
+    list of failed devices would be empty and read as "all fine".
+    """
+    log.debug("format_scan_error: %s", message)
+    return f"TRCC could not look for devices: {message}"

@@ -41,7 +41,7 @@ from ....core.events import (
     ThemeLoaded,
 )
 from ....core.logs import per_frame
-from ..._errors import format_device_error
+from ..._errors import format_device_error, format_scan_error
 from ...bus_bridge import DeviceSettingsEvent
 from ..base import BasePanel
 from ..device_picker import DevicePickerWidget
@@ -125,7 +125,11 @@ class StatusPanel(BasePanel):
 
         # Pull connect failures that fired before this panel subscribed —
         # the same DeviceConnectionIssues query every UI uses (bus-pure).
-        for issue in self.dispatch(DeviceConnectionIssues()).issues:
+        issues = self.dispatch(DeviceConnectionIssues())
+        if issues.scan_error:
+            self._add_event(
+                f"ERROR    [scan] {format_scan_error(issues.scan_error)}")
+        for issue in issues.issues:
             self._add_event(
                 f"ERROR    [connect] {format_device_error(issue)}",
             )
