@@ -1,5 +1,17 @@
 # Changelog
 
+## v9.12.7
+
+### Fixed
+
+- **Windows and macOS: `trcc doctor` no longer says pyusb is missing.**
+  Since 9.12.5 the Windows and macOS apps reported "pyusb not installed --
+  HID, bulk, LY and LED devices cannot be opened" and "no sounddevice",
+  while both were there and working -- the same report's scan found the
+  panel through pyusb. The doctor read package metadata, which the bundled apps do
+  not carry; it now looks for the module itself. A `trcc report` from
+  Windows or macOS shows the real USB backend again.
+
 ## v9.12.6
 
 ### Fixed
