@@ -73,17 +73,21 @@ def test_program_version_survives_a_program_that_will_not_run(
     ("apt", "python3-dbus python3-gi"),
     ("dnf", "python3-dbus python3-gobject"),
     ("pacman", "python-dbus python-gobject"),
+    ("zypper", "python3-dbus-python python3-gobject"),
+    ("xbps-install", "python3-dbus python3-gobject"),
+    ("apk", "py3-dbus py3-gobject3"),
 ])
 def test_dbus_gi_names_each_familys_confirmed_packages(manager: str, packages: str) -> None:
-    """Names from Repology, 2026-12-02.  A family without a row gets the
-    generic line, never another family's names (#207)."""
+    """Names from Repology (2026-12-02) and each distro's own index (zypper,
+    xbps, apk: 2026-12-03).  A family without a row gets the generic line,
+    never another family's names (#207)."""
     family = next(f for f in _FAMILIES if f.manager == manager)
     assert packages in LinuxOS(family).software_install_hint("dbus-gi")
 
 
 def test_an_unconfirmed_family_gets_no_guessed_package_name() -> None:
-    suse = next(f for f in _FAMILIES if f.manager == "zypper")
-    assert LinuxOS(suse).software_install_hint("dbus-gi") == (
+    nix = next(f for f in _FAMILIES if f.manager == "nix-env")
+    assert LinuxOS(nix).software_install_hint("dbus-gi") == (
         "install dbus-python and PyGObject with your package manager")
 
 
@@ -291,3 +295,23 @@ def test_a_complete_pyside6_is_ok() -> None:
     result = health.check_qt_importable()
     assert (result.severity, result.message) == (
         "OK", f"PySide6 {PySide6.__version__} (Qt {QtCore.qVersion()}) importable")
+
+
+@pytest.mark.parametrize(("table", "hint"), [
+    ("trcc.adapters.system.macos:_MAC_INSTALL_HINTS", "brew install libusb"),
+    ("trcc.adapters.system.bsd:_PKG_ADD_INSTALL_HINTS", "pkg_add libusb1"),
+    ("trcc.adapters.system.bsd:_NETBSD_INSTALL_HINTS", "pkg_add libusb1"),
+    ("trcc.adapters.system.bsd:_FREEBSD_INSTALL_HINTS",
+     "libusb is part of FreeBSD's base system (libusb(3)) -- restore the base "
+     "system's libraries"),
+    ("trcc.adapters.system.windows:_WIN_INSTALL_HINTS",
+     "reinstall TRCC -- the installer and the trcc-linux package both bring "
+     "libusb (libusb-package)"),
+])
+def test_no_libusb_names_a_real_remedy_off_linux(table: str, hint: str) -> None:
+    """"Install libusb and ensure it is on PATH" was the doctor's advice off
+    Linux: a library is never on PATH.  Each line was checked against that
+    system's own package index on 2026-12-03."""
+    import importlib
+    module, name = table.split(":")
+    assert getattr(importlib.import_module(module), name)["libusb"] == hint

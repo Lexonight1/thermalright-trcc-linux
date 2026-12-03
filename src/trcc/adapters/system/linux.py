@@ -465,9 +465,10 @@ class LinuxFamily:
 
 
 #: The rpm families' tools -- Fedora, EL and Fedora Atomic name the same ones.
-#: Advised by BINARY PATH, not package name.  Both shared names are wrong here
-#: and both fail in a way that looks like success:
-#:   p7zip  -> 7zip-standalone, ships ['7za'] and NO 7z
+#: Advised by BINARY PATH, not package name.  The shared names are wrong here:
+#:   p7zip  -> 7zip-standalone, which ships 7za and no 7z.  TRCC takes 7za as
+#:             7-Zip now (core.toolchain's aliases), so this one no longer
+#:             fails -- but /usr/bin/7z names the full 7-Zip, which it is.
 #:   ffmpeg -> not in stock Fedora at all (that is RPM Fusion)
 #: A corrected NAME only trades one wrong answer for another, because which
 #: package owns the binary depends on the user's repos:
@@ -537,7 +538,11 @@ _FAMILIES: tuple[LinuxFamily, ...] = (
     LinuxFamily(
         name="SUSE-family", manager="zypper",
         install_cmd="sudo zypper install {pkg}",
-        packages={"pynvml": "python3-pynvml", "sensors-detect": "sensors"},
+        # dbus-gi, libusb, hidapi: each resolved by a dry-run `zypper install` on
+        # Tumbleweed, 2026-12-03 (python3-* are aliases of python313-*).
+        packages={"pynvml": "python3-pynvml", "sensors-detect": "sensors",
+                  "dbus-gi": "python3-dbus-python python3-gobject",
+                  "libusb": "libusb-1_0-0", "hidapi": "python3-hidapi"},
         # Stock ffmpeg leaves out HEVC on Tumbleweed (9.0.2) and Leap 16
         # (7.1.5).  openSUSE's own route, doc.opensuse.org/.../codecs: opi
         # adds Packman for this release and swaps ffmpeg; measured to play
@@ -553,12 +558,20 @@ _FAMILIES: tuple[LinuxFamily, ...] = (
         install_cmd="sudo xbps-install {pkg}",
         # Its index lists no commands for lm_sensors; it run-depends on perl,
         # and sensors-detect is the package's one Perl script.
-        packages={"sensors-detect": "lm_sensors"},
+        # Read from Void's index, 2026-12-03.  python3-hidapi, not python3-hid:
+        # that is another binding with the same import name (#293).
+        packages={"sensors-detect": "lm_sensors",
+                  "dbus-gi": "python3-dbus python3-gobject",
+                  "libusb": "libusb", "hidapi": "python3-hidapi"},
     ),
     LinuxFamily(
         name="Alpine", manager="apk",
         install_cmd="sudo apk add {pkg}",
-        packages={"sensors-detect": "lm-sensors-detect"},   # split out of lm-sensors
+        # Read from Alpine's index, 2026-12-03; sensors-detect is split out of
+        # lm-sensors.
+        packages={"sensors-detect": "lm-sensors-detect",
+                  "dbus-gi": "py3-dbus py3-gobject3",
+                  "libusb": "libusb", "hidapi": "py3-hidapi"},
     ),
     LinuxFamily(
         name="NixOS", manager="nix-env",

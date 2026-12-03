@@ -94,6 +94,8 @@ _MAC_INSTALL_HINTS: dict[str, str] = {
     "7z": "brew install p7zip",
     "python": "brew install python@3.12",
     "pynvml": "pip install nvidia-ml-py",
+    # The formula exists and ships no program (formulae.brew.sh, 2026-12-03).
+    "libusb": "brew install libusb",
 }
 
 

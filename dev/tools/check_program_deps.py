@@ -265,14 +265,16 @@ def rpm_declared_requires() -> set[str]:
 # ── remote probes ──────────────────────────────────────────────────────
 
 def _get(url: str) -> str | None:
-    try:
-        with urllib.request.urlopen(url, timeout=_TIMEOUT) as r:
-            return r.read().decode("utf-8", "replace")
-    except urllib.error.HTTPError as e:
-        e.close()           # an error is a response too; 3.14 warns when one is left open
-        return None
-    except (urllib.error.URLError, TimeoutError, OSError):
-        return None
+    """*url*'s body, None for a 404 -- by :func:`_fetch`'s rules.
+
+    It used to return None for EVERY failure, and every channel reads None as
+    "no such package": on 2026-12-03 packages.debian.org answered "503 Backend
+    fetch failed" to some requests, and the run reported five working Debian
+    hints as STALE -- p7zip and lm-sensors among them.  A failure that is not a
+    404 is now retried, then raised as ``Unreachable``, which each row reports
+    as UNVERIFIED.
+    """
+    return _fetch(url)
 
 
 class Unreachable(Exception):
@@ -415,6 +417,13 @@ _HINT_BINARIES: dict[str, tuple[str, ...]] = {
     "pynvml": (),
 }
 
+#: hint keys that deliver a LIBRARY or a Python module, not a program: nothing
+#: lands on PATH, so what is verified is that every package the hint names
+#: EXISTS in that distro's index -- the mistake #207 was (a name advised on a
+#: distro that has no such package).  Added 2026-12-03 with the doctor's
+#: dependency lines, which had been reported as GAP since 630af3a6.
+_HINT_PACKAGES: frozenset[str] = frozenset({"dbus-gi", "hidapi", "libusb"})
+
 
 def hint_keys_in_source() -> set[str]:
     """Every tool the app actually advises on, read out of the source.
@@ -437,10 +446,29 @@ def package_from_hint(hint: str) -> str | None:
     generic fallback naming no command, and ``pip install`` -- a Python package,
     which no distro repo can be asked about.
     """
-    if not hint or hint.startswith(("Install ", "pip install")):
-        return None
-    pkg = hint.split()[-1]
-    return pkg.rsplit("nixpkgs.", 1)[-1]        # nix-env -iA nixpkgs.<pkg>
+    packages = packages_from_hint(hint)
+    return packages[-1] if packages else None
+
+
+#: The word after which a rendered hint lists its packages, per manager.
+_INSTALL_VERBS = frozenset({"install", "add", "-S", "-iA", "xbps-install"})
+
+
+def packages_from_hint(hint: str) -> list[str]:
+    """Every package a rendered hint names, in order -- [] when it names none.
+
+    The words after the install verb, up to a ``&&`` (rpm-ostree's line ends
+    "&& systemctl reboot"): a hint can name two packages ("sudo apt install
+    python3-dbus python3-gi"), and reading only the last word checked one.
+    """
+    if not hint or hint.startswith(("Install ", "install ", "pip install")):
+        return []
+    words = hint.split("&&", 1)[0].split()
+    verbs = [i for i, word in enumerate(words) if word in _INSTALL_VERBS]
+    if not verbs:
+        return []
+    return [w.rsplit("nixpkgs.", 1)[-1]           # nix-env -iA nixpkgs.<pkg>
+            for w in words[verbs[-1] + 1:]]
 
 
 # ── per-channel file lists: what does this package actually install? ────
@@ -621,7 +649,10 @@ class DebianChannel(Channel):
         for dep in dict.fromkeys(re.findall(r'href="/trixie/amd64/([\w.+-]+)"', page)):
             if dep != pkg:
                 out += self.binaries(dep, _depth + 1) or []
-        return out or None
+        # No program, but a package -- a library, say -- is [], not None: the
+        # filelist URL answers a page for any name, a missing one included
+        # (measured 2026-12-03), so madison says whether it exists.
+        return out if out or in_debian(pkg) is not None else None
 
     def provenance(self, pkg: str) -> str | None:
         """main / contrib / non-free — madison appends the component.
@@ -693,7 +724,10 @@ class RpmRepoChannel(Channel):
             for name in names:
                 out += [f.rsplit("/", 1)[-1]
                         for f in self._files(repo, url, name)]
-            return sorted(set(out)) or None
+            # A provider was found, so the package exists: [] when it ships no
+            # program (a library), never None -- the contract above.  `or None`
+            # read openSUSE's libusb-1_0-0 as absent (2026-12-03).
+            return sorted(set(out))
         return None
 
     def provenance(self, pkg: str) -> str | None:
@@ -1087,7 +1121,9 @@ class HomebrewChannel(Channel):
         if not body:
             return None
         try:
-            return list(json.loads(body).get("executables") or []) or None
+            # [] for a formula with no executable (a library): it exists.  A
+            # missing formula is a 404, which _get already answered as None.
+            return list(json.loads(body).get("executables") or [])
         except json.JSONDecodeError:
             return None
 
@@ -1359,9 +1395,14 @@ def gate() -> int:
             failures.append(f"{label}: no channel registered")
             print(f"  [FAIL] {label:9} {pkg:8} no such channel")
             continue
-        got = channel.binaries(pkg)
+        try:
+            got = channel.binaries(pkg)
+            where = channel.provenance(pkg)
+        except Unreachable as e:
+            failures.append(f"{label}/{pkg}: did not answer ({e})")
+            print(f"  [FAIL] {label:9} {pkg:16} -> no answer — {e}")
+            continue
         shipped = set(got or ())
-        where = channel.provenance(pkg)
         ok = (all(b in shipped for b in must)
               and not any(b in shipped for b in must_not)
               and (not prov or where == prov))
@@ -1442,11 +1483,12 @@ def check_install_hints() -> list[Finding]:
     """Does every hint we print actually deliver the binary the app probes for?"""
     findings: list[Finding] = []
 
-    for key in sorted(hint_keys_in_source() - set(_HINT_BINARIES)):
+    for key in sorted(hint_keys_in_source() - set(_HINT_BINARIES) - _HINT_PACKAGES):
         findings.append(Finding(
             "GAP", key,
-            f"software_install_hint({key!r}) is called in src but is not in "
-            f"_HINT_BINARIES — nothing verifies what that hint delivers"))
+            f"software_install_hint({key!r}) is called in src but is in neither "
+            f"_HINT_BINARIES nor _HINT_PACKAGES — nothing verifies what that "
+            f"hint delivers"))
 
     print(f"{'os':16} {'tool':8} {'hint':44} {'delivers':22}")
     print("-" * 94)
@@ -1469,7 +1511,13 @@ def check_install_hints() -> list[Finding]:
                     f"{'/'.join(needed)}"))
                 continue
             label = channel.LABEL
-            shipped = channel.binaries(pkg)
+            try:
+                shipped = channel.binaries(pkg)
+            except Unreachable as e:
+                print(f"  {name:14} {tool:8} {hint[:42]:44} {'(no answer)':22}")
+                findings.append(Finding("UNVERIFIED", f"{name}/{tool}",
+                                        f"not checked this run — {e}; rerun"))
+                continue
             if shipped is None:
                 print(f"  {name:14} {tool:8} {hint[:42]:44} {'— absent':22}")
                 findings.append(Finding(
@@ -1526,6 +1574,47 @@ def check_install_hints() -> list[Finding]:
                     f"{label}: {hint!r} installs {pkg!r}, which does NOT ship "
                     f"{'/'.join(missing)} — the check that printed this hint "
                     f"will still fail after the user runs it"))
+    findings += check_package_hints()
+    return findings
+
+
+def check_package_hints() -> list[Finding]:
+    """Does every package a library hint names exist on the distro it is printed for?
+
+    ``binaries`` answering None is "no such package" -- never "ships no
+    program", which is an empty list -- so it is the existence test, asked of
+    the same channel that verifies the program hints.
+    """
+    findings: list[Finding] = []
+    for name, os_obj in _os_instances():
+        channel = _VERIFIABLE_CHANNELS.get(name)
+        for tool in sorted(_HINT_PACKAGES):
+            hint = os_obj.software_install_hint(tool)
+            packages = packages_from_hint(hint)
+            if not packages:
+                print(f"  {name:14} {tool:8} {hint[:42]:44} {'(no package)':22}")
+                continue
+            if channel is None:
+                print(f"  {name:14} {tool:8} {hint[:42]:44} {'UNVERIFIED':22}")
+                findings.append(Finding(
+                    "GAP", f"{name}/{tool}",
+                    f"{_NO_CHANNEL_REASON.get(name, 'no channel')} — {hint!r} "
+                    f"is unverified; confirm by hand that {', '.join(packages)} exist"))
+                continue
+            try:
+                absent = [pkg for pkg in packages if channel.binaries(pkg) is None]
+            except Unreachable as e:
+                print(f"  {name:14} {tool:8} {hint[:42]:44} {'(no answer)':22}")
+                findings.append(Finding("UNVERIFIED", f"{name}/{tool}",
+                                        f"not checked this run — {e}; rerun"))
+                continue
+            print(f"  {name:14} {tool:8} {hint[:42]:44} "
+                  f"{'exists' if not absent else 'ABSENT ' + ','.join(absent):22}")
+            if absent:
+                findings.append(Finding(
+                    "STALE", f"{name}/{tool}",
+                    f"{channel.LABEL} has no package {', '.join(absent)} — we "
+                    f"print {hint!r}"))
     return findings
 
 

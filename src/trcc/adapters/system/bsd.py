@@ -58,6 +58,10 @@ _FREEBSD_INSTALL_HINTS: dict[str, str] = {
     "7z": "pkg install 7-zip",
     "python": "pkg install python311",
     "pynvml": "pip install nvidia-ml-py",
+    # Part of the base system (libusb(3)); no package carries it -- neither
+    # "libusb" nor "libusb1" is among the index's 38,670 records (2026-12-03).
+    "libusb": "libusb is part of FreeBSD's base system (libusb(3)) -- "
+              "restore the base system's libraries",
 }
 
 # OpenBSD and NetBSD both ship pkg_add; NetBSD additionally offers pkgin as the
@@ -76,6 +80,9 @@ _PKG_ADD_INSTALL_HINTS: dict[str, str] = {
     "7z": "pkg_add p7zip",
     "python": "pkg_add python",
     "pynvml": "pip install nvidia-ml-py",
+    # libusb-1.0 is "libusb1" in both OpenBSD's and NetBSD's package sets
+    # (read 2026-12-03); NetBSD's "libusb" is the old 0.1 library.
+    "libusb": "pkg_add libusb1",
 }
 
 # NetBSD overrides where pkgsrc diverges from OpenBSD's ports.  Sharing one

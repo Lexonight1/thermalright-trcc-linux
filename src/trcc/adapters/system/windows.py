@@ -543,6 +543,10 @@ _WIN_INSTALL_HINTS: dict[str, str] = {
     "7z": "winget install 7zip.7zip",
     "python": "winget install Python.Python.3.12",
     "pynvml": "pip install nvidia-ml-py",
+    # Bundled: the installer ships libusb-1.0.dll, and pip brings it through
+    # the libusb-package dependency -- so a missing one is a damaged install.
+    "libusb": "reinstall TRCC -- the installer and the trcc-linux package "
+              "both bring libusb (libusb-package)",
 }
 
 
