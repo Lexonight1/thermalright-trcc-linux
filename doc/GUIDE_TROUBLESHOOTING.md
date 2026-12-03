@@ -225,7 +225,7 @@ The device was detected but didn't respond to the handshake query — `trcc devi
 
 ### No USB backend (no libusb-1.0)
 
-**What you see:** `trcc doctor` reports `usb-backend` as WARN: "no libusb-1.0 -- TRCC cannot find or open any device". Before 9.12.5 every command stopped at startup with pyusb's `NoBackendError` instead.
+**What you see:** the window opens saying "TRCC could not look for devices: libusb-1.0 is not installed..." (since 9.12.6; `trcc device issues` says the same), and `trcc doctor` reports `usb-backend` as WARN: "no libusb-1.0 -- TRCC cannot find or open any device". Before 9.12.5 every command stopped at startup with pyusb's `NoBackendError` instead.
 
 **Cause:** pyusb (installed with TRCC) cannot find the system libusb library, and TRCC lists every device through it, SCSI panels included.
 
