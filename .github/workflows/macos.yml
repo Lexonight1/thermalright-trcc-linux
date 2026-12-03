@@ -26,7 +26,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-latest
+          # macos-15, not macos-latest: Homebrew's bottles record the build
+          # machine's macOS, and on macos-latest (26) libusb, ffmpeg and
+          # libjpeg-turbo all declared 26.0 -- the floor gate below fails that.
+          - runner: macos-15
             arch: arm64
             suffix: ""
           - runner: macos-15-intel
@@ -60,7 +63,11 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install pyinstaller
-          pip install ".[nvidia,hid]"
+          # PySide6 below 6.12: 6.12's binding libraries declare macOS 26.0
+          # (its wheel tag says 14.0), 6.11.2's declare 15.0 and its Qt 13.0
+          # -- read from the wheels 2026-12-03.  pyproject already holds 6.11.2
+          # clean (Python 3.10/3.11 get it).  The floor gate below enforces it.
+          pip install ".[nvidia,hid]" "PySide6<6.12"
 
       - name: Extract version
         id: version
@@ -222,6 +229,12 @@ jobs:
               *) echo "::error::$bin is not ${{ matrix.arch }}"; exit 1 ;;
             esac
           done
+
+      - name: Verify the oldest macOS the app runs on
+        # Every binary in the app -- PySide6, Qt, Homebrew's libraries, the
+        # tools -- declares the oldest macOS it needs.  The docs promise 15;
+        # the 9.12.4 DMGs had 31 binaries asking for 26 and nothing noticed.
+        run: python dev/tools/macho_minos.py dist/TRCC.app --max 15.0
 
       - name: Verify bundled tools run without Homebrew
         run: |
