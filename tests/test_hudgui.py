@@ -9,6 +9,9 @@ live preview.
 """
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -1036,3 +1039,42 @@ def test_a_modules_page_is_a_device_tab_while_it_is_on(window: Any, qtbot: Any) 
     app.dispatch(SetModuleEnabled(key="visualizer", enabled=True))
     qtbot.waitUntil(lambda: panel.tabs.tabs["visualizer"].isVisible())
     assert panel.pages["visualizer"] is page
+
+
+_WORKER_DECODE = """
+import sys, threading
+from pathlib import Path
+from trcc.adapters.render.qt import QtRenderer
+
+def plugins():
+    return {line.split()[-1].rsplit("/", 1)[-1] for line in
+            Path("/proc/self/maps").read_text().splitlines() if "/imageformats/" in line}
+
+data = Path(sys.argv[1]).read_bytes()     # read, not made: saving a JPEG loads its plugin
+renderer = QtRenderer()
+before = plugins()
+worker = threading.Thread(target=renderer.decode_image, args=(data,), name="trcc-VisualTile")
+worker.start()
+worker.join()
+print(sorted(plugins() - before))
+"""
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="reads /proc/self/maps")
+def test_a_worker_decode_loads_no_image_plugin() -> None:
+    """The Visualizer page above hung CI's 3.11 job for 40 minutes (run
+    47003290824): its tile worker sat in QImage.loadFromData while the main
+    thread ran the event loop.  That worker's first decode was what loaded
+    Qt's image-format plugins (libqjpeg, libqgif, libqico, libqicns), and the
+    plugin loader takes process-wide locks.  Starting Qt now loads them on the
+    thread that starts it.  A fresh process, since anything earlier in this
+    one may have loaded them already.
+    MUTATION CHECK: drop ``_load_image_plugins()`` from ``_ensure_qt_app`` and
+    the worker's decode loads four plugins."""
+    picture = (Path(__file__).resolve().parents[1] / "src" / "trcc" / "modules"
+               / "visualizer" / "assets" / "previews" / "cavalier-bars.jpg")
+    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen",
+           "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")}
+    done = subprocess.run([sys.executable, "-c", _WORKER_DECODE, str(picture)],
+                          capture_output=True, text=True, env=env, timeout=60, check=False)
+    assert (done.returncode, done.stdout.strip()) == (0, "[]"), done.stderr[-2000:]

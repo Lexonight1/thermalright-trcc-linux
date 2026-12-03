@@ -10,6 +10,7 @@ import array
 import logging
 import os
 import sys
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,7 @@ from PySide6.QtGui import (
     QFontDatabase,
     QGuiApplication,
     QImage,
+    QImageReader,
     QPainter,
     QPen,
     QTransform,
@@ -117,6 +119,31 @@ def _ensure_qt_app() -> None:
     else:
         log.debug("QtRenderer: reusing existing QGuiApplication")
     _register_bundled_fonts()
+    _load_image_plugins()
+
+
+_image_plugins_loaded = False
+
+
+def _load_image_plugins() -> None:
+    """Load Qt's image-format plugins now, on the thread that starts Qt.
+
+    Otherwise the first decode loads them, and that decode runs on a worker:
+    the Visualizer's tile pictures decode on ``trcc-VisualTile`` (measured
+    2026-12-03 -- its first JPEG mapped libqjpeg, libqgif, libqico and
+    libqicns).  Qt's plugin loader takes process-wide locks, and CI's 3.11 job
+    hung for 40 minutes with that worker inside ``loadFromData`` while the main
+    thread sat in the event loop (run 47003290824, test_hudgui).  Asking for
+    the supported formats loads every plugin once -- 4 MB, 2.5 ms -- so no
+    later decode, on any thread, has one left to load.
+    """
+    global _image_plugins_loaded
+    if _image_plugins_loaded:
+        return
+    _image_plugins_loaded = True
+    formats = QImageReader.supportedImageFormats()
+    log.info("_load_image_plugins: %d image formats ready on %s",
+             len(formats), threading.current_thread().name)
 
 
 def _rgb_tuple_to_qcolor(color: tuple[int, ...]) -> QColor:
