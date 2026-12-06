@@ -48,7 +48,7 @@ For trying a module before it is listed — your own, or one you have the source
 
 ## Audio Visualizer
 
-Draws what your computer is playing as a panel's background — TRCC Pipes, the Spike Circle, Cavalier's eleven modes, KarmaViz and MilkDrop — with the theme's mask and readings on top.
+Draws what your computer is playing as a panel's background — TRCC Pipes, the Spike Circle, LED Bars, Cavalier's eleven modes, KarmaViz and MilkDrop — with the theme's mask and readings on top.
 
 **Installing it:** open **Modules → Get modules** and choose **Install** beside Audio Visualizer; it arrives switched on. From the command line, `trcc system modules install visualizer`; from the API, `POST /system/modules/visualizer/install`. It needs TRCC 9.12.0 or newer. If a panel was playing a visual before you upgraded, TRCC kept that choice: the Modules page says which panel wants the Audio Visualizer, and the panel plays its visual again the moment it is installed.
 

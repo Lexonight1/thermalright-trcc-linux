@@ -45,6 +45,7 @@ def main(argv: list[str]) -> int:
     from trcc.modules.visualizer.app import PREVIEWS, VisualizerModule, preview_file
     from trcc.modules.visualizer.core.models import VisualSpec
     from trcc.modules.visualizer.services.visual_stream import snapshot
+    from trcc.services.layers import LivePicture
 
     from tests.mock_platform import MockPlatform
 
@@ -69,8 +70,12 @@ def main(argv: list[str]) -> int:
                 path = engine.preset(module.presets_dir(), preset) if preset else None
                 frame = snapshot(VisualSpec(info.kind, SIZE, SIZE, preset=path), engine())
                 out.parent.mkdir(parents=True, exist_ok=True)
-                out.write_bytes(app.renderer.encode_jpeg(
-                    app.renderer.from_raw_rgb24(frame), QUALITY))
+                # As the panel shows it for a background: a transparent
+                # visual's frame (LED Bars) onto black.  Read as RGB24 it was
+                # stripes, and turned to JPEG as it stood its dim cells and
+                # caps lost their alpha and came out at full brightness.
+                picture = LivePicture(frame).canvas((SIZE, SIZE), app.renderer)
+                out.write_bytes(app.renderer.encode_jpeg(picture, QUALITY))
                 print(f"  drawn  {label:44} {out.stat().st_size} bytes")
     finally:
         app.close()

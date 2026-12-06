@@ -36,7 +36,10 @@
     "Small": "Small",
     "Medium": "Medium",
     "Large": "Large",
-    "Pick an LCD first": "Pick an LCD first"
+    "Pick an LCD first": "Pick an LCD first",
+    "Bars": "Bars",
+    "Cell height": "Cell height",
+    "Unlit cells": "Unlit cells"
   },
   "zh": {
     "Audio visuals": "音频可视化",
@@ -75,7 +78,10 @@
     "Small": "小",
     "Medium": "中",
     "Large": "大",
-    "Pick an LCD first": "请先选择一个 LCD"
+    "Pick an LCD first": "请先选择一个 LCD",
+    "Bars": "条形数",
+    "Cell height": "格子高度",
+    "Unlit cells": "未亮格子"
   },
   "zh_TW": {
     "Audio visuals": "音訊視覺化",
@@ -114,7 +120,10 @@
     "Small": "小",
     "Medium": "中",
     "Large": "大",
-    "Pick an LCD first": "請先選擇一個 LCD"
+    "Pick an LCD first": "請先選擇一個 LCD",
+    "Bars": "長條數",
+    "Cell height": "格子高度",
+    "Unlit cells": "未亮格子"
   },
   "de": {
     "Audio visuals": "Audio-Visualisierung",
@@ -153,7 +162,10 @@
     "Small": "Klein",
     "Medium": "Mittel",
     "Large": "Groß",
-    "Pick an LCD first": "Wähle zuerst ein LCD"
+    "Pick an LCD first": "Wähle zuerst ein LCD",
+    "Bars": "Balken",
+    "Cell height": "Zellenhöhe",
+    "Unlit cells": "Unbeleuchtete Zellen"
   },
   "ru": {
     "Audio visuals": "Аудиовизуализация",
@@ -192,7 +204,10 @@
     "Small": "Маленькая",
     "Medium": "Средняя",
     "Large": "Большая",
-    "Pick an LCD first": "Сначала выберите LCD"
+    "Pick an LCD first": "Сначала выберите LCD",
+    "Bars": "Полосы",
+    "Cell height": "Высота ячейки",
+    "Unlit cells": "Неактивные ячейки"
   },
   "fr": {
     "Audio visuals": "Visuels audio",
@@ -231,7 +246,10 @@
     "Small": "Petit",
     "Medium": "Moyen",
     "Large": "Grand",
-    "Pick an LCD first": "Choisissez d'abord un LCD"
+    "Pick an LCD first": "Choisissez d'abord un LCD",
+    "Bars": "Barres",
+    "Cell height": "Hauteur des cellules",
+    "Unlit cells": "Cellules éteintes"
   },
   "pt": {
     "Audio visuals": "Visuais de áudio",
@@ -270,7 +288,10 @@
     "Small": "Pequeno",
     "Medium": "Médio",
     "Large": "Grande",
-    "Pick an LCD first": "Escolha primeiro um LCD"
+    "Pick an LCD first": "Escolha primeiro um LCD",
+    "Bars": "Barras",
+    "Cell height": "Altura da célula",
+    "Unlit cells": "Células apagadas"
   },
   "ja": {
     "Audio visuals": "オーディオビジュアル",
@@ -309,7 +330,10 @@
     "Small": "小",
     "Medium": "中",
     "Large": "大",
-    "Pick an LCD first": "先に LCD を選んでください"
+    "Pick an LCD first": "先に LCD を選んでください",
+    "Bars": "バーの数",
+    "Cell height": "セルの高さ",
+    "Unlit cells": "消灯セル"
   },
   "es": {
     "Audio visuals": "Visuales de audio",
@@ -348,7 +372,10 @@
     "Small": "Pequeño",
     "Medium": "Mediano",
     "Large": "Grande",
-    "Pick an LCD first": "Elige primero un LCD"
+    "Pick an LCD first": "Elige primero un LCD",
+    "Bars": "Barras",
+    "Cell height": "Altura de celda",
+    "Unlit cells": "Celdas apagadas"
   },
   "ko": {
     "Audio visuals": "오디오 비주얼",
@@ -387,7 +414,10 @@
     "Small": "작게",
     "Medium": "보통",
     "Large": "크게",
-    "Pick an LCD first": "먼저 LCD를 선택하세요"
+    "Pick an LCD first": "먼저 LCD를 선택하세요",
+    "Bars": "막대 수",
+    "Cell height": "칸 높이",
+    "Unlit cells": "꺼진 칸"
   },
   "it": {
     "Audio visuals": "Visual audio",
@@ -426,7 +456,10 @@
     "Small": "Piccolo",
     "Medium": "Medio",
     "Large": "Grande",
-    "Pick an LCD first": "Scegli prima un LCD"
+    "Pick an LCD first": "Scegli prima un LCD",
+    "Bars": "Barre",
+    "Cell height": "Altezza cella",
+    "Unlit cells": "Celle spente"
   },
   "nl": {
     "Audio visuals": "Audiovisuals",
@@ -465,7 +498,10 @@
     "Small": "Klein",
     "Medium": "Middel",
     "Large": "Groot",
-    "Pick an LCD first": "Kies eerst een LCD"
+    "Pick an LCD first": "Kies eerst een LCD",
+    "Bars": "Balken",
+    "Cell height": "Celhoogte",
+    "Unlit cells": "Onverlichte cellen"
   },
   "pl": {
     "Audio visuals": "Wizualizacje audio",
@@ -504,7 +540,10 @@
     "Small": "Mała",
     "Medium": "Średnia",
     "Large": "Duża",
-    "Pick an LCD first": "Najpierw wybierz LCD"
+    "Pick an LCD first": "Najpierw wybierz LCD",
+    "Bars": "Słupki",
+    "Cell height": "Wysokość komórki",
+    "Unlit cells": "Nieświecące komórki"
   },
   "tr": {
     "Audio visuals": "Ses görselleri",
@@ -543,7 +582,10 @@
     "Small": "Küçük",
     "Medium": "Orta",
     "Large": "Büyük",
-    "Pick an LCD first": "Önce bir LCD seçin"
+    "Pick an LCD first": "Önce bir LCD seçin",
+    "Bars": "Çubuklar",
+    "Cell height": "Hücre yüksekliği",
+    "Unlit cells": "Sönük hücreler"
   },
   "ar": {
     "Audio visuals": "مرئيات الصوت",
@@ -582,7 +624,10 @@
     "Small": "صغير",
     "Medium": "متوسط",
     "Large": "كبير",
-    "Pick an LCD first": "اختر شاشة LCD أولًا"
+    "Pick an LCD first": "اختر شاشة LCD أولًا",
+    "Bars": "الأعمدة",
+    "Cell height": "ارتفاع الخلية",
+    "Unlit cells": "الخلايا المطفأة"
   },
   "hi": {
     "Audio visuals": "ऑडियो विज़ुअल",
@@ -621,7 +666,10 @@
     "Small": "छोटा",
     "Medium": "मध्यम",
     "Large": "बड़ा",
-    "Pick an LCD first": "पहले एक LCD चुनें"
+    "Pick an LCD first": "पहले एक LCD चुनें",
+    "Bars": "बार",
+    "Cell height": "सेल की ऊँचाई",
+    "Unlit cells": "बुझे सेल"
   },
   "th": {
     "Audio visuals": "วิชวลเสียง",
@@ -660,7 +708,10 @@
     "Small": "เล็ก",
     "Medium": "กลาง",
     "Large": "ใหญ่",
-    "Pick an LCD first": "เลือก LCD ก่อน"
+    "Pick an LCD first": "เลือก LCD ก่อน",
+    "Bars": "แท่ง",
+    "Cell height": "ความสูงช่อง",
+    "Unlit cells": "ช่องที่ไม่ติด"
   },
   "vi": {
     "Audio visuals": "Hình ảnh âm thanh",
@@ -699,7 +750,10 @@
     "Small": "Nhỏ",
     "Medium": "Vừa",
     "Large": "Lớn",
-    "Pick an LCD first": "Hãy chọn một LCD trước"
+    "Pick an LCD first": "Hãy chọn một LCD trước",
+    "Bars": "Số cột",
+    "Cell height": "Chiều cao ô",
+    "Unlit cells": "Ô không sáng"
   },
   "id": {
     "Audio visuals": "Visual audio",
@@ -738,7 +792,10 @@
     "Small": "Kecil",
     "Medium": "Sedang",
     "Large": "Besar",
-    "Pick an LCD first": "Pilih LCD dulu"
+    "Pick an LCD first": "Pilih LCD dulu",
+    "Bars": "Batang",
+    "Cell height": "Tinggi sel",
+    "Unlit cells": "Sel padam"
   },
   "cs": {
     "Audio visuals": "Zvukové vizualizace",
@@ -777,7 +834,10 @@
     "Small": "Malý",
     "Medium": "Střední",
     "Large": "Velký",
-    "Pick an LCD first": "Nejdřív vyberte LCD"
+    "Pick an LCD first": "Nejdřív vyberte LCD",
+    "Bars": "Sloupce",
+    "Cell height": "Výška buňky",
+    "Unlit cells": "Nesvítící buňky"
   },
   "sv": {
     "Audio visuals": "Ljudvisualiseringar",
@@ -816,7 +876,10 @@
     "Small": "Liten",
     "Medium": "Mellan",
     "Large": "Stor",
-    "Pick an LCD first": "Välj en LCD först"
+    "Pick an LCD first": "Välj en LCD först",
+    "Bars": "Staplar",
+    "Cell height": "Cellhöjd",
+    "Unlit cells": "Släckta celler"
   },
   "da": {
     "Audio visuals": "Lydvisualiseringer",
@@ -855,7 +918,10 @@
     "Small": "Lille",
     "Medium": "Mellem",
     "Large": "Stor",
-    "Pick an LCD first": "Vælg først en LCD"
+    "Pick an LCD first": "Vælg først en LCD",
+    "Bars": "Søjler",
+    "Cell height": "Cellehøjde",
+    "Unlit cells": "Slukkede celler"
   },
   "no": {
     "Audio visuals": "Lydvisualiseringer",
@@ -894,7 +960,10 @@
     "Small": "Liten",
     "Medium": "Middels",
     "Large": "Stor",
-    "Pick an LCD first": "Velg en LCD først"
+    "Pick an LCD first": "Velg en LCD først",
+    "Bars": "Stolper",
+    "Cell height": "Cellehøyde",
+    "Unlit cells": "Slukkede celler"
   },
   "fi": {
     "Audio visuals": "Äänivisualisoinnit",
@@ -933,7 +1002,10 @@
     "Small": "Pieni",
     "Medium": "Keskikokoinen",
     "Large": "Suuri",
-    "Pick an LCD first": "Valitse ensin LCD"
+    "Pick an LCD first": "Valitse ensin LCD",
+    "Bars": "Palkit",
+    "Cell height": "Solun korkeus",
+    "Unlit cells": "Sammuneet solut"
   },
   "hu": {
     "Audio visuals": "Hangvizualizációk",
@@ -972,7 +1044,10 @@
     "Small": "Kicsi",
     "Medium": "Közepes",
     "Large": "Nagy",
-    "Pick an LCD first": "Előbb válassz egy LCD-t"
+    "Pick an LCD first": "Előbb válassz egy LCD-t",
+    "Bars": "Oszlopok",
+    "Cell height": "Cellamagasság",
+    "Unlit cells": "Nem világító cellák"
   },
   "ro": {
     "Audio visuals": "Vizualizări audio",
@@ -1011,7 +1086,10 @@
     "Small": "Mic",
     "Medium": "Mediu",
     "Large": "Mare",
-    "Pick an LCD first": "Alege mai întâi un LCD"
+    "Pick an LCD first": "Alege mai întâi un LCD",
+    "Bars": "Bare",
+    "Cell height": "Înălțimea celulei",
+    "Unlit cells": "Celule stinse"
   },
   "uk": {
     "Audio visuals": "Аудіовізуалізації",
@@ -1050,7 +1128,10 @@
     "Small": "Мала",
     "Medium": "Середня",
     "Large": "Велика",
-    "Pick an LCD first": "Спершу виберіть LCD"
+    "Pick an LCD first": "Спершу виберіть LCD",
+    "Bars": "Стовпці",
+    "Cell height": "Висота комірки",
+    "Unlit cells": "Неактивні комірки"
   },
   "el": {
     "Audio visuals": "Οπτικοποιήσεις ήχου",
@@ -1089,7 +1170,10 @@
     "Small": "Μικρό",
     "Medium": "Μεσαίο",
     "Large": "Μεγάλο",
-    "Pick an LCD first": "Επιλέξτε πρώτα μια LCD"
+    "Pick an LCD first": "Επιλέξτε πρώτα μια LCD",
+    "Bars": "Ράβδοι",
+    "Cell height": "Ύψος κελιού",
+    "Unlit cells": "Σβηστά κελιά"
   },
   "he": {
     "Audio visuals": "ויזואליזציות שמע",
@@ -1128,7 +1212,10 @@
     "Small": "קטן",
     "Medium": "בינוני",
     "Large": "גדול",
-    "Pick an LCD first": "בחרו קודם LCD"
+    "Pick an LCD first": "בחרו קודם LCD",
+    "Bars": "עמודות",
+    "Cell height": "גובה תא",
+    "Unlit cells": "תאים כבויים"
   },
   "ms": {
     "Audio visuals": "Visual audio",
@@ -1167,7 +1254,10 @@
     "Small": "Kecil",
     "Medium": "Sederhana",
     "Large": "Besar",
-    "Pick an LCD first": "Pilih LCD dahulu"
+    "Pick an LCD first": "Pilih LCD dahulu",
+    "Bars": "Bar",
+    "Cell height": "Tinggi sel",
+    "Unlit cells": "Sel padam"
   },
   "bn": {
     "Audio visuals": "অডিও ভিজ্যুয়াল",
@@ -1206,7 +1296,10 @@
     "Small": "ছোট",
     "Medium": "মাঝারি",
     "Large": "বড়",
-    "Pick an LCD first": "আগে একটি LCD বেছে নিন"
+    "Pick an LCD first": "আগে একটি LCD বেছে নিন",
+    "Bars": "বার",
+    "Cell height": "ঘরের উচ্চতা",
+    "Unlit cells": "নেভানো ঘর"
   },
   "ur": {
     "Audio visuals": "آڈیو بصریات",
@@ -1245,7 +1338,10 @@
     "Small": "چھوٹا",
     "Medium": "درمیانہ",
     "Large": "بڑا",
-    "Pick an LCD first": "پہلے ایک LCD چنیں"
+    "Pick an LCD first": "پہلے ایک LCD چنیں",
+    "Bars": "بارز",
+    "Cell height": "خانے کی اونچائی",
+    "Unlit cells": "بجھے خانے"
   },
   "fa": {
     "Audio visuals": "جلوه‌های صوتی",
@@ -1284,7 +1380,10 @@
     "Small": "کوچک",
     "Medium": "متوسط",
     "Large": "بزرگ",
-    "Pick an LCD first": "اول یک LCD انتخاب کنید"
+    "Pick an LCD first": "اول یک LCD انتخاب کنید",
+    "Bars": "میله‌ها",
+    "Cell height": "ارتفاع خانه",
+    "Unlit cells": "خانه‌های خاموش"
   },
   "tl": {
     "Audio visuals": "Mga audio visual",
@@ -1323,7 +1422,10 @@
     "Small": "Maliit",
     "Medium": "Katamtaman",
     "Large": "Malaki",
-    "Pick an LCD first": "Pumili muna ng LCD"
+    "Pick an LCD first": "Pumili muna ng LCD",
+    "Bars": "Mga bar",
+    "Cell height": "Taas ng selda",
+    "Unlit cells": "Mga patay na selda"
   },
   "ta": {
     "Audio visuals": "ஆடியோ காட்சிகள்",
@@ -1362,7 +1464,10 @@
     "Small": "சிறியது",
     "Medium": "நடுத்தரம்",
     "Large": "பெரியது",
-    "Pick an LCD first": "முதலில் ஒரு LCD-ஐத் தேர்ந்தெடுக்கவும்"
+    "Pick an LCD first": "முதலில் ஒரு LCD-ஐத் தேர்ந்தெடுக்கவும்",
+    "Bars": "கம்பிகள்",
+    "Cell height": "கட்டத்தின் உயரம்",
+    "Unlit cells": "அணைந்த கட்டங்கள்"
   },
   "pa": {
     "Audio visuals": "ਆਡੀਓ ਵਿਜ਼ੂਅਲ",
@@ -1401,7 +1506,10 @@
     "Small": "ਛੋਟਾ",
     "Medium": "ਦਰਮਿਆਨਾ",
     "Large": "ਵੱਡਾ",
-    "Pick an LCD first": "ਪਹਿਲਾਂ ਇੱਕ LCD ਚੁਣੋ"
+    "Pick an LCD first": "ਪਹਿਲਾਂ ਇੱਕ LCD ਚੁਣੋ",
+    "Bars": "ਬਾਰ",
+    "Cell height": "ਖਾਨੇ ਦੀ ਉਚਾਈ",
+    "Unlit cells": "ਬੁਝੇ ਖਾਨੇ"
   },
   "sw": {
     "Audio visuals": "Taswira za sauti",
@@ -1440,7 +1548,10 @@
     "Small": "Ndogo",
     "Medium": "Wastani",
     "Large": "Kubwa",
-    "Pick an LCD first": "Chagua LCD kwanza"
+    "Pick an LCD first": "Chagua LCD kwanza",
+    "Bars": "Vipau",
+    "Cell height": "Urefu wa kisanduku",
+    "Unlit cells": "Visanduku visivyowaka"
   },
   "my": {
     "Audio visuals": "အသံရုပ်ပုံ",
@@ -1479,6 +1590,9 @@
     "Small": "သေး",
     "Medium": "အလယ်အလတ်",
     "Large": "ကြီး",
-    "Pick an LCD first": "LCD တစ်ခုကို အရင်ရွေးပါ"
+    "Pick an LCD first": "LCD တစ်ခုကို အရင်ရွေးပါ",
+    "Bars": "တိုင်များ",
+    "Cell height": "အကွက်အမြင့်",
+    "Unlit cells": "မလင်းသောအကွက်များ"
   }
 }

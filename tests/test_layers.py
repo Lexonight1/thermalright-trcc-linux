@@ -154,6 +154,24 @@ def test_a_live_frame_is_stretched_to_the_canvas() -> None:
     assert drawn.pixelColor(7, 5).getRgb()[:3] == (255, 0, 0)
 
 
+def test_a_transparent_live_frame_as_the_background_is_black_there() -> None:
+    """The panel shows a background's transparent pixels black (the wire
+    drops the alpha), so the canvas -- and the preview made from it -- is
+    black there too; it was transparent, a picture the panel never showed
+    (LED Bars, 2026-12-06).  MUTATION CHECK: return the stretched frame
+    without the black under it and the corner pixel's alpha is 0."""
+    from trcc.adapters.render.qt import QtRenderer
+    from trcc.core.models import RawFrame
+    from trcc.services.layers import LivePicture
+
+    r = QtRenderer()
+    clear, green = bytes([0, 0, 0, 0]), bytes([0, 255, 0, 255])
+    frame = RawFrame(data=green + clear * 3, width=2, height=2)
+    drawn = LivePicture(frame).canvas((2, 2), r)
+    assert drawn.pixelColor(1, 1).getRgb() == (0, 0, 0, 255)
+    assert drawn.pixelColor(0, 0).getRgb() == (0, 255, 0, 255)
+
+
 def test_building_frames_never_draws_into_the_cached_background(tmp_path: Path) -> None:
     """The bg+mask surface is cached and reused frame after frame; a layer
     may paint in place (the spectrum does), so drawing over the cached one

@@ -138,8 +138,8 @@ def test_milkdrop_is_offered_only_where_projectm_can_draw(
     monkeypatch.setattr(projectm_module, "load_projectm", load)
     kinds = [info.kind for info in ranked_visuals(drawn.values())
              if not info.kind.startswith("cavalier-")]
-    assert kinds == (["trcc-pipes", "trcc-spikes", "karmaviz", "milkdrop"]
-                     if offered else ["trcc-pipes", "trcc-spikes", "karmaviz"])
+    own = ["trcc-pipes", "trcc-spikes", "trcc-led-bars", "karmaviz"]
+    assert kinds == ([*own, "milkdrop"] if offered else own)
     assert lib.destroyed == (1 if offered else 0)
 
 
@@ -330,7 +330,7 @@ def test_the_gallery_lists_every_visual_and_the_preset_files(app: App) -> None:
     _preset(app)
     listed = app.dispatch(ListVisuals())
     kinds = [v.kind for v in listed.visuals]
-    assert (kinds[0], kinds[-1], len(kinds)) == ("trcc-pipes", "milkdrop", 15)
+    assert (kinds[0], kinds[-1], len(kinds)) == ("trcc-pipes", "milkdrop", 16)
     assert [a.name for a in listed.visuals[0].adjustments] == [
         "growth", "thickness", "center_size"]       # Fire is the picture's
     assert [(v.kind, v.presets) for v in listed.visuals if v.presets] == [

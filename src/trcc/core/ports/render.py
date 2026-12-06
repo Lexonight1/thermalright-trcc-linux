@@ -308,6 +308,16 @@ class Renderer(ABC):
         """A surface for an RGBA *frame* (``RawFrame.has_alpha``) that keeps
         its alpha, so compositing it lets what is under it show through."""
 
+    def from_raw(self, frame: RawFrame) -> Any:
+        """A surface for *frame*, RGBA or RGB24 as its bytes say
+        (``RawFrame.has_alpha``).  A module may hand either, so every
+        consumer of a module's frame asks this one method: one that assumed
+        RGB24 read an RGBA frame's rows a third too short."""
+        rgba = frame.has_alpha
+        frame_log.debug("from_raw: %dx%d %s", frame.width, frame.height,
+                        "RGBA" if rgba else "RGB24")
+        return self.from_raw_rgba(frame) if rgba else self.from_raw_rgb24(frame)
+
     @abstractmethod
     def surface_nbytes(self, surface: Any) -> int:
         """How many bytes of pixel data *surface* occupies.

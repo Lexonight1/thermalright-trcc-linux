@@ -99,8 +99,9 @@ class ModuleResources(ResourceServices):
         return self._app.platform.paths().data_dir()
 
     def encode_png(self, frame: RawFrame) -> bytes:
-        log.debug("encode_png: %dx%d", frame.width, frame.height)
-        return self._app.renderer.encode_png(self._app.renderer.from_raw_rgb24(frame))
+        log.debug("encode_png: %dx%d alpha=%s", frame.width, frame.height,
+                  frame.has_alpha)
+        return self._app.renderer.encode_png(self._app.renderer.from_raw(frame))
 
     def fit_png(self, png: bytes, size: tuple[int, int]) -> bytes:
         """*png* covering *size*: scaled to fill, centred, the overflow off."""

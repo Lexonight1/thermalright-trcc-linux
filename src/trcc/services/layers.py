@@ -140,15 +140,28 @@ class LivePicture(BackgroundLayer):
         return self
 
     def canvas(self, size: tuple[int, int], renderer: Renderer) -> Any:
-        """The frame itself is the canvas -- no black one made under it.
-        An RGBA frame keeps its alpha (``RawFrame.has_alpha``)."""
-        surface = (renderer.from_raw_rgba(self.frame) if self.frame.has_alpha
-                   else renderer.from_raw_rgb24(self.frame))
-        if renderer.surface_size(surface) != size:
-            frame_log.debug("LivePicture.canvas: %dx%d stretched to %dx%d",
-                            self.frame.width, self.frame.height, *size)
-            surface = renderer.resize(surface, *size)
-        return surface
+        """The frame itself is the canvas -- no black one made under it,
+        unless it is RGBA (``RawFrame.has_alpha``).  A background has nothing
+        under it: the panel shows its transparent pixels black, since the
+        wire drops the alpha, so the canvas is black there too.  Kept
+        transparent, the preview showed through to whatever was behind it --
+        a picture the panel never showed (LED Bars, 2026-12-06)."""
+        surface = _stretched(self.frame, size, renderer)
+        if not self.frame.has_alpha:
+            return surface
+        frame_log.debug("LivePicture.canvas: RGBA frame onto black")
+        return renderer.composite(renderer.create_surface(*size, (0, 0, 0)),
+                                  surface, position=(0, 0))
+
+
+def _stretched(frame: RawFrame, size: tuple[int, int], renderer: Renderer) -> Any:
+    """*frame* as a surface stretched to *size*, its alpha kept."""
+    surface = renderer.from_raw(frame)
+    if renderer.surface_size(surface) != size:
+        frame_log.debug("_stretched: %dx%d to %dx%d", frame.width, frame.height,
+                        *size)
+        surface = renderer.resize(surface, *size)
+    return surface
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -167,8 +180,8 @@ class Inset(Layer):
     def draw(self, canvas: Any, renderer: Renderer) -> Any:
         frame_log.debug("Inset.draw: %dx%d into %s", self.frame.width,
                         self.frame.height, self.rect)
-        box = LivePicture(self.frame).canvas((self.rect.width, self.rect.height),
-                                             renderer)
+        # Its alpha kept: where the picture is transparent, the theme shows.
+        box = _stretched(self.frame, (self.rect.width, self.rect.height), renderer)
         return renderer.composite(canvas, box, position=(self.rect.x, self.rect.y))
 
 

@@ -101,7 +101,7 @@ def _pixels(frame: RawFrame) -> np.ndarray:
 def test_cavaliers_eleven_modes_come_after_trccs_own() -> None:
     """The gallery's order is a rank, not the order modules loaded -- on
     the path the App lists from, the platform's catalog: TRCC Pipes, the
-    Spike Circle, then Cavalier.  MUTATION CHECK: drop the sort in
+    Spike Circle, LED Bars, then Cavalier.  MUTATION CHECK: drop the sort in
     ranked_visuals and Cavalier's modes come first."""
     from trcc.adapters.system import host_platform_class
     from trcc.modules.visualizer.core.ports import ranked_visuals
@@ -109,9 +109,9 @@ def test_cavaliers_eleven_modes_come_after_trccs_own() -> None:
     surface = host_platform_class().GL_SURFACE
     drawn = [cls.on_surface(surface) for cls in VISUALS.values()]
     kinds = [info.kind for info in ranked_visuals(drawn)]
-    assert kinds[:2] == ["trcc-pipes", "trcc-spikes"]
+    assert kinds[:3] == ["trcc-pipes", "trcc-spikes", "trcc-led-bars"]
     assert len(_MODES) == 11
-    assert kinds[2:13] == [k for k in kinds if k.startswith("cavalier-")]
+    assert kinds[3:14] == [k for k in kinds if k.startswith("cavalier-")]
 
 
 @pytest.mark.parametrize("kind", _MODES)

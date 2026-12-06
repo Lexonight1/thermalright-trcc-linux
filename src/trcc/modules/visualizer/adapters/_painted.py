@@ -27,9 +27,14 @@ frame_log = per_frame(__name__)
 
 
 class PaintedVisual(BaseVisual):
-    """A frame painted over ``BACKGROUND``, the picture's fire behind it."""
+    """A frame painted over ``BACKGROUND``, the picture's fire behind it --
+    or, ``TRANSPARENT``, over nothing: an RGBA frame whose unpainted pixels
+    let a theme show through where a theme places it (Module Picture).  As
+    the panel's background those pixels show black, as ``BACKGROUND`` does.
+    A transparent visual has no fire: the flames are an opaque layer."""
 
     BACKGROUND: ClassVar[tuple[int, int, int]] = (0, 0, 0)
+    TRANSPARENT: ClassVar[bool] = False
 
     def __init__(self) -> None:
         log.debug("%s.__init__", type(self).__name__)
@@ -59,21 +64,27 @@ class PaintedVisual(BaseVisual):
 
     def render(self) -> RawFrame:
         from PySide6.QtGui import QImage, QPainter
-        frame_log.debug("%s.render", type(self).__name__)
-        frame = np.empty((self._h, self._w, 3), dtype=np.uint8)
-        frame[:] = self.BACKGROUND
-        if self._fire > 0:
-            # Behind the shapes: flames rising from where the picture was.
-            np.maximum(frame, self._flames.flames(self._seed, self._fire,
-                                                  self._bass()), out=frame)
-        image = QImage(frame.data, self._w, self._h, 3 * self._w,
-                       QImage.Format.Format_RGB888)
+        frame_log.debug("%s.render: transparent=%s", type(self).__name__,
+                        self.TRANSPARENT)
+        if self.TRANSPARENT:
+            frame = np.zeros((self._h, self._w, 4), dtype=np.uint8)
+            image = QImage(frame.data, self._w, self._h, 4 * self._w,
+                           QImage.Format.Format_RGBA8888)
+        else:
+            frame = np.empty((self._h, self._w, 3), dtype=np.uint8)
+            frame[:] = self.BACKGROUND
+            if self._fire > 0:
+                # Behind the shapes: flames rising from where the picture was.
+                np.maximum(frame, self._flames.flames(self._seed, self._fire,
+                                                      self._bass()), out=frame)
+            image = QImage(frame.data, self._w, self._h, 3 * self._w,
+                           QImage.Format.Format_RGB888)
         painter = QPainter(image)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         self._burning = []
         self._paint(painter)
         painter.end()
-        if self._fire > 0:
+        if self._fire > 0 and not self.TRANSPARENT:
             self._seed = self._flames.seed_from(self._burning)
         return RawFrame(data=frame.tobytes(), width=self._w, height=self._h)
 

@@ -78,12 +78,12 @@ Ordered **cheapest to extend first** — the ports at the top are where this cod
 | [`HardwarePort`](#hardwareport) | 4 | 0 | 1 |
 | [`MemorySource`](#memorysource) | 4 | 0 | 2 |
 | [`ModuleStore`](#modulestore) | 4 | 0 | 1 |
-| [`PaintedVisual`](#paintedvisual) | 4 | 3 | 13 |
+| [`PaintedVisual`](#paintedvisual) | 4 | 3 | 14 |
 | [`Paths`](#paths) | 4 | 15 | 5 |
 | [`SendTask`](#sendtask) | 4 | 1 | 6 |
 | [`SmBus`](#smbus) | 4 | 0 | 1 |
 | [`_InTerminal`](#_interminal) | 4 | 3 | 4 |
-| [`BaseVisual`](#basevisual) | 5 | 0 | 16 |
+| [`BaseVisual`](#basevisual) | 5 | 0 | 17 |
 | [`BulkTransport`](#bulktransport) | 5 | 2 | 2 |
 | [`DdpListener`](#ddplistener) | 5 | 0 | 1 |
 | [`GlVisual`](#glvisual) | 5 | 0 | 2 |
@@ -93,7 +93,7 @@ Ordered **cheapest to extend first** — the ports at the top are where this cod
 | [`SettingsPort`](#settingsport) | 5 | 0 | 1 |
 | [`SuperIoChip`](#superiochip) | 5 | 0 | 3 |
 | [`VideoDecode`](#videodecode) | 5 | 0 | 1 |
-| [`VisualEngine`](#visualengine) | 5 | 0 | 16 |
+| [`VisualEngine`](#visualengine) | 5 | 0 | 17 |
 | [`AutostartManager`](#autostartmanager) | 6 | 0 | 4 |
 | [`Diagnostics`](#diagnostics) | 7 | 0 | 1 |
 | [`PackageManager`](#packagemanager) | 7 | 0 | 4 |
@@ -103,7 +103,7 @@ Ordered **cheapest to extend first** — the ports at the top are where this cod
 | [`FeedServices`](#feedservices) | 11 | 0 | 1 |
 | [`SensorEnumerator`](#sensorenumerator) | 11 | 13 | 1 |
 | [`BaseOS`](#baseos) | 12 | 19 | 8 |
-| [`Renderer`](#renderer) | 14 | 9 | 1 |
+| [`Renderer`](#renderer) | 14 | 10 | 1 |
 | [`ResourceServices`](#resourceservices) | 18 | 0 | 1 |
 | [`Platform`](#platform) | 25 | 11 | 8 |
 | [`ContentStore`](#contentstore) | 34 | 0 | 1 |
@@ -1204,7 +1204,7 @@ root() -> Path
 
 `modules/visualizer/adapters/_painted.py`
 
-A frame painted over ``BACKGROUND``, the picture's fire behind it.
+A frame painted over ``BACKGROUND``, the picture's fire behind it -- or, ``TRANSPARENT``, over nothing: an RGBA frame whose unpainted pixels let a theme show through where a theme places it (Module Picture).  As the panel's background those pixels show black, as ``BACKGROUND`` does. A transparent visual has no fire: the flames are an opaque layer.
 
 **You implement (4):**
 
@@ -1217,7 +1217,7 @@ feed(pcm: 'bytes') -> None
 
 **You inherit (3):** `close` · `open` · `render`
 
-**Implementations (13):** `CavalierBars` · `CavalierBarsCircle` · `CavalierLevels` · `CavalierLevelsCircle` · `CavalierParticles` · `CavalierParticlesCircle` · `CavalierSpine` · `CavalierSpineCircle` · `CavalierSplitter` · `CavalierVisual` · `CavalierWave` · `CavalierWaveCircle` · `SpikeCircle`
+**Implementations (14):** `CavalierBars` · `CavalierBarsCircle` · `CavalierLevels` · `CavalierLevelsCircle` · `CavalierParticles` · `CavalierParticlesCircle` · `CavalierSpine` · `CavalierSpineCircle` · `CavalierSplitter` · `CavalierVisual` · `CavalierWave` · `CavalierWaveCircle` · `LedBars` · `SpikeCircle`
 
 ## Paths
 
@@ -1311,7 +1311,7 @@ open(spec: 'VisualSpec') -> None
 render() -> RawFrame
 ```
 
-**Implementations (16):** `CavalierBars` · `CavalierBarsCircle` · `CavalierLevels` · `CavalierLevelsCircle` · `CavalierParticles` · `CavalierParticlesCircle` · `CavalierSpine` · `CavalierSpineCircle` · `CavalierSplitter` · `CavalierVisual` · `CavalierWave` · `CavalierWaveCircle` · `KarmaViz` · `MilkdropVisual` · `SpikeCircle` · `TrccPipes`
+**Implementations (17):** `CavalierBars` · `CavalierBarsCircle` · `CavalierLevels` · `CavalierLevelsCircle` · `CavalierParticles` · `CavalierParticlesCircle` · `CavalierSpine` · `CavalierSpineCircle` · `CavalierSplitter` · `CavalierVisual` · `CavalierWave` · `CavalierWaveCircle` · `KarmaViz` · `LedBars` · `MilkdropVisual` · `SpikeCircle` · `TrccPipes`
 
 ## BulkTransport
 
@@ -1493,7 +1493,7 @@ open(spec: 'VisualSpec') -> None
 render() -> RawFrame
 ```
 
-**Implementations (16):** `CavalierBars` · `CavalierBarsCircle` · `CavalierLevels` · `CavalierLevelsCircle` · `CavalierParticles` · `CavalierParticlesCircle` · `CavalierSpine` · `CavalierSpineCircle` · `CavalierSplitter` · `CavalierVisual` · `CavalierWave` · `CavalierWaveCircle` · `KarmaViz` · `MilkdropVisual` · `SpikeCircle` · `TrccPipes`
+**Implementations (17):** `CavalierBars` · `CavalierBarsCircle` · `CavalierLevels` · `CavalierLevelsCircle` · `CavalierParticles` · `CavalierParticlesCircle` · `CavalierSpine` · `CavalierSpineCircle` · `CavalierSplitter` · `CavalierVisual` · `CavalierWave` · `CavalierWaveCircle` · `KarmaViz` · `LedBars` · `MilkdropVisual` · `SpikeCircle` · `TrccPipes`
 
 ## AutostartManager
 
@@ -1722,7 +1722,7 @@ surface_nbytes(surface: 'Any') -> int
 surface_size(surface: 'Any') -> tuple[int, int]
 ```
 
-**You inherit (9):** `bg_fit` · `build_frame` · `draw_spectrum` · `encode_payload` · `encode_png` · `fill_rect` · `get_pixels_rgb` · `list_fonts` · `raw_argb32`
+**You inherit (10):** `bg_fit` · `build_frame` · `draw_spectrum` · `encode_payload` · `encode_png` · `fill_rect` · `from_raw` · `get_pixels_rgb` · `list_fonts` · `raw_argb32`
 
 **Implementations (1):** `QtRenderer`
 
