@@ -2229,6 +2229,40 @@ def test_api_without_tls_is_plain_http(
     assert "Serving on http://127.0.0.1:9080" in result.output
 
 
+def test_api_says_in_one_line_why_its_libraries_did_not_load(
+    cli_runner: CliRunner, cli_app, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#348: pydantic refused its pydantic-core with ``SystemError`` and
+    ``trcc serve`` died on a traceback, after its session had started.
+    MUTATION CHECK: catch only ``ImportError`` and the SystemError escapes."""
+    import importlib
+
+    from trcc.ui.api import main as api_main
+
+    del cli_app
+    served: dict = {}
+    monkeypatch.setattr(api_main, "serve", lambda **kw: served.update(kw))
+    real = importlib.import_module
+
+    def broken(name: str, package: str | None = None):
+        if name == "uvicorn":
+            raise SystemError("The installed pydantic-core version (2.50.2) "
+                              "is incompatible")
+        return real(name, package)
+
+    monkeypatch.setattr(importlib, "import_module", broken)
+
+    result = cli_runner.invoke(_app(), ["serve"])
+
+    assert result.exit_code == 1
+    assert ("The REST API cannot start: SystemError: The installed "
+            "pydantic-core version (2.50.2) is incompatible\n"
+            "Run `trcc doctor` -- its api-stack line says how to fix it."
+            ) in result.output
+    assert "Traceback" not in result.output
+    assert served == {}                      # nothing was started
+
+
 def test_api_refuses_a_certificate_without_its_key(
     cli_runner: CliRunner, cli_app, tmp_path,
 ) -> None:

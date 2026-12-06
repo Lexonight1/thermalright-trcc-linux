@@ -322,9 +322,31 @@ def api(
         "cli api: host=%s port=%s token_set=%s pair=%s",
         host, port, token is not None, pair,
     )
+    import importlib
     import secrets
 
-    from ..api.main import configure_auth, serve, set_pairing_code
+    try:
+        from ..api.main import configure_auth, serve, set_pairing_code
+
+        # The server itself, which ``ApiUI.run`` imports only once a session
+        # is up: a broken one must stop here, before any panel is touched.
+        importlib.import_module("uvicorn")
+    except Exception as e:
+        # ``Exception``, not ``ImportError``: pydantic refuses a pydantic-core
+        # of another version with ``SystemError`` (#348).  The traceback goes
+        # to the log file, where ``trcc report`` finds it; the terminal gets
+        # the cause and where the fix is.  INFO, because the terminal prints
+        # WARNING and up: ``log.exception`` put the traceback straight back
+        # on it (caught by the test, 2026-12-06).
+        log.info("cli api: the REST API's libraries did not load",
+                 exc_info=True)
+        typer.secho(
+            f"The REST API cannot start: {type(e).__name__}: {e}\n"
+            "Run `trcc doctor` -- its api-stack line says how to fix it.",
+            fg=typer.colors.YELLOW,
+            err=True,
+        )
+        raise typer.Exit(code=1) from e
 
     is_loopback = host in {"127.0.0.1", "localhost", "::1"}
     resolved_token: str | None = token

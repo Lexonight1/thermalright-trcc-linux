@@ -349,3 +349,117 @@ def test_a_module_that_is_really_absent_is_still_reported(
     result = health.check_usb_backend(LinuxOS(_FAMILIES[0]))
     assert (result.severity, result.message) == (
         "WARN", "pyusb not installed -- HID, bulk, LY and LED devices cannot be opened")
+
+
+# ── api-stack: the REST API's libraries (#348) ─────────────────────────────
+
+# pydantic's own words, from pydantic/version.py, as #348's box raised them.
+_PYDANTIC_348 = ("The installed pydantic-core version (2.50.2) is incompatible "
+                 "with the current pydantic version, which requires 2.50.5.")
+
+
+class _Install(FakePlatform):
+    """A platform that says how TRCC was installed."""
+
+    method = "pip"
+
+    def install_method(self) -> str:
+        return self.method
+
+
+def test_api_stack_is_ok_where_the_api_can_start(
+        fake_platform: FakePlatform) -> None:
+    """The real child, the real libraries: the suite's own install has them."""
+    result = health.check_api_stack(fake_platform)
+    assert result.severity == "OK", result.message
+    assert result.message.endswith(" importable")
+    assert all(name in result.message for name in health._API_STACK)
+
+
+def test_api_stack_names_what_a_real_child_could_not_import(
+        fake_platform: FakePlatform, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Through the real child Python, not a faked run.
+    MUTATION CHECK: let the probe swallow the error, or read stdout instead of
+    stderr, and the name is gone."""
+    monkeypatch.setattr(health, "_API_STACK", ("json", "no_such_module_348"))
+    result = health.check_api_stack(fake_platform)
+    assert (result.severity, result.message) == (
+        "WARN",
+        "the REST API's libraries did not load (no_such_module_348: "
+        "ModuleNotFoundError: No module named 'no_such_module_348') -- "
+        "`trcc api` and `trcc serve` cannot start; the windows and every "
+        "other command are unaffected")
+
+
+def test_api_stack_reports_pydantics_system_error(
+        fake_platform: FakePlatform, monkeypatch: pytest.MonkeyPatch) -> None:
+    """#348: pydantic raises ``SystemError``, which no ``except ImportError``
+    sees -- the doctor said 0 failures while the API could not start.
+    MUTATION CHECK: narrow the probe to ``except ImportError`` and the child
+    dies on a traceback whose last line is not this one."""
+    monkeypatch.setattr(health, "_API_STACK", ("json", "raises_348"))
+    probe = health._API_STACK_PROBE.replace(
+        "importlib.import_module(name)",
+        f"if name == 'raises_348': raise SystemError({_PYDANTIC_348!r})\n"
+        "        importlib.import_module(name)")
+    assert probe != health._API_STACK_PROBE     # the stand-in really went in
+    monkeypatch.setattr(health, "_API_STACK_PROBE", probe)
+    result = health.check_api_stack(fake_platform)
+    assert result.severity == "WARN"
+    assert f"(raises_348: SystemError: {_PYDANTIC_348})" in result.message
+
+
+def test_api_stack_says_so_when_the_child_cannot_run(
+        fake_platform: FakePlatform, monkeypatch: pytest.MonkeyPatch) -> None:
+    """No quiet pass: a check that could not run is a WARN, never an OK."""
+    def refuse(*_: object, **__: object) -> None:
+        raise OSError("no such interpreter")
+
+    monkeypatch.setattr(health.subprocess, "run", refuse)
+    result = health.check_api_stack(fake_platform)
+    assert result.severity == "WARN"
+    assert "(could not be checked: no such interpreter)" in result.message
+
+
+def test_a_frozen_app_is_asked_what_it_bundles_not_for_a_python(
+        tmp_home, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A frozen app's ``sys.executable`` is TRCC itself: ``-c`` would start a
+    second TRCC.  MUTATION CHECK: drop the frozen branch and ``run`` is called."""
+    import importlib.util
+
+    platform = _Install(tmp_home)
+    platform.method = "pyinstaller"
+    run = _FakeRun("")
+    monkeypatch.setattr(health.subprocess, "run", run)
+    assert health.check_api_stack(platform).message.endswith(" bundled")
+
+    real = importlib.util.find_spec
+    monkeypatch.setattr(importlib.util, "find_spec",
+                        lambda name: None if name == "fastapi" else real(name))
+    result = health.check_api_stack(platform)
+    assert result.severity == "WARN"
+    assert "(fastapi not bundled with this app)" in result.message
+    assert result.fix_hint == f"reinstall TRCC from {health.RELEASES_URL}"
+    assert run.calls == []
+
+
+@pytest.mark.parametrize(("method", "hint"), [
+    ("package", "these are this system's packages: update all of them together, "
+                "then remove any pip-installed copy that shadows them "
+                f"(`{sys.executable} -m pip list --user` lists yours)"),
+    ("pip", f"{sys.executable} -m pip install --upgrade pydantic fastapi uvicorn"),
+    ("pipx", f"{sys.executable} -m pip install --upgrade pydantic fastapi uvicorn"),
+])
+def test_api_stack_hint_fits_how_trcc_was_installed(
+        tmp_home, method: str, hint: str) -> None:
+    """A package install cannot pip its way out: #348's reporter did, and the
+    pip copy now shadows pacman's.  One line, as every hint."""
+    platform = _Install(tmp_home)
+    platform.method = method
+    assert health._api_stack_hint(platform) == hint
+    assert "\n" not in hint
+
+
+def test_api_stack_is_registered(fake_platform: FakePlatform) -> None:
+    names = [c.name for c in health.run_health_checks(fake_platform).checks]
+    assert names.count("api-stack") == 1

@@ -997,6 +997,102 @@ def check_power_events_linux(platform: Platform) -> HealthCheckResult:
                 f"-- TRCC hears suspend and resume")
 
 
+#: What ``trcc api`` / ``trcc serve`` import that nothing else in TRCC does:
+#: FastAPI, built on pydantic and served by uvicorn.
+_API_STACK = ("pydantic", "fastapi", "uvicorn")
+
+#: Run by a child Python: imports each name it is given and exits naming the
+#: first that raises.  ``Exception``, not ``ImportError``: pydantic refuses a
+#: pydantic-core of another version with ``SystemError`` (#348).
+_API_STACK_PROBE = """\
+import importlib, sys
+for name in sys.argv[1:]:
+    try:
+        importlib.import_module(name)
+    except Exception as e:
+        sys.exit(f"{name}: {type(e).__name__}: {e}")
+"""
+
+
+def _api_stack_import_error() -> str | None:
+    """What importing the REST API's libraries raises, or None when they import.
+
+    Asked of a child Python -- this one's, so the same libraries -- and never
+    imported here: the doctor runs inside the App, where the import would stay
+    for the App's life.  Measured 2026-12-06: 299 modules and +37 MB on a
+    process of 88 MB, for a server most users never start; the child takes
+    0.2 s and leaves nothing."""
+    try:
+        ran = subprocess.run(
+            [sys.executable, "-c", _API_STACK_PROBE, *_API_STACK],
+            capture_output=True, text=True, timeout=30,
+            stdin=subprocess.DEVNULL, creationflags=SUBPROCESS_NO_WINDOW)
+    except (OSError, subprocess.SubprocessError) as e:
+        log.warning("_api_stack_import_error: %s did not run: %s",
+                    sys.executable, e)
+        return f"could not be checked: {e}"
+    if ran.returncode == 0:
+        log.info("_api_stack_import_error: %s import", ", ".join(_API_STACK))
+        return None
+    lines = ran.stderr.strip().splitlines()
+    error = lines[-1] if lines else f"the check exited {ran.returncode}"
+    log.warning("_api_stack_import_error: %s", error)
+    return error
+
+
+def _api_stack_missing() -> str | None:
+    """The REST API's libraries a frozen app was built without, or None.
+
+    A frozen app has no Python to ask and one fixed set of libraries, so the
+    question there is whether each was bundled; ``find_spec`` imports nothing."""
+    import importlib.util
+
+    missing = [name for name in _API_STACK
+               if importlib.util.find_spec(name) is None]
+    log.info("_api_stack_missing: %s", missing or "none")
+    return f"{', '.join(missing)} not bundled with this app" if missing else None
+
+
+def _api_stack_hint(platform: Platform) -> str:
+    """How this install gets a working set again -- one line."""
+    method = platform.install_method()
+    if method == "pyinstaller":
+        hint = f"reinstall TRCC from {RELEASES_URL}"
+    elif method == "package":
+        hint = ("these are this system's packages: update all of them "
+                "together, then remove any pip-installed copy that shadows "
+                f"them (`{sys.executable} -m pip list --user` lists yours)")
+    else:
+        hint = (f"{sys.executable} -m pip install --upgrade "
+                f"{' '.join(_API_STACK)}")
+    log.info("_api_stack_hint: %s install -> %s", method, hint)
+    return hint
+
+
+def check_api_stack(platform: Platform) -> HealthCheckResult:
+    """The REST API's own libraries -- pydantic, FastAPI, uvicorn.
+
+    Nothing else in TRCC imports them, so a broken set shows only when
+    ``trcc api`` / ``trcc serve`` is started.  #348: Arch updated pydantic
+    without the pydantic-core it needs, the API died on a traceback, and the
+    doctor reported 0 failures."""
+    log.info("check_api_stack: called")
+    frozen = platform.install_method() == "pyinstaller"
+    error = _api_stack_missing() if frozen else _api_stack_import_error()
+    if error is not None:
+        return HealthCheckResult(
+            name="api-stack", severity="WARN",
+            message=f"the REST API's libraries did not load ({error}) -- "
+                    f"`trcc api` and `trcc serve` cannot start; the windows "
+                    f"and every other command are unaffected",
+            fix_hint=_api_stack_hint(platform))
+    found = ", ".join(_named(name, _distribution_version(name))
+                      for name in _API_STACK)
+    return HealthCheckResult(
+        name="api-stack", severity="OK",
+        message=f"{found} {'bundled' if frozen else 'importable'}")
+
+
 def check_screencast_sound() -> HealthCheckResult:
     """sounddevice + PortAudio draw the screencast's sound bars -- nothing
     else uses them.  PortAudio's version is asked without starting it
@@ -1084,6 +1180,7 @@ def run_health_checks(
         check_usb_backend(platform),
         check_hidapi_linux(platform),
         check_power_events_linux(platform),
+        check_api_stack(platform),
         check_screencast_sound(),
         check_audio_visuals(platform, modules),
         check_udev_rules_linux(),
