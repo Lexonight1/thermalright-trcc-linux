@@ -32,6 +32,18 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 frame_log = per_frame(__name__)
 
+#: A module element as it plays: its ref, x, y, width and height.
+Drawn = tuple[str, int, int, int, int]
+
+
+def _drawn(element: dict[str, Any]) -> Drawn:
+    """What *element* plays: its ref and rectangle -- a module draws at the
+    size it is started at, so a resize must start it again (#328)."""
+    drawn = (str(element["ref"]), int(element.get("x", 0)), int(element.get("y", 0)),
+             int(element.get("width", 0)), int(element.get("height", 0)))
+    log.debug("_drawn: %s", drawn)
+    return drawn
+
 
 class PanelDrawing(DrawingServices):
     """The App's answer to every module's panels and background ports, and to
@@ -43,9 +55,10 @@ class PanelDrawing(DrawingServices):
         #: Every background a module draws, by its theme ref prefix: the
         #: module, and how themes play, save and resume it.
         self._background_kinds: dict[str, tuple[str, BackgroundKind]] = {}
-        #: The ref each panel's module element (#328) plays now -- so a
-        #: layout that still names it does not restart it.
-        self._element_refs: dict[str, str] = {}
+        #: What each panel's module element (#328) plays now -- its ref and
+        #: rectangle -- so a layout that still places it the same does not
+        #: restart it, and a resize does: the module draws at its size.
+        self._element_drawn: dict[str, Drawn] = {}
 
     def panel_keys(self) -> tuple[str, ...]:
         """The attached devices a background can be drawn on."""
@@ -119,7 +132,7 @@ class PanelDrawing(DrawingServices):
         if self._placed(key, module) is not None:
             log.info("end_source: %s's module element (%s)", key, module)
             self._app.media.close_element(key)
-            self._element_refs.pop(key, None)
+            self._element_drawn.pop(key, None)
             self._end_picture_driver(key)
             return
         if self._box(key, module) is not None:
@@ -202,36 +215,38 @@ class PanelDrawing(DrawingServices):
         if module is not None and (owner is None or owner[0] != module):
             log.debug("sync_element: %s has no element of %s", key, module)
             return
-        if ref is not None and ref == self._element_refs.get(key) \
+        drawn = _drawn(element) if element is not None else None
+        if drawn is not None and drawn == self._element_drawn.get(key) \
                 and self._app.media.element(key) is not None:
-            log.debug("sync_element: %s already draws %s", key, ref)
+            log.debug("sync_element: %s already draws %s", key, drawn)
             return
-        if self._app.media.element(key) is not None or key in self._element_refs:
-            self._end_element(key, back=ref is None)
-        if ref is None:
+        if self._app.media.element(key) is not None or key in self._element_drawn:
+            self._end_element(key, back=drawn is None)
+        if drawn is None:
             log.debug("sync_element: %s has no module element", key)
             return
-        self._play_element(key, ref, owner)
+        self._play_element(key, drawn, owner)
 
     def _end_element(self, key: str, *, back: bool) -> None:
         """Close panel *key*'s module element -- and, *back*, let the box
         and the background it held aside draw again."""
         log.info("_end_element: %s ends %s (back=%s)", key,
-                 self._element_refs.get(key), back)
+                 self._element_drawn.get(key), back)
         self._app.media.close_element(key)
-        self._element_refs.pop(key, None)
+        self._element_drawn.pop(key, None)
         self._end_picture_driver(key)
         if back:
             self.resume_background(key)
             self.resume_box(key)
 
-    def _play_element(self, key: str, ref: str,
+    def _play_element(self, key: str, drawn: Drawn,
                       owner: tuple[str, BackgroundKind] | None) -> None:
-        """Play *ref* in panel *key*'s module element through its module's
-        kind -- the module's own box or background on this panel stepping
-        aside first -- or say why it waits."""
+        """Play *drawn*'s ref in panel *key*'s module element through its
+        module's kind -- the module's own box or background on this panel
+        stepping aside first -- or say why it waits."""
         from ..core.models import PanelSource
         from .source_driver import task_key
+        ref = drawn[0]
         payload = self._app.themes.background_config(ref)
         if owner is None or payload is None:
             log.info("_play_element: %s's element %s waits (module %s, settings %s)",
@@ -245,7 +260,7 @@ class PanelDrawing(DrawingServices):
         if (inset := self._app.settings.for_device(key).inset) is not None \
                 and inset.module == drawer:
             self._app.media.close_inset(key)
-        self._element_refs[key] = ref
+        self._element_drawn[key] = drawn
         played = kind.play(key, payload)
         log.info("_play_element: %s plays %s (%s): ok=%s %s", key, ref, drawer,
                  played.ok, played.message)

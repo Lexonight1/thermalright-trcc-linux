@@ -633,7 +633,7 @@ Toggle the metric overlay layer for a device.
 
 ### `PlaceModule`
 
-Put *module*'s picture in panel *key*'s layout (#328): a module element at *x*, *y*, *width* x *height* -- a third of the panel when the size is left 0.  What it draws is what the module draws on this panel now (its kind's ``snapshot``), saved so the theme carries it: a ref no one has to type.  The element then draws it, live, and a theme saved from here keeps it.
+Put *module*'s picture in panel *key*'s layout (#328): a module element at *x*, *y*, *width* x *height* -- the rest of the panel from *x*, *y* when the size is left 0, so it shows where it can be seen and shrunk; a third was a sliver on a 462x1920 Trofeo (#328).  What it draws is what the module draws on this panel now (its kind's ``snapshot``), saved so the theme carries it: a ref no one has to type.  The element then draws it, live, and a theme saved from here keeps it.
 
 *Command* → `OverlayElementResult`
 

@@ -849,8 +849,8 @@ trcc display place-module [OPTIONS] KEY [MODULE]
 |---|---|
 | `--x` `X` | Left edge |
 | `--y` `Y` | Top edge |
-| `--width` `WIDTH` | Width (0: a third of the panel) |
-| `--height` `HEIGHT` | Height (0: a third of the panel) |
+| `--width` `WIDTH` | Width (0: the rest of the panel from x, y) |
+| `--height` `HEIGHT` | Height (0: the rest of the panel from x, y) |
 
 ### `trcc display play`
 

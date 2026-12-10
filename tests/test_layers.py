@@ -769,10 +769,11 @@ def test_place_module_puts_what_the_module_draws_now_in_the_layout(
         tmp_path: Path) -> None:
     """``PlaceModule`` with no module named takes the one drawing on the
     panel, saves what it draws as the element's ref -- nobody types one --
-    at a third of the panel by default, and the element plays it while the
+    over the rest of the 320x320 panel from its x, y by default (#328: a
+    third was a sliver on a 462x1920 Trofeo), and the element plays it while the
     module's box steps aside.  Nothing drawing, or a second element, is
     refused.  MUTATION CHECK: drop the ``chosen_module``/``inset`` fallback,
-    or the one-per-layout refusal."""
+    the one-per-layout refusal, or the ``- x`` / ``- y`` of the default size."""
     from trcc.core.commands import LoadTheme, PlaceModule, ResolveOverlay
     from trcc.core.models import InsetChoice
 
@@ -788,13 +789,35 @@ def test_place_module_puts_what_the_module_draws_now_in_the_layout(
     assert placed.ok, placed.message
     element = placed.element
     assert element is not None and element.type == "module"
-    assert (element.x, element.y, element.width, element.height) == (10, 20, 106, 106)
+    assert (element.x, element.y, element.width, element.height) == (10, 20, 320 - 10, 320 - 20)
     assert app.themes.background_config(element.ref) == {"rgb": [0, 0, 255]}
-    assert kind.played[-1] == (key, {"rgb": [0, 0, 255]}, (106, 106))
+    assert kind.played[-1] == (key, {"rgb": [0, 0, 255]}, (310, 300))
     assert app.media.element(key) is not None and app.media.inset(key) is None
     second = app.dispatch(PlaceModule(key=key, module="viz"))
     assert not second.ok and "already has a module picture" in second.message
     assert [e.type for e in app.dispatch(ResolveOverlay(key=key)).elements] == ["module"]
+
+
+def test_resizing_the_module_element_draws_the_module_at_its_new_size(
+        tmp_path: Path) -> None:
+    """A module draws at the size it is started at, so a resized element
+    starts it again at the new one -- before, the layout still named the
+    same ref and the old picture was stretched (#328: a 154x640 LED Bars
+    blown up to 462x1920).  An edit of another element leaves it playing.
+    MUTATION CHECK: compare only the ref in ``sync_element``."""
+    from trcc.core.commands import AddOverlayElement, LoadTheme, UpdateOverlayElement
+
+    app, _, kind, ref = _placing_module(tmp_path)
+    key = "0402:3922"
+    assert app.dispatch(LoadTheme(key=key, path=_theme_with(
+        tmp_path / "themes", "Placed", [_module_element(ref)]))).ok
+    assert kind.played[-1] == (key, {"rgb": [0, 255, 0]}, (100, 80))
+    assert app.dispatch(UpdateOverlayElement(key=key, element_id="m1", x=0, y=0,
+                                             width=300, height=200)).ok
+    assert kind.played[-1] == (key, {"rgb": [0, 255, 0]}, (300, 200))
+    plays = len(kind.played)
+    assert app.dispatch(AddOverlayElement(key=key, type="text", text="hi")).ok
+    assert len(kind.played) == plays
 
 
 def test_editing_another_element_keeps_the_module_element(tmp_path: Path) -> None:

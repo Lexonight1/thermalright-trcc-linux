@@ -404,8 +404,9 @@ class AddOverlayElement(Command[OverlayElementResult]):
 @dataclass(frozen=True, slots=True)
 class PlaceModule(Command[OverlayElementResult]):
     """Put *module*'s picture in panel *key*'s layout (#328): a module
-    element at *x*, *y*, *width* x *height* -- a third of the panel when the
-    size is left 0.  What it draws is what the module draws on this panel
+    element at *x*, *y*, *width* x *height* -- the rest of the panel from
+    *x*, *y* when the size is left 0, so it shows where it can be seen and
+    shrunk; a third was a sliver on a 462x1920 Trofeo (#328).  What it draws is what the module draws on this panel
     now (its kind's ``snapshot``), saved so the theme carries it: a ref no
     one has to type.  The element then draws it, live, and a theme saved
     from here keeps it.
@@ -454,8 +455,8 @@ class PlaceModule(Command[OverlayElementResult]):
             log.info("PlaceModule: %s draws %s as %s", self.key, payload, ref)
             return app.dispatch(AddOverlayElement(
                 key=self.key, type="module", x=self.x, y=self.y, ref=ref,
-                width=self.width or canvas[0] // 3,
-                height=self.height or canvas[1] // 3))
+                width=self.width or max(1, canvas[0] - self.x),
+                height=self.height or max(1, canvas[1] - self.y)))
         log.warning("PlaceModule: %s refused -- %s", self.key, why)
         return OverlayElementResult(ok=False, key=self.key, element=None, message=why)
 

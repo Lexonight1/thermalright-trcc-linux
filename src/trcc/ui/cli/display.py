@@ -842,8 +842,8 @@ def place_module(
                  "drawing on the panel now)"),
     x: int = typer.Option(0, "--x", help="Left edge"),
     y: int = typer.Option(0, "--y", help="Top edge"),
-    width: int = typer.Option(0, "--width", help="Width (0: a third of the panel)"),
-    height: int = typer.Option(0, "--height", help="Height (0: a third of the panel)"),
+    width: int = typer.Option(0, "--width", help="Width (0: the rest of the panel from x, y)"),
+    height: int = typer.Option(0, "--height", help="Height (0: the rest of the panel from x, y)"),
 ) -> None:
     """Put what a module draws on the panel now in a rectangle of its layout."""
     log.info("cli display place-module: key=%s module=%s at %s,%s %sx%s",
