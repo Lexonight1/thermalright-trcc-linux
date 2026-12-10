@@ -341,16 +341,24 @@ def _theme_background_returns(app: App, key: str) -> None:
     background shows again -- its video plays, or its picture is drawn.  (A
     cast goes ON TOP of the chosen background, so its off is the startup
     restore, ``RestoreDeviceState``, instead.)"""
+    log.info("_theme_background_returns: %s", key)
+    _theme_video_plays(app, key)
+    app.drawing.resume_box(key)                            # the box over it, if one waited
+    app.drawing.sync_element(key)                          # and the theme's module element
+    _publish_background(app, key)
+
+
+def _theme_video_plays(app: App, key: str) -> None:
+    """Panel *key*'s theme plays its own video again, choosing nothing -- a
+    still theme has none to play.  Also where a module's background steps
+    aside for its picture in the theme (#328): the theme shows around it."""
     theme = app.active_themes.get(key)
     video = app.themes.video_path(theme) if theme is not None else None
-    log.info("_theme_background_returns: %s theme=%s video=%s", key,
+    log.info("_theme_video_plays: %s theme=%s video=%s", key,
              theme.name if theme is not None else None,
              video.name if video is not None else None)
     if video is not None:
         PlayVideo(key=key, path=video).play(app)   # the theme's own: no choice
-    app.drawing.resume_box(key)                            # the box over it, if one waited
-    app.drawing.sync_element(key)                          # and the theme's module element
-    _publish_background(app, key)
 
 
 @dataclass(frozen=True, slots=True)

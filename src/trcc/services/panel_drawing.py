@@ -243,7 +243,9 @@ class PanelDrawing(DrawingServices):
                       owner: tuple[str, BackgroundKind] | None) -> None:
         """Play *drawn*'s ref in panel *key*'s module element through its
         module's kind -- the module's own box or background on this panel
-        stepping aside first -- or say why it waits."""
+        stepping aside first, the theme's own video playing around it -- or
+        say why it waits."""
+        from ..core.commands.video import _theme_video_plays
         from ..core.models import PanelSource
         from .source_driver import task_key
         ref = drawn[0]
@@ -257,6 +259,10 @@ class PanelDrawing(DrawingServices):
         if self.panel_source(key) == drawer:
             self._app.media.close_live(key, PanelSource.MODULE)
             self._app.senders.remove_task(task_key(key, PanelSource.MODULE))
+            if self._app.media.playback(key) is None:   # its StopVideo unloaded it
+                _theme_video_plays(self._app, key)
+            else:
+                log.debug("_play_element: %s's theme video already plays", key)
         if (inset := self._app.settings.for_device(key).inset) is not None \
                 and inset.module == drawer:
             self._app.media.close_inset(key)

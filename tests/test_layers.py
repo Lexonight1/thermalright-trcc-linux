@@ -820,6 +820,61 @@ def test_resizing_the_module_element_draws_the_module_at_its_new_size(
     assert len(kind.played) == plays
 
 
+def test_a_module_picture_over_a_video_theme_shows_the_video_around_it(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The module's background stepping aside for its picture brings the
+    theme's own video back around it, its choice kept -- before, its
+    ``StopVideo`` had unloaded the video and nothing played it again, so the
+    panel was black outside the box (#328).  A theme TRCC shows by itself
+    already plays its video: it is not decoded twice.  MUTATION CHECK: drop
+    ``_theme_video_plays`` from ``_play_element``, or its ``playback`` guard."""
+    from trcc.core.commands import LoadTheme, PlaceModule
+    from trcc.services.media import MediaService, Playback
+
+    from .test_video_playback import _encoded_frame
+
+    decoded: list[str] = []
+
+    def load_video(self: MediaService, device_key: str, path: Path,
+                   size: Any = None, **_: Any) -> Playback:
+        decoded.append(Path(path).name)
+        playback = Playback(frames=[_encoded_frame(0xFFFF00FF, 320, 320)] * 2, fps=15)
+        self._playbacks[device_key] = playback
+        return playback
+
+    monkeypatch.setattr(MediaService, "load_video", load_video)
+    app, host, _, ref = _placing_module(tmp_path)
+    key = "0402:3922"
+
+    def pixels() -> tuple[tuple[int, ...], tuple[int, ...]]:
+        device = app.devices[key]
+        app.display.build_frame(info=device.info, theme=app.active_themes[key],
+                                sensors={}, profile=device.profile)
+        img = app.display.rendered_surface(key)
+        return img.pixelColor(250, 250).getRgb()[:3], img.pixelColor(50, 50).getRgb()[:3]
+
+    themes = tmp_path / "themes"
+    plain = _theme_with(themes, "VideoPlain", [])
+    (plain / "Theme.mp4").write_bytes(b"decoded by the faked load_video")
+    assert app.dispatch(LoadTheme(key=key, path=plain)).ok
+    host.background.show(key, cast(Any, _Solid((255, 0, 0))), 30)
+    assert app.media.playback(key) is None                  # the module took the panel
+    decoded.clear()
+    assert app.dispatch(PlaceModule(key=key, x=10, y=10, width=100, height=80)).ok
+    assert decoded == ["Theme.mp4"] and app.media.live_kind(key) is None
+    assert pixels() == ((255, 0, 254), (0, 0, 255))          # the video, the module
+    assert app.drawing.panel_source(key) == "viz"
+
+    placed = _theme_with(themes, "VideoPlaced", [_module_element(ref)])
+    (placed / "Theme.mp4").write_bytes(b"decoded by the faked load_video")
+    assert app.dispatch(LoadTheme(key=key, path=plain)).ok
+    host.background.show(key, cast(Any, _Solid((255, 0, 0))), 30)
+    decoded.clear()
+    assert app.dispatch(LoadTheme(key=key, path=placed, picked=False)).ok
+    assert decoded == ["Theme.mp4"] and app.media.element(key) is not None
+    assert pixels()[0] == (255, 0, 254)
+
+
 def test_editing_another_element_keeps_the_module_element(tmp_path: Path) -> None:
     """Sifrik's point 4 (#328): an edit must never drop it.  Every UI edits
     one element by id; the gui's cell round-trip and the whole-layout PUT
