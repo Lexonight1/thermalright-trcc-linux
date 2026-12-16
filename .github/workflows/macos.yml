@@ -220,6 +220,18 @@ jobs:
           for bin in 7z/7zz ffmpeg ffprobe; do
             cp "$TOOLS/$bin" dist/TRCC.app/Contents/MacOS/
           done
+          # Only OUR libturbojpeg ships.  PyInstaller also bundles what
+          # find_library("turbojpeg") answers on the build machine: on Intel,
+          # the runner image's Homebrew 3.2.0 (measured 2026-12-16; in 9.12.7
+          # too).  Never loaded -- ours sorts first -- but a file from Homebrew
+          # all the same.  Removed with its Resources/ link; checked below.
+          ours="$(basename "$TURBOJPEG_DYLIB")"
+          for f in dist/TRCC.app/Contents/{Frameworks,Resources}/libturbojpeg*; do
+            [ -e "$f" ] || [ -L "$f" ] || continue
+            [ "$(basename "$f")" = "$ours" ] && continue
+            echo "removing a stray libturbojpeg: $f"
+            rm -f "$f"
+          done
           # NOTE: no CLI symlink — macOS APFS is case-insensitive,
           # ln -sf TRCC .../trcc would DELETE the TRCC executable
 
@@ -272,10 +284,14 @@ jobs:
           else
             missing+=("libusb")
           fi
-          if find -L dist/TRCC.app/Contents/Frameworks -maxdepth 1 -name "libturbojpeg*" -type f 2>/dev/null | grep -q .; then
-            echo "  libturbojpeg: OK"
+          # Exactly one: the loader takes the first match, so a second copy
+          # could be the one loaded without anyone noticing.
+          turbo="$(find dist/TRCC.app/Contents/Frameworks -maxdepth 1 -name 'libturbojpeg*' -type f)"
+          if [ "$(printf '%s' "$turbo" | grep -c .)" = 1 ]; then
+            echo "  libturbojpeg: OK ($(basename "$turbo"))"
           else
-            missing+=("libturbojpeg")
+            echo "  libturbojpeg: want exactly one, found: ${turbo:-none}"
+            missing+=("exactly one libturbojpeg")
           fi
           echo ""
           if [ ${#missing[@]} -gt 0 ]; then
@@ -419,6 +435,14 @@ jobs:
           echo "$out" | grep -qF 'trcc-pipes' \
             || fail "the installed Visualizer listed no TRCC Pipes"
           echo "PASSED — the frozen app runs the Visualizer installed from the user folder"
+
+      - name: Measure the app's signature seal (a measurement, NOT a gate)
+        # Files are added after PyInstaller seals the app (7zz, ffmpeg,
+        # ffprobe), so the seal has not covered them in any release
+        # (read from CodeResources 2026-12-16).  This prints what macOS
+        # itself says, so re-sealing can be planned from a measurement.
+        continue-on-error: true
+        run: codesign --verify --deep --strict --verbose=2 dist/TRCC.app
 
       - name: Create DMG
         run: |
