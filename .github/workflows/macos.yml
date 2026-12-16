@@ -136,12 +136,14 @@ jobs:
 
       - name: Bundle dependencies
         run: |
-          # Bundle 7-Zip for theme extraction.  `7zz` from Homebrew's
-          # sevenzip is one real binary; p7zip's `7z` is a shell WRAPPER that
-          # execs Homebrew's own copy, so bundled it pointed at a path no
-          # user without Homebrew has (#219).  The toolchain tries 7z, 7zz,
-          # 7za, 7zr, and the app puts this folder first on PATH when frozen.
-          cp "$(which 7zz)" dist/TRCC.app/Contents/MacOS/7zz
+          # Bundle 7-Zip for theme extraction: the real `7zz` binary, from
+          # sevenzip's libexec.  Homebrew's `bin/7zz` is a shell WRAPPER that
+          # execs that copy (`write_exec_script`, sevenzip 26.06; 9.12.8's
+          # build bundled the wrapper and the architecture check caught it),
+          # as p7zip's `7z` was in #219 -- bundled, a wrapper points at a path
+          # no user without Homebrew has.  The toolchain tries 7z, 7zz, 7za,
+          # 7zr, and the app puts this folder first on PATH when frozen.
+          cp "$(brew --prefix sevenzip)/libexec/7zz" dist/TRCC.app/Contents/MacOS/7zz
           # Bundle ffmpeg for video playback (LGPL, like C# app).  Homebrew's
           # ffmpeg is dynamic -- ~20 dylibs under /opt/homebrew -- so copy
           # those in beside it and point it at them (#219).  Rewriting a
