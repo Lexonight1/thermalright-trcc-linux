@@ -319,7 +319,7 @@ jobs:
       - name: Extract version
         id: version
         run: |
-          $ver = "${{ github.ref_name }}" -replace '^v', ''
+          $ver = "${{ github.ref_name }}" -replace '^v', '' -replace '/', '-'   # a branch run: no folder in the file name
           echo "VERSION=$ver" >> $env:GITHUB_OUTPUT
 
       - name: Create Inno Setup installer
