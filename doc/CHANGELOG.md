@@ -1,5 +1,31 @@
 # Changelog
 
+## v9.12.8
+
+### Added
+
+- **LED Bars, a new audio visual** -- Sifrik's LED equaliser (#328): stacked
+  cells lit from the bottom, with a dimmer peak cap that hangs where the band
+  reached. Sliders for bars, cell height, spacing, unlit cells, tint and
+  colour. Its frame is transparent: placed in a theme with Module Picture, the
+  bars light up over the theme's own artwork.
+
+### Fixed
+
+- **The tray says "TRCC Linux", not `__main__.py`** (#349). KDE, and other
+  desktops whose tray reads the app's name, showed the script's file name.
+- **Module Picture fills the panel.** Placed from the gui with no size, a
+  module's picture took a third of the panel -- a small strip on a tall
+  panel. It now takes the rest of the panel from where it is placed, and a
+  resize redraws it at the new size instead of stretching the old one.
+- **A module picture over a video theme keeps the video around it.** The
+  panel went black outside the picture.
+- **`trcc doctor` says when the REST API's libraries cannot load** (#348).
+  When pydantic and pydantic-core did not match, `trcc serve` died on a
+  traceback while the doctor reported nothing wrong. The doctor has a new
+  `api-stack` check, and `trcc serve` / `trcc api` now print the cause and
+  "Run `trcc doctor`" instead of a traceback.
+
 ## v9.12.7
 
 ### Fixed
