@@ -17,10 +17,10 @@ jobs:
     # above that day's slow-mirror outlier.  Without one a hang holds the
     # runner for GitHub's 6-hour default.
     timeout-minutes: 30
-    # One DMG per architecture (#219).  Not universal2: the app bundles
-    # Homebrew's 7z, ffmpeg and libusb, and Homebrew ships each only for the
-    # host architecture -- a universal2 PyInstaller app would still carry
-    # arm64-only tools.  macos-15-intel is the LAST x86_64 image GitHub
+    # One DMG per architecture (#219).  Not universal2: 7zz, ffmpeg and
+    # ffprobe come as one build per architecture and libusb from the runner's
+    # Homebrew -- a universal2 PyInstaller app would still carry one
+    # architecture's tools.  macos-15-intel is the LAST x86_64 image GitHub
     # offers; it is retired in August 2027, and the Intel leg with it.
     strategy:
       fail-fast: false
@@ -46,13 +46,86 @@ jobs:
           cache: 'pip'
 
       - name: Install system dependencies
+        # Homebrew only for create-dmg (a shell script) and libusb.  The tools
+        # the app SHIPS come from their makers (next step): Homebrew moved
+        # Intel macOS to Tier 3 in September 2026 -- no new bottles -- and
+        # 9.12.8's Intel leg spent its whole 30 minutes compiling ffmpeg's
+        # dependencies.  libusb is on the runner image; installing it only
+        # when missing keeps an upgrade from compiling it on Intel.
         run: |
-          brew install libusb create-dmg sevenzip ffmpeg dylibbundler openssl@3 jpeg-turbo
+          brew install create-dmg
+          brew list libusb > /dev/null 2>&1 || brew install libusb
+
+      - name: Fetch the bundled tools from their makers
+        # Each pinned by URL and SHA-256, so a file that changes fails here.
+        # Measured 2026-12-16 on these very files: the architecture asked
+        # for, oldest macOS 12.0 or older, system libraries only, and every
+        # arm64 binary signed -- copied as they are, so the signatures hold.
+        # 7-Zip 26.06 (7-zip.org), static ffmpeg + ffprobe 9.1 by Martin
+        # Riedl (ffmpeg.martin-riedl.de), libjpeg-turbo 3.2.1 (universal).
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/tools"; mkdir -p "$tools"; cd "$tools"
+          fetch() { curl -fsSL -o "$2" "$1"; echo "$3  $2" | shasum -a 256 -c -; }
+          riedl=https://ffmpeg.martin-riedl.de/download/macos
+          case "${{ matrix.arch }}" in
+            arm64)
+              fetch https://github.com/ip7z/7zip/releases/download/26.06/7z2606-mac.tar.xz 7z.tar.xz \
+                b6f17920b4240940461dac8ef4009891881ac44d2a5ead625ede2ec8472185dd
+              fetch "$riedl/arm64/1795207104_9.1/ffmpeg.zip" ffmpeg.zip \
+                1f66e9a690a7f1c9e60b012379f8869c11818d1797f45b21dbb2f2564ba61ae1
+              fetch "$riedl/arm64/1795207104_9.1/ffprobe.zip" ffprobe.zip \
+                6ef2df5f575042923a28537ab37adf936f28bf3e7b85de23a1447ed447ec1dbd ;;
+            x86_64)
+              fetch https://github.com/ip7z/7zip/releases/download/26.06/7z2606-mac-x64.tar.xz 7z.tar.xz \
+                3af68b124052da7fc2a246c96b0bea6a68bfee389baa788f4cead1a133445586
+              fetch "$riedl/amd64/1795212433_9.1/ffmpeg.zip" ffmpeg.zip \
+                35b3d82cccc2c1d644d49d15f5e57eb913a08ef68f798042c90eecec62c51f1e
+              fetch "$riedl/amd64/1795212433_9.1/ffprobe.zip" ffprobe.zip \
+                41ca7b7cba7992e33f1da3f1bf54db8ec103a4d387b1bfac3162062e8b1074ad ;;
+          esac
+          fetch https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.2.1/libjpeg-turbo-3.2.1.dmg ljt.dmg \
+            10cf9233f771089166da8f0d6cd014294ebae93e1212ef033fbc548dc622ce74
+          mkdir 7z && tar -xJf 7z.tar.xz -C 7z
+          unzip -oq ffmpeg.zip && unzip -oq ffprobe.zip
+          mkdir ljt-mnt
+          hdiutil attach -nobrowse -readonly -mountpoint ljt-mnt ljt.dmg
+          pkg="$(find ljt-mnt -maxdepth 2 -name '*.pkg' | head -1)"
+          pkgutil --expand-full "$pkg" ljt
+          hdiutil detach ljt-mnt
+          dylib="$(find ljt -name 'libturbojpeg.0.*.dylib' -type f | head -1)"
+          licence="$(find ljt -path '*libjpeg-turbo/LICENSE.md' -type f | head -1)"
+          for f in 7z/7zz 7z/License.txt ffmpeg ffprobe "$dylib" "$licence"; do
+            [ -n "$f" ] && [ -f "$f" ] || { echo "::error::fetched tools: missing ${f:-a libjpeg-turbo file}"; exit 1; }
+          done
+          echo "TOOLS=$tools" >> "$GITHUB_ENV"
+          echo "TURBOJPEG_DYLIB=$tools/$dylib" >> "$GITHUB_ENV"
+          echo "TURBOJPEG_LICENCE=$tools/$licence" >> "$GITHUB_ENV"
+
+      - name: Build OpenSSL for cryptography (Intel)
+        # cryptography ships no Intel Mac wheel since 49.0.0, so pip builds it
+        # here.  OpenSSL is built once from openssl.org's release (3.5 LTS),
+        # static and without its tests; OPENSSL_STATIC=1 below links it in.
+        if: matrix.arch == 'x86_64'
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o openssl.tar.gz \
+            https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
+          echo "809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03  openssl.tar.gz" | shasum -a 256 -c -
+          tar -xzf openssl.tar.gz
+          cd openssl-3.5.10
+          start=$SECONDS
+          ./Configure darwin64-x86_64-cc no-shared no-tests --prefix="$RUNNER_TEMP/openssl" --libdir=lib > /dev/null
+          make -j"$(sysctl -n hw.ncpu)" > /dev/null
+          make install_sw > /dev/null
+          echo "OpenSSL 3.5.10 built in $((SECONDS - start)) s"
+          echo "OPENSSL_DIR=$RUNNER_TEMP/openssl" >> "$GITHUB_ENV"
 
       - name: Install Python dependencies
         # cryptography ships no Intel Mac wheel since 49.0.0, so on x86_64 pip
-        # builds it from source -- linked against Homebrew's libssl.3.dylib by
-        # default, which PyInstaller then bundles beside Python's own older
+        # builds it from source, against the OpenSSL built above (OPENSSL_DIR).
+        # Linked dynamically, its libssl.3.dylib was bundled beside Python's own older
         # libssl.3.dylib under the same name: the app died at startup on
         # "Symbol not found: _SSL_get0_group_name".  OPENSSL_STATIC=1 links
         # OpenSSL into the extension, as cryptography's own wheels are built
@@ -101,8 +174,9 @@ jobs:
             --add-data "src/trcc/assets:trcc/assets" \
             --add-data "src/trcc/ui/gui/assets:trcc/ui/gui/assets" \
             --add-data "src/trcc/modules/rgb:trcc/modules/rgb" \
-            --add-binary "$(brew --prefix jpeg-turbo)/lib/libturbojpeg.0.dylib:." \
-            --add-data "$(brew --prefix jpeg-turbo)/LICENSE.md:licenses/libjpeg-turbo" \
+            --add-binary "$TURBOJPEG_DYLIB:." \
+            --add-data "$TURBOJPEG_LICENCE:licenses/libjpeg-turbo" \
+            --add-data "$TOOLS/7z/License.txt:licenses/7-zip" \
             --exclude-module trcc.modules.visualizer \
             --hidden-import PySide6.QtSvg \
             --hidden-import pynvml \
@@ -136,25 +210,15 @@ jobs:
 
       - name: Bundle dependencies
         run: |
-          # Bundle 7-Zip for theme extraction: the real `7zz` binary, from
-          # sevenzip's libexec.  Homebrew's `bin/7zz` is a shell WRAPPER that
-          # execs that copy (`write_exec_script`, sevenzip 26.06; 9.12.8's
-          # build bundled the wrapper and the architecture check caught it),
-          # as p7zip's `7z` was in #219 -- bundled, a wrapper points at a path
-          # no user without Homebrew has.  The toolchain tries 7z, 7zz, 7za,
-          # 7zr, and the app puts this folder first on PATH when frozen.
-          cp "$(brew --prefix sevenzip)/libexec/7zz" dist/TRCC.app/Contents/MacOS/7zz
-          # Bundle ffmpeg for video playback (LGPL, like C# app).  Homebrew's
-          # ffmpeg is dynamic -- ~20 dylibs under /opt/homebrew -- so copy
-          # those in beside it and point it at them (#219).  Rewriting a
-          # load path breaks the signature, and Apple Silicon refuses to run
-          # an invalid one, so everything touched is ad-hoc re-signed.
-          cp "$(which ffmpeg)" dist/TRCC.app/Contents/MacOS/ffmpeg
-          dylibbundler -od -b -x dist/TRCC.app/Contents/MacOS/ffmpeg \
-            -d dist/TRCC.app/Contents/Frameworks/ffmpeg/ \
-            -p @executable_path/../Frameworks/ffmpeg/
-          codesign --force -s - dist/TRCC.app/Contents/Frameworks/ffmpeg/*.dylib \
-            dist/TRCC.app/Contents/MacOS/ffmpeg
+          # The fetched tools, copied as they are: static, linking only the
+          # system, and signed by their makers, so nothing is rewritten or
+          # re-signed.  The app puts this folder first on PATH when frozen
+          # (the toolchain tries 7z, 7zz, 7za, 7zr).  ffprobe reads a video's
+          # size and length; without it a video file loaded as a theme was
+          # refused as "will not play" (since 9.12.3).
+          for bin in 7z/7zz ffmpeg ffprobe; do
+            cp "$TOOLS/$bin" dist/TRCC.app/Contents/MacOS/
+          done
           # NOTE: no CLI symlink — macOS APFS is case-insensitive,
           # ln -sf TRCC .../trcc would DELETE the TRCC executable
 
@@ -172,8 +236,7 @@ jobs:
           echo "Python: $(python3 --version)"
           echo "PyInstaller: $(python3 -c 'import PyInstaller; print(PyInstaller.__version__)')"
           echo "PySide6: $(python3 -c 'import PySide6; print(PySide6.__version__)')"
-          echo "7zz: $(which 7zz || echo 'not found')"
-          echo "ffmpeg: $(which ffmpeg || echo 'not found')"
+          echo "Bundled tools: $(ls "$TOOLS")"
           echo "libusb: $(brew --prefix libusb)/lib/libusb-1.0.dylib"
 
       - name: Verify bundled dependencies
@@ -199,8 +262,9 @@ jobs:
             find -L dist/TRCC.app -type f -perm +111 2>/dev/null | head -20
             missing+=("TRCC")
           fi
-          [ -f "dist/TRCC.app/Contents/MacOS/7zz" ] && echo "  7zz: OK" || missing+=("7zz")
-          [ -f "dist/TRCC.app/Contents/MacOS/ffmpeg" ] && echo "  ffmpeg: OK" || missing+=("ffmpeg")
+          for tool in 7zz ffmpeg ffprobe; do
+            if [ -f "dist/TRCC.app/Contents/MacOS/$tool" ]; then echo "  $tool: OK"; else missing+=("$tool"); fi
+          done
           # libusb could be in Frameworks (PyInstaller) or copied there by us
           if find -L dist/TRCC.app/Contents/Frameworks -name "libusb*" -type f 2>/dev/null | grep -q .; then
             echo "  libusb: OK"
@@ -223,7 +287,7 @@ jobs:
         run: |
           # The #219 DMG was arm64-only and nothing noticed until an Intel user
           # could not launch it.  Every leg must produce ITS architecture.
-          for bin in TRCC 7zz ffmpeg; do
+          for bin in TRCC 7zz ffmpeg ffprobe; do
             info="$(file "dist/TRCC.app/Contents/MacOS/$bin")"
             echo "$info"
             case "$info" in
@@ -240,14 +304,12 @@ jobs:
 
       - name: Verify bundled tools run without Homebrew
         run: |
-          # A tool copied out of Homebrew still loads its libraries FROM
-          # Homebrew.  Bundled, it must link only the system -- or it cannot
-          # start on the Mac of anyone who has not installed the same formula.
-          # The libraries bundled for ffmpeg are checked too: one of them
-          # reaching back into Homebrew fails the same way, one load later.
+          set -euo pipefail
+          # A bundled tool must link only the system -- or it cannot start on
+          # the Mac of anyone without the same libraries.  The tools come from
+          # their makers, not Homebrew; this proves no build ever reaches back.
           fail=0
-          for bin in dist/TRCC.app/Contents/MacOS/7zz dist/TRCC.app/Contents/MacOS/ffmpeg \
-                     dist/TRCC.app/Contents/Frameworks/ffmpeg/*.dylib \
+          for bin in dist/TRCC.app/Contents/MacOS/{7zz,ffmpeg,ffprobe} \
                      dist/TRCC.app/Contents/Frameworks/libturbojpeg*.dylib; do
             deps="$(otool -L "$bin" | tail -n +2)"
             echo "== $bin"; echo "$deps"
@@ -257,11 +319,16 @@ jobs:
             fi
           done
           [ "$fail" = 0 ] || exit 1
-          # Then RUN them with Homebrew's copies gone -- otool reads the load
-          # commands; only a launch proves the loader and signatures accept it.
-          brew uninstall --ignore-dependencies ffmpeg sevenzip jpeg-turbo
-          dist/TRCC.app/Contents/MacOS/7zz i > /dev/null && echo "7zz runs"
-          dist/TRCC.app/Contents/MacOS/ffmpeg -hide_banner -version > /dev/null && echo "ffmpeg runs"
+          # Then RUN them -- otool reads the load commands; only a launch
+          # proves the loader and the signatures accept them.  One command
+          # each: `a && echo` cannot fail the step, as -e ignores a failure
+          # on the left of &&.
+          dist/TRCC.app/Contents/MacOS/7zz i > /dev/null
+          echo "7zz runs"
+          for tool in ffmpeg ffprobe; do
+            out="$(dist/TRCC.app/Contents/MacOS/$tool -hide_banner -version)"
+            echo "${out%%$'\n'*}"
+          done
 
       - name: Smoke-run the frozen CLI
         # The checks above prove files exist and link, not that the frozen
@@ -278,7 +345,7 @@ jobs:
 
       - name: Smoke the frozen app's JPEG encoder
         # The file being there proves nothing: the app must LOAD it -- and
-        # Homebrew's copy is uninstalled above, so this is the bundled one.
+        # no other libturbojpeg is installed, so this is the bundled one.
         # The doctor's jpeg-encoder line comes from turbojpeg.load() itself.
         # In-process (TRCC_DAEMON=0); its exit code is the other checks'.
         timeout-minutes: 5
