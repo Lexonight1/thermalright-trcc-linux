@@ -38,6 +38,9 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 frame_log = per_frame(__name__)
 
+#: The name a desktop shows for the app -- the desktop file's ``Name=``.
+APP_NAME = "TRCC Linux"
+
 #: How often the GUI thread checks whether a collection is due -- pyqtgraph's
 #: default.  Garbage made in between waits at most this long.
 GC_INTERVAL_MS = 1000
@@ -156,6 +159,11 @@ def configure_qapplication(qapp: QApplication) -> None:
     # ── QApplication-level ───────────────────────────────────────────
     qapp.setQuitOnLastWindowClosed(False)
     qapp.setDesktopFileName("trcc-linux")
+    # The tray's name on a StatusNotifierItem desktop (KDE, AppIndicator):
+    # Qt sends ``applicationName`` as both its Title and Id.  Unset, Qt takes
+    # argv[0]'s file name -- ``__main__.py`` under ``python -m trcc``, which
+    # is how autostart and the desktop entry launch us (#349).
+    qapp.setApplicationName(APP_NAME)
 
     # Font: try Microsoft YaHei (CJK + Latin coverage matches Windows
     # baked overlays).  Fall back to Sans Serif so a fresh install
@@ -166,7 +174,8 @@ def configure_qapplication(qapp: QApplication) -> None:
     qapp.setFont(font)
 
     log.debug(
-        "configure_qapplication: font=%r quit_on_last_closed=%s",
+        "configure_qapplication: name=%r font=%r quit_on_last_closed=%s",
+        qapp.applicationName(),
         qapp.font().family(),
         qapp.quitOnLastWindowClosed(),
     )
