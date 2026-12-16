@@ -146,6 +146,7 @@ jobs:
         id: version
         run: |
           ver="${GITHUB_REF_NAME#v}"
+          ver="${ver//\//-}"   # a branch run: no folder in the DMG's name
           echo "VERSION=$ver" >> "$GITHUB_OUTPUT"
 
       - name: Generate macOS icon

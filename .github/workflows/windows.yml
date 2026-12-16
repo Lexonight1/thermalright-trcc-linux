@@ -198,8 +198,11 @@ jobs:
             Write-Error "FAILED — Missing: $($missing -join ', ')"
             exit 1
           }
-          & dist/trcc/ffprobe.exe -hide_banner -version | Select-Object -First 1
+          # Captured whole: `| Select-Object -First 1` stops the pipe early and
+          # PowerShell then reports a failure for a program that worked.
+          $probe = & dist/trcc/ffprobe.exe -hide_banner -version
           if ($LASTEXITCODE -ne 0) { Write-Error "FAILED — the bundled ffprobe.exe does not run"; exit 1 }
+          Write-Host $probe[0]
           Write-Host "PASSED — trcc.exe, trcc-gui.exe, 7z.exe, ffmpeg.exe, ffprobe.exe, libusb, turbojpeg, PawnIO OK"
 
       - name: Smoke-run the frozen CLI
