@@ -436,14 +436,6 @@ jobs:
             || fail "the installed Visualizer listed no TRCC Pipes"
           echo "PASSED — the frozen app runs the Visualizer installed from the user folder"
 
-      - name: Measure the app's signature seal (a measurement, NOT a gate)
-        # Files are added after PyInstaller seals the app (7zz, ffmpeg,
-        # ffprobe), so the seal has not covered them in any release
-        # (read from CodeResources 2026-12-16).  This prints what macOS
-        # itself says, so re-sealing can be planned from a measurement.
-        continue-on-error: true
-        run: codesign --verify --deep --strict --verbose=2 dist/TRCC.app
-
       - name: Create DMG
         run: |
           create-dmg \
