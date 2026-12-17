@@ -118,3 +118,7 @@ doc/audit/
 # Panel pixel-gate snapshots (dev/tools/panel_snapshot.py scratch)
 dev/.panel_snapshots/
 dev/.wire_baselines/
+
+# Nix
+result-*
+result
