@@ -554,12 +554,14 @@ def test_the_installers_ship_libturbojpeg_and_prove_it_loads(workflow: str) -> N
     """The Windows and macOS installers carry libturbojpeg in PyInstaller's
     bundle folder, where turbojpeg._library() looks, with its licence --
     and each build fails unless the FROZEN app's doctor says 4:4:4, so a
-    copy that is shipped but never loaded cannot pass.  The Windows download
-    is pinned by SHA-256.  MUTATION CHECK: drop the --add-binary, the smoke
-    or the hash and this fails."""
+    copy that is shipped but never loaded cannot pass.  Both downloads are
+    pinned by SHA-256 (macOS since it stopped taking Homebrew's copy, which
+    passes the path in as $TURBOJPEG_DYLIB -- hence the case-blind match).
+    MUTATION CHECK: drop the --add-binary, the smoke or the hash and this
+    fails."""
     text = (_ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8")
 
-    assert re.search(r'--add-binary "[^"]*turbojpeg[^"]*[:;]\."', text), \
+    assert re.search(r'--add-binary "[^"]*turbojpeg[^"]*[:;]\."', text, re.I), \
         "no --add-binary for libturbojpeg into the bundle folder"
     assert "LICENSE.md" in text and "licenses/libjpeg-turbo" in text
     assert "system doctor" in text
@@ -567,3 +569,7 @@ def test_the_installers_ship_libturbojpeg_and_prove_it_loads(workflow: str) -> N
     if workflow == "windows.yml":
         assert "1F05BC3ED1585E6B12A8B0C24C8C5F07B1F6D90D01B4B709B331BEDC9D6E5838" in text
         assert "libjpeg-turbo 3.2.1 hash mismatch" in text
+    else:
+        assert re.search(r"libjpeg-turbo-3\.2\.1\.dmg ljt\.dmg \\\n\s+"
+                         r"10cf9233f771089166da8f0d6cd014294ebae93e1212ef033fbc548dc622ce74",
+                         text), "the macOS libjpeg-turbo download is not pinned"
