@@ -29,7 +29,7 @@ A step-by-step guide for every major Linux distro. Each section is self-containe
 | Alpine Linux | — | [pip](#alpine-linux) |
 | Solus | — | [pip](#solus) |
 | Windows 10/11 | [Installer](#windows-experimental) | — |
-| macOS, Apple Silicon (built on 26) | [DMG](#macos-experimental) | — |
+| macOS, Apple Silicon (built on 15) | [DMG](#macos-experimental) | — |
 | macOS, Intel (built on 15) | [DMG](#macos-experimental) | [pipx](#macos-experimental) |
 | FreeBSD | — | [pip](#freebsd-experimental) |
 | Asahi Linux (Apple Silicon) | — | [pip](#asahi-linux-apple-silicon) |
@@ -756,7 +756,7 @@ Download [`trcc-latest-setup.exe`](https://github.com/Lexonight1/thermalright-tr
 **What you get:**
 - **TRCC** shortcut in Start Menu — launches the GUI
 - **`trcc`** command in Command Prompt/PowerShell — CLI access (installer adds it to PATH)
-- **7z, ffmpeg, libusb** bundled — no extra downloads needed
+- **7z, ffmpeg, ffprobe, libusb** bundled — no extra downloads needed
 - **[PawnIO](https://pawnio.eu)** — the installer lays down this signed driver (skipped if another app already did), and TRCC reads your CPU's temperature and power through it. It is shared with other monitoring tools, so uninstalling TRCC leaves it; remove it from Windows' **Apps** list if you want it gone. FACEIT's anti-cheat currently refuses PawnIO's driver, so FACEIT players may need to uninstall it while they play.
 
 **Requirements:**
@@ -793,7 +793,7 @@ Download [`trcc-latest-macos.dmg`](https://github.com/Lexonight1/thermalright-tr
 
 **Requirements:**
 - macOS 15 or newer, from 9.12.6: every binary in both DMGs declares macOS 15.0 or older as the oldest it runs on, and the build fails if one ever asks for more (`dev/tools/macho_minos.py`). The 9.12.5 DMGs and earlier declare macOS 26. That is what the app declares; it has not yet been run on a real macOS 15 — please report either way
-- Nothing extra to install for the DMG — it bundles libusb, 7-Zip and ffmpeg
+- Nothing extra to install for the DMG — it bundles libusb, 7-Zip, ffmpeg and ffprobe
 - LCD devices using SCSI (most models) need `sudo` to detach the kernel driver — HID devices work without root
 - On Apple Silicon Macs, temperatures need no root; CPU/GPU power and GPU usage come from `powermetrics`, which only runs when TRCC itself runs with `sudo`
 

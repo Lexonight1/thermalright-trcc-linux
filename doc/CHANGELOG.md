@@ -1,5 +1,25 @@
 # Changelog
 
+## v9.12.9
+
+### Fixed
+
+- **Windows and macOS: videos play again.** Since 9.12.3 the Windows and
+  macOS apps refused every video that was not already cut to the panel:
+  "will not play: ffprobe could not read its size -- is it a video, and is
+  ffprobe installed?". The installers shipped ffmpeg but not ffprobe, which
+  reads a video's size. Both now ship it, and each build fails unless the
+  bundled ffprobe runs.
+- **An Intel Mac installer again.** 9.12.8 had only the Apple Silicon one:
+  Homebrew no longer builds for Intel Macs, and the Intel build ran out of
+  time. The macOS installers now take 7-Zip, ffmpeg, ffprobe and
+  libjpeg-turbo from their makers' own releases, each pinned by SHA-256,
+  instead of Homebrew -- and the Intel Mac app no longer carries a second,
+  unused copy of libturbojpeg.
+
+The Windows and macOS installers are about 30-50 MB larger, almost all of
+it ffprobe.
+
 ## v9.12.8
 
 ### Added
