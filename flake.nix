@@ -10,7 +10,7 @@
     flake-utils.lib.eachDefaultSystem (system:
       let
         pkgs = nixpkgs.legacyPackages.${system};
-        python = pkgs.python312;
+        python = pkgs.python3;
       in {
         packages.default = python.pkgs.buildPythonApplication {
           pname = "trcc-linux";
