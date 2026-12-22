@@ -458,7 +458,8 @@ class SensorsUpdated(Event):
     # re-polls; subscribers read ``metrics.cpu_temp`` directly.  ALWAYS a
     # real object (empty default only for the construct-without-args path).
     metrics: HardwareMetrics = field(default_factory=HardwareMetrics)
-    #: The unit each module reading is in, by id -- a panel text's ``{unit}``.
+    #: The unit each of ``readings`` is in, by id -- finished, as the values
+    #: are: a UI writes it beside the value and decides nothing.
     units: dict[str, str] = field(default_factory=dict)
 
 

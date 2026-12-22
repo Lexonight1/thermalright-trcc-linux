@@ -90,6 +90,7 @@ class _Harness:
             reading_count=1,
             readings={_CPU_TEMP: value},
             temp_unit=temp_unit,
+            units={_CPU_TEMP: f"°{temp_unit}"},
         ))
         self.qtbot.wait(50)
 
@@ -223,8 +224,8 @@ def test_a_view_switch_repopulates_immediately(qtbot, tmp_path) -> None:
 def test_the_broadcasts_unit_reaches_the_row(qtbot, tmp_path) -> None:
     """A °F broadcast must not be labelled with the catalog's °C.
 
-    The catalog is cached per view; the broadcast self-describes its unit
-    (``SensorsUpdated.temp_unit`` exists for exactly this).  Without it the
+    The catalog is cached per view; the broadcast self-describes its units
+    (``SensorsUpdated.units`` exists for exactly this).  Without it the
     panel renders "140.90 °C" for a Fahrenheit reading until the user
     navigates away and back.
 

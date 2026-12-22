@@ -33,9 +33,7 @@ from ...core.models import (
     PanelConfig,
     SensorInfo,
     SensorReading,
-    TempUnit,
 )
-from ...services.metrics_personalize import personalize_unit
 
 log = logging.getLogger(__name__)
 #: Every value on every sensor tick: the per-frame family, off by default.
@@ -53,26 +51,15 @@ _CLOCK_SOURCES = frozenset({"time", "date"})
 _SOURCE_ORDER = ("cpu", "gpu", "fan", "memory", "mem", "disk", "net")
 
 
-def format_sensor_value(value: float, unit: str, temp_unit: int = 0) -> str:
+def format_sensor_value(value: float, unit: str) -> str:
     """Render a sensor ``value`` with its ``unit``.
 
-    The value is ALWAYS already converted upstream (``ReadSensors`` and the
-    metrics broadcast both personalise before publishing) — only the symbol is
-    decided here, and two callers spell the same fact differently:
-
-    * The dashboard binds a row once and stores ``"°C"`` in the saved layout
-      forever, so it passes ``temp_unit`` (0=°C, 1=°F) alongside.
-    * The picker renders whatever the reading declares, and a personalised
-      reading declares ``"°F"`` outright.
-
-    Both are honoured, so a °F reading keeps its degree sign instead of
-    falling through to the unit-less default and rendering "122.0".
+    Both arrive finished from the App (``ReadSensors`` and the broadcast's
+    ``units``): a window writes them down and converts nothing.  Each window
+    used to decide °C or °F itself, and the HUD called 70 °F "70°C".
     """
-    frame_log.debug("format_sensor_value: %.2f unit=%s temp_unit=%d", value, unit, temp_unit)
-    if unit in ("°C", "°F"):
-        symbol = "°F" if (unit == "°F" or temp_unit == 1) else "°C"
-        return f"{value:.0f}{symbol}"
-    if unit in ("%", "RPM", "W"):
+    frame_log.debug("format_sensor_value: %.2f unit=%s", value, unit)
+    if unit in ("°C", "°F", "%", "RPM", "W"):
         return f"{value:.0f}{unit}"
     if unit == "V":
         return f"{value:.2f}V"
@@ -122,10 +109,9 @@ def group_sensors(
 def apply_live_values(
     catalog: Sequence[SensorReading],
     values: Mapping[str, float],
-    *,
-    temp_unit: TempUnit = "C",
+    units: Mapping[str, str],
 ) -> list[SensorReading]:
-    """Return *catalog* carrying the broadcast's ``values``.
+    """Return *catalog* carrying the broadcast's ``values`` and ``units``.
 
     The bus half of what ``ReadSensors`` does in one dispatch: a view holds the
     catalog it last read and refreshes only the numbers, on the cadence the
@@ -136,21 +122,20 @@ def apply_live_values(
     disabling HDD makes ``disk:*`` rows disappear rather than read 0.  A row
     that cannot be read is absent; ``0`` is a reading.
 
-    The unit comes from :func:`personalize_unit`, so a catalog cached under one
-    temperature preference renders correctly under the other without being
-    re-fetched.
+    The unit is the one the broadcast says the value is in, so a catalog cached
+    under one temperature preference renders correctly under the other without
+    being re-fetched.
     """
     out = [
         replace(
             reading,
             value=values[reading.sensor_id],
-            unit=personalize_unit(reading.sensor_id, reading.unit,
-                                  temp_unit=temp_unit),
+            unit=units.get(reading.sensor_id, reading.unit),
         )
         for reading in catalog if reading.sensor_id in values
     ]
-    log.debug("apply_live_values: %d catalog × %d values → %d reading(s), "
-              "temp_unit=%s", len(catalog), len(values), len(out), temp_unit)
+    log.debug("apply_live_values: %d catalog × %d values → %d reading(s)",
+              len(catalog), len(values), len(out))
     return out
 
 

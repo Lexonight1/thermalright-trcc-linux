@@ -163,7 +163,7 @@ class SensorPickerWidget(QWidget):
         log.debug("_on_sensors_updated: %d value(s), temp_unit=%s",
                   event.reading_count, event.temp_unit)
         self._all_readings = apply_live_values(
-            self._catalog, event.readings, temp_unit=event.temp_unit)
+            self._catalog, event.readings, event.units)
         self._rebuild_categories()
         self._update_preview()
 

@@ -16,6 +16,7 @@ Matches Windows TRCC UCSystemInfoOptions:
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from functools import partial
 from typing import TYPE_CHECKING
 
@@ -99,7 +100,6 @@ class SystemInfoPanel(QWidget):
 
         self.config = config
         self._selected = False
-        self._temp_unit = 0  # 0=Celsius, 1=Fahrenheit
         self._color = CATEGORY_COLORS.get(config.category_id, '#888888')
         self._value_labels: list[QLabel] = []
         self._selector_btns: list[QPushButton] = []
@@ -256,8 +256,11 @@ class SystemInfoPanel(QWidget):
                  sender.text())
         self.row_name_changed.emit(self, row, sender.text())
 
-    def update_values(self, sensor_readings: dict[str, float]):
-        """Update displayed values from sensor_id → value mapping."""
+    def update_values(self, sensor_readings: dict[str, float],
+                      units: Mapping[str, str]):
+        """Update displayed values from sensor_id → value mapping, each in the
+        unit the App says it is in -- a saved binding's is the one it was
+        picked under."""
         rendered: list[str] = []
         for i, binding in enumerate(self.config.sensors):
             if i >= len(self._value_labels):
@@ -271,7 +274,8 @@ class SystemInfoPanel(QWidget):
                 self._value_labels[i].setText('--')
                 rendered.append(f"{binding.label}={binding.sensor_id}=<missing>")
             else:
-                txt = format_sensor_value(value, binding.unit, self._temp_unit)
+                txt = format_sensor_value(
+                    value, units.get(binding.sensor_id, binding.unit))
                 self._value_labels[i].setText(txt)
                 rendered.append(f"{binding.label}={binding.sensor_id}={txt}")
         # First populate per panel logs INFO so we can see which
@@ -288,12 +292,6 @@ class SystemInfoPanel(QWidget):
                 "SystemInfoPanel.update_values %r: readings=%d → %s",
                 self.config.name, len(sensor_readings), "; ".join(rendered),
             )
-
-    def set_temp_unit(self, unit: int):
-        """Set temperature unit. 0=Celsius, 1=Fahrenheit."""
-        log.info("SystemInfoPanel.set_temp_unit %r: unit=%d (%s)",
-                 self.config.name, unit, "F" if unit == 1 else "C")
-        self._temp_unit = unit
 
     def update_binding(self, row: int, binding: SensorBinding):
         """Update a row's sensor binding after picker selection."""
@@ -351,7 +349,6 @@ class UCSystemInfo(QWidget):
         #: The window's language, for the panels this page rebuilds.
         self._tr: Tr = str
         self._page = 0
-        self._temp_unit = 0  # 0=Celsius, 1=Fahrenheit
         self._panels_list: list[SystemInfoPanel] = []
         self._add_btn: QLabel | None = None
         self._page_prev: QPushButton | None = None
@@ -451,7 +448,6 @@ class UCSystemInfo(QWidget):
             y = START_Y + row * SPACING_Y
 
             panel = SystemInfoPanel(panel_config, self)
-            panel.set_temp_unit(self._temp_unit)
             panel.setGeometry(x, y, PANEL_W, PANEL_H)
             panel.clicked.connect(self._on_panel_clicked)
             panel.sensor_select_requested.connect(self._on_selector_clicked)
@@ -724,15 +720,8 @@ class UCSystemInfo(QWidget):
         """
         log.info("UCSystemInfo.stop_updates: no-op (Topic.METRICS observer)")
 
-    def set_temp_unit(self, unit: int):
-        """Set temperature unit on all panels. 0=Celsius, 1=Fahrenheit."""
-        log.info("UCSystemInfo.set_temp_unit: %d → %d (panels=%d)",
-                 self._temp_unit, unit, len(self._panels_list))
-        self._temp_unit = unit
-        for panel in self._panels_list:
-            panel.set_temp_unit(unit)
-
-    def update_from_metrics(self, metrics: HardwareMetrics) -> None:
+    def update_from_metrics(self, metrics: HardwareMetrics,
+                            units: Mapping[str, str]) -> None:
         """Render panels from the unified metrics broadcast.
 
         Pulls the raw ``readings`` dict carried on the broadcast so we
@@ -769,4 +758,4 @@ class UCSystemInfo(QWidget):
                 len(self._panels_list), len(readings), sorted(readings)[:10],
             )
         for panel in self._panels_list:
-            panel.update_values(readings)
+            panel.update_values(readings, units)

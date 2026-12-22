@@ -1291,7 +1291,7 @@ def test_a_module_says_which_unit_its_reading_is_in(tmp_path: Path) -> None:
                 host.metrics.publish("wind", 12, unit=unit)
                 frames.append(frame(fmt))
                 app.metrics_loop._publish_once(app.events)
-                assert seen[-1].units == {"weather:wind": unit}
+                assert seen[-1].units["weather:wind"] == unit
         chosen, plain = drawn.values()
         assert chosen[0] != chosen[1], "the letter did not follow"
         assert plain[0] == plain[1], "text without {unit} changed"

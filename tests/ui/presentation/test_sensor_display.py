@@ -23,10 +23,8 @@ def _reading(sensor_id: str, *, unit: str = "°C", label: str = "",
 # ── format_sensor_value ──────────────────────────────────────────────────
 
 
-def test_format_celsius_swaps_symbol_on_temp_unit() -> None:
-    assert format_sensor_value(60.4, "°C", temp_unit=0) == "60°C"
-    assert format_sensor_value(60.4, "°C", temp_unit=1) == "60°F"
-    assert format_sensor_value(60.4, "°C") == "60°C"          # default = celsius
+def test_format_writes_the_unit_it_is_given() -> None:
+    assert format_sensor_value(60.4, "°C") == "60°C"
 
 
 def test_format_fahrenheit_reading_keeps_its_degree_sign() -> None:
@@ -37,8 +35,6 @@ def test_format_fahrenheit_reading_keeps_its_degree_sign() -> None:
     a 122°F CPU rendered as "122.0" in the sensor picker.
     """
     assert format_sensor_value(122.0, "°F") == "122°F"
-    assert format_sensor_value(122.0, "°F", temp_unit=0) == "122°F"
-    assert format_sensor_value(122.0, "°F", temp_unit=1) == "122°F"
 
 
 def test_format_integer_unit_ladder() -> None:
@@ -111,7 +107,7 @@ def test_live_values_replace_catalog_values() -> None:
     catalog = [_reading("cpu:temp", label="CPU", category="temperature"),
                _reading("cpu:usage", unit="%", label="CPU", category="load")]
 
-    out = apply_live_values(catalog, {"cpu:temp": 61.0, "cpu:usage": 12.5})
+    out = apply_live_values(catalog, {"cpu:temp": 61.0, "cpu:usage": 12.5}, {})
 
     assert [(r.sensor_id, r.value, r.unit, r.category, r.label) for r in out] == [
         ("cpu:temp", 61.0, "°C", "temperature", "CPU"),
@@ -131,7 +127,7 @@ def test_a_sensor_absent_from_the_broadcast_is_dropped_not_zeroed() -> None:
     """
     catalog = [_reading("cpu:temp"), _reading("disk:temp", label="SSD")]
 
-    out = apply_live_values(catalog, {"cpu:temp": 40.0})
+    out = apply_live_values(catalog, {"cpu:temp": 40.0}, {})
 
     assert [r.sensor_id for r in out] == ["cpu:temp"]
 
@@ -148,10 +144,10 @@ def test_a_catalog_read_under_celsius_renders_under_fahrenheit() -> None:
     """
     catalog = [_reading("cpu:temp", unit="°C")]
 
-    hot = apply_live_values(catalog, {"cpu:temp": 122.0}, temp_unit="F")
+    hot = apply_live_values(catalog, {"cpu:temp": 122.0}, {"cpu:temp": "°F"})
     assert (hot[0].value, hot[0].unit) == (122.0, "°F")
 
-    back = apply_live_values(hot, {"cpu:temp": 50.0}, temp_unit="C")
+    back = apply_live_values(hot, {"cpu:temp": 50.0}, {"cpu:temp": "°C"})
     assert (back[0].value, back[0].unit) == (50.0, "°C")
 
 
@@ -163,6 +159,6 @@ def test_live_values_ignore_a_sensor_the_catalog_never_had() -> None:
     runtime arrives on the next explicit refresh, not as an unlabelled row.
     """
     out = apply_live_values([_reading("cpu:temp")],
-                           {"cpu:temp": 40.0, "gpu:temp": 70.0})
+                           {"cpu:temp": 40.0, "gpu:temp": 70.0}, {})
 
     assert [r.sensor_id for r in out] == ["cpu:temp"]

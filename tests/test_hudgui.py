@@ -521,6 +521,7 @@ def test_sensors_follow_the_broadcast_in_the_users_unit(window: Any, qtbot: Any)
     view = _sensors(window, qtbot)
     window._bus.sensors_updated.emit(SensorsUpdated(
         readings={"cpu:temp": 150.0, "cpu:usage": 7.5}, temp_unit="F",
+        units={"cpu:temp": "°F", "cpu:usage": "%"},
         reading_count=2, metrics=HardwareMetrics()))
     qtbot.waitUntil(lambda: view.values["cpu:temp"].text() == "150°F", timeout=2000)
     assert view.values["cpu:usage"].text() == "8%"
@@ -559,7 +560,7 @@ def test_sensors_write_a_value_as_the_guis_picker_and_follow_the_unit_back(
         window: Any, qtbot: Any) -> None:
     """One format for both windows (``sensor_display.format_sensor_value``);
     a temperature read under °F reads °C again when the unit goes back.
-    MUTATION CHECK: keep the reading's own unit in ``_card``."""
+    MUTATION CHECK: drop ``self._units.update`` from ``_on_sensors``."""
     from trcc.core.commands import SetTempUnit
     from trcc.core.events import SensorsUpdated
     from trcc.core.models import HardwareMetrics
@@ -569,6 +570,7 @@ def test_sensors_write_a_value_as_the_guis_picker_and_follow_the_unit_back(
     view = _sensors(window, qtbot)
     assert window._app.dispatch(SetTempUnit(unit="C")).ok
     view._on_sensors(SensorsUpdated(readings={"cpu:temp": 41.0, "memory:used": 8192.0},
+                                    units={"cpu:temp": "°C", "memory:used": "MB"},
                                     temp_unit="C", reading_count=2,
                                     metrics=HardwareMetrics()))
     assert view.values["cpu:temp"].text() == "41°C"

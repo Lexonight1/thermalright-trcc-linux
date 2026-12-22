@@ -564,7 +564,7 @@ class TRCCApp(QMainWindow):
         """Put the App's control-centre settings on the window — sends nothing.
 
         At startup and after every change, from any UI, so the two cannot
-        differ.  The sensor and LED widgets take the legacy int (0 = C, 1 = F).
+        differ.  The LED widgets take the legacy int (0 = C, 1 = F).
         """
         code = 1 if cc.temp_unit == "F" else 0
         log.info("_show_app_settings: unit=%s language=%s gpu=%s refresh=%ss "
@@ -572,7 +572,6 @@ class TRCCApp(QMainWindow):
                  cc.refresh_interval_s, cc.hdd_enabled)
         self.uc_about.show_app_settings(cc)
         self.uc_theme_setting.show_temp_unit(cc.temp_unit)
-        self.uc_system_info.set_temp_unit(code)
         self.uc_led_control.set_temp_unit(code)
         self._show_language(cc.language)
 
@@ -673,9 +672,9 @@ class TRCCApp(QMainWindow):
             )
 
         if sysinfo_vis:
-            self.uc_system_info.update_from_metrics(metrics)
+            self.uc_system_info.update_from_metrics(metrics, self._last_sensors.units)
         if sidebar_vis:
-            self.uc_activity_sidebar.update_from_metrics(metrics)
+            self.uc_activity_sidebar.update_from_metrics(metrics, self._last_sensors.units)
 
         handler = self._handlers.get(self._active_key)
         if handler is not None:

@@ -570,7 +570,7 @@ def test_gui_gpufan_row_shows_the_unit_its_reading_has(
 
     item = SensorItem("GPUFAN", "fan:gpu", "RPM", OverlayElementConfig(), "#ffffff")
     qtbot.addWidget(item)
-    item.update_value(HardwareMetrics(readings=readings))
+    item.update_value(HardwareMetrics(readings=readings), {})
     assert item.value_label.text() == text
 
 

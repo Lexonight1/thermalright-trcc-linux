@@ -30,10 +30,11 @@ from __future__ import annotations
 
 import dataclasses
 import logging
+from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING
 
 from ..core.logs import per_frame
-from ..core.models import TempUnit, celsius_to_fahrenheit
+from ..core.models import TempUnit, celsius_to_fahrenheit, implied_unit
 
 if TYPE_CHECKING:
     from ..core.models import HardwareMetrics
@@ -124,6 +125,26 @@ def personalize_unit(
     if not sensor_id.endswith(":temp") or unit not in ("°C", "°F"):
         return unit
     return "°F" if temp_unit == "F" else "°C"
+
+
+def reading_units(
+    readings: Iterable[str],
+    given: Mapping[str, str],
+    *,
+    temp_unit: TempUnit = "C",
+) -> dict[str, str]:
+    """The unit each of *readings* is in now, by id: the one a module gave it
+    (*given*), else the one its id implies, a temperature's as the user reads
+    it.  A reading that says none is left out.
+
+    >>> reading_units(["cpu:temp", "weather:outside"], {"weather:outside": "°F"})
+    {'cpu:temp': '°C', 'weather:outside': '°F'}
+    """
+    units = {sid: personalize_unit(sid, given.get(sid) or implied_unit(sid),
+                                   temp_unit=temp_unit) for sid in readings}
+    frame_log.debug("reading_units: %d reading(s), %d given, temp_unit=%s",
+                    len(units), len(given), temp_unit)
+    return {sid: unit for sid, unit in units.items() if unit}
 
 
 def personalize_metrics(

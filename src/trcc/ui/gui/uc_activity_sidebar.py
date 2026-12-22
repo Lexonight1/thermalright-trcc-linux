@@ -69,8 +69,9 @@ class SensorItem(QFrame):
         self.value_label.setFixedWidth(80)
         layout.addWidget(self.value_label)
 
-    def update_value(self, metrics):
-        """Show this row's reading from the broadcast, by sensor id."""
+    def update_value(self, metrics, units: Mapping[str, str]):
+        """Show this row's reading from the broadcast, by sensor id, in the
+        unit the App says it is in."""
         log.debug("update_value: %s", self.sensor_id)
         readings = getattr(metrics, "readings", {})
         # A GPU fan with a duty percent only shows it as one, never under
@@ -78,7 +79,8 @@ class SensorItem(QFrame):
         if (duty := percent_only(readings, self.sensor_id)) is not None:
             self.value_label.setText(format_sensor_value(duty, "%"))
         elif (value := readings.get(self.sensor_id)) is not None:
-            self.value_label.setText(format_sensor_value(value, self.unit))
+            self.value_label.setText(format_sensor_value(
+                value, units.get(self.sensor_id, self.unit)))
         else:
             self.value_label.setText('--')
 
@@ -174,14 +176,14 @@ class UCActivitySidebar(QWidget):
         log.info("UCActivitySidebar._on_sensor_clicked: %s", config.metric)
         self.sensor_clicked.emit(config)
 
-    def update_from_metrics(self, metrics) -> None:
+    def update_from_metrics(self, metrics, units: Mapping[str, str]) -> None:
         """Render from the unified Topic.METRICS broadcast."""
         # Per-tick -- DEBUG so a default INFO run isn't drowned.
         log.debug("UCActivitySidebar.update_from_metrics: %d items",
                   len(self._sensor_items))
         try:
             for item in self._sensor_items:
-                item.update_value(metrics)
+                item.update_value(metrics, units)
         except Exception as e:
             log.error("Activity sidebar update error: %s", e)
 

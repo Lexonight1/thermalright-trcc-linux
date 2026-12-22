@@ -92,9 +92,8 @@ _ROWS: dict[str, tuple[Callable[[], Any], Callable[[Any], Any], Any]] = {
                       ("40", "60")),
     "temp unit": (lambda: SetTempUnit(unit="F"),
                   lambda w: (w.uc_about.fahrenheit_btn.isChecked(),
-                             w.uc_about.celsius_btn.isChecked(),
-                             w.uc_system_info._temp_unit),
-                  (True, False, 1)),
+                             w.uc_about.celsius_btn.isChecked()),
+                  (True, False)),
     "hdd": (lambda: SetHddEnabled(enabled=False),     # on by default
             lambda w: (w.uc_about.hdd_btn.isChecked(), w.uc_about.read_hdd),
             (False, False)),

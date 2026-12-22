@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...core.commands import ControlCenterSnapshot, ReadSensors
+from ...core.commands import ReadSensors
 from ...core.logs import per_frame
 from ..presentation.sensor_display import format_sensor_value, group_sensors
 from .flow import FlowArea
@@ -116,8 +116,7 @@ class SensorsView(QWidget):
         self.values, self._units = {}, {}
         self.cards = {name: self._card(name, rows, self.flow.body) for name, rows in cards}
         self.flow.place(list(self.cards.values()))
-        self._show_values({r.sensor_id: r.value for r in readings},
-                          self._app.dispatch(ControlCenterSnapshot()).temp_unit)
+        self._show_values({r.sensor_id: r.value for r in readings})
         self.note.setText("" if cards else words(self._app)("No sensors found."))
 
     def _card(self, name: str, readings: list[SensorInfo], parent: QWidget) -> QWidget:
@@ -152,9 +151,7 @@ class SensorsView(QWidget):
             grid.addWidget(label, line, 0)
             grid.addWidget(value, line, 1)
             self.values[reading.id] = value
-            # A temperature's symbol is the App's unit NOW, not the one it
-            # was read under: format_sensor_value keeps a "°F" unit as °F.
-            self._units[reading.id] = "°C" if reading.unit in ("°C", "°F") else reading.unit
+            self._units[reading.id] = reading.unit
         grid.setColumnStretch(0, 1)
         # Fewer lines than the card holds: they stay at the top, the room goes
         # under them, not between them.
@@ -178,15 +175,15 @@ class SensorsView(QWidget):
             # or every broadcast rebuilt every card -- on his box, every 2 s.
             self._known |= event.readings.keys()
             return
-        self._show_values(event.readings, event.temp_unit)
+        self._units.update(event.units)          # what each value is in now
+        self._show_values(event.readings)
 
-    def _show_values(self, values: dict[str, float], temp_unit: str) -> None:
+    def _show_values(self, values: dict[str, float]) -> None:
         """*values* on their lines, as the gui's picker writes them."""
-        frame_log.debug("SensorsView._show_values: %d in °%s", len(values), temp_unit)
-        fahrenheit = int(temp_unit == "F")
+        frame_log.debug("SensorsView._show_values: %d", len(values))
         for sensor_id, value in values.items():
             if (label := self.values.get(sensor_id)) is not None:
-                label.setText(format_sensor_value(value, self._units[sensor_id], fahrenheit))
+                label.setText(format_sensor_value(value, self._units[sensor_id]))
 
     def showEvent(self, event: QShowEvent) -> None:
         """Dropped down: fresh values at once, not at the next broadcast."""

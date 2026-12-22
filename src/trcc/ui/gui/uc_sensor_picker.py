@@ -115,14 +115,14 @@ class SensorRow(QWidget):
         log.info("SensorRow._on_checkbox_clicked: sensor=%s", self.sensor.id)
         self.clicked.emit(self.sensor.id)
 
-    def update_value(self, value: float | None):
-        """Update the displayed value."""
+    def update_value(self, value: float | None, unit: str):
+        """Update the displayed value, in the *unit* it was read in."""
         # Per-tick refresh — no log (this fires every 1s for every row).
         log.debug("update_value: value=%s", value)
         if value is None:
             self._value.setText('--')
         else:
-            self._value.setText(format_sensor_value(value, self.sensor.unit))
+            self._value.setText(format_sensor_value(value, unit))
 
     def mousePressEvent(self, event):
         log.info("SensorRow.mousePressEvent: sensor=%s", self.sensor.id)
@@ -286,13 +286,14 @@ class SensorPickerDialog(QDialog):
     def _update_values(self):
         """Update all sensor values in the list."""
         # Per-tick (1s); DEBUG.
-        values = {r.sensor_id: r.value for r in self._refresh()}
+        values = {r.sensor_id: r for r in self._refresh()}
         log.debug(
             "SensorPickerDialog._update_values: readings=%d rows=%d",
             len(values), len(self._rows),
         )
         for row in self._rows:
-            row.update_value(values.get(row.sensor.id))
+            reading = values.get(row.sensor.id)
+            row.update_value(reading and reading.value, reading.unit if reading else "")
 
     def closeEvent(self, event):
         log.info("SensorPickerDialog.closeEvent: closing")

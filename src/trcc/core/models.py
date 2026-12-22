@@ -2527,14 +2527,20 @@ _UNIT_FORMATS: dict[str, str] = {
 #: DC read back from disk carries only the id.
 _SUFFIX_UNITS: tuple[tuple[str, str], ...] = (
     (":temp", "°C"), (":rpm", "RPM"), (":usage", "%"), (":percent", "%"),
-    (":clock", "MHz"), (":freq", "MHz"), (":power", "W"),
+    (":clock", "MHz"), (":freq", "MHz"), (":power", "W"), (":fan_rpm", "RPM"),
+    (":fan", "%"), (":used", "MB"), (":total", "MB"), (":vram_used", "MB"),
+    (":vram_total", "MB"),
 )
 
 
 def implied_unit(sensor_id: str) -> str:
-    """The unit *sensor_id* itself says it is in, "" when it says none."""
-    unit = "V" if sensor_id.startswith("volt:") else next(
-        (u for suffix, u in _SUFFIX_UNITS if sensor_id.endswith(suffix)), "")
+    """The unit *sensor_id* itself says it is in -- its METRICS row's, else its
+    ending's -- "" when it says none."""
+    try:
+        unit = METRICS[sensor_id].fmt.partition("}")[2].strip()
+    except KeyError:
+        unit = "V" if sensor_id.startswith("volt:") else next(
+            (u for suffix, u in _SUFFIX_UNITS if sensor_id.endswith(suffix)), "")
     frame_log.debug("implied_unit: %s -> %r", sensor_id, unit)
     return unit
 
