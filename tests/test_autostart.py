@@ -1,6 +1,7 @@
 """XdgDesktopAutostart — per-user XDG .desktop file lifecycle (Linux + BSD)."""
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -152,6 +153,57 @@ def test_the_entry_runs_this_install_never_a_trcc_on_path(
 
     monkeypatch.setattr(_autostart.shutil, "which", lambda name: "/stray/bin/trcc")
     assert _autostart.launch_argv("daemon") == [sys.executable, "-m", "trcc", "daemon"]
+
+
+def test_a_package_that_names_its_launcher_is_started_by_it(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """Nix: the interpreter alone cannot import trcc, so the login entry and
+    the user service name the package's launcher -- and the entry still reads
+    back as ours, with its target."""
+    from trcc.adapters.system import _autostart
+
+    launcher = "/nix/store/x-trcc-linux-9.12.9/bin/trcc"
+    monkeypatch.setattr(_autostart, "LAUNCHER", launcher)
+    monkeypatch.setenv("PATH", "")
+
+    assert _autostart.launch_argv("daemon") == [launcher, "daemon"]
+    exec_cmd = _autostart.XdgDesktopAutostart._exec_cmd("gui")
+    assert exec_cmd == f"{launcher} gui --resume"
+    assert _autostart.runs_trcc(exec_cmd) is True
+    assert _autostart.target_from_command(exec_cmd) == "gui"
+
+
+def test_the_launcher_is_named_by_the_profile_link_that_follows_updates(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A store path names ONE build: a login entry holding it starts the old
+    version after every update.  The profile's ``trcc`` is a link that moves
+    with updates -- used only when it resolves to this very launcher; any
+    other ``trcc`` on PATH is another install (#332).  The Nix launcher puts
+    its own store folder FIRST on PATH: asking only for the first hit answered
+    the store path, and a real NixOS wrote it into the entry (VM, 2026-12-21)
+    -- the ``store-first`` row.
+    MUTATION CHECK: drop the resolve comparison -> the stray row fails; use
+    ``shutil.which`` -> the store-first row fails."""
+    from trcc.adapters.system import _autostart
+
+    store = tmp_path / "store" / "bin" / "trcc"
+    profile = tmp_path / "profile" / "bin" / "trcc"
+    stray = tmp_path / "stray" / "bin" / "trcc"
+    for file in (store, stray):
+        file.parent.mkdir(parents=True)
+        file.write_text("#!/bin/sh\n", encoding="utf-8")
+    profile.parent.mkdir(parents=True)
+    profile.symlink_to(store)
+    monkeypatch.setattr(_autostart, "LAUNCHER", str(store))
+
+    answers = {}
+    for name, folders in (("profile", [profile]), ("stray", [stray]),
+                          ("store-first", [store, profile]), ("none", [])):
+        monkeypatch.setenv("PATH", os.pathsep.join(str(f.parent) for f in folders))
+        answers[name] = _autostart.launch_argv("daemon")[0]
+
+    assert answers == {"profile": str(profile), "stray": str(store),
+                       "store-first": str(profile), "none": str(store)}
 
 
 def test_refresh_preserves_the_installed_target(tmp_home: Path) -> None:
@@ -328,7 +380,29 @@ def _service(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     def systemctl(*args: str) -> int:
         calls.append(args)
         return next(replies)
-    return _autostart.SystemdUserService(tmp_path, systemctl), calls
+    return _autostart.SystemdUserService(tmp_path, systemctl,
+                                         tmp_path / "etc-systemd-user"), calls
+
+
+def test_a_unit_the_system_declares_is_this_installs_too(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """NixOS declares the unit in /etc/systemd/user (flake.nix); the user has
+    no file of their own.  Unread, a UI after ``trcc kill`` spawned the App
+    beside the declared service, and the doctor said TRCC was not set up as a
+    service.  The user's own file still wins, as it does for systemd.
+    MUTATION CHECK: read only the user's path -> fails."""
+    service, _calls = _service(tmp_path, monkeypatch, answers=[0, 0])
+    declared = tmp_path / "etc-systemd-user" / "trccd.service"
+    declared.parent.mkdir(parents=True)
+    declared.write_text(service.render(), encoding="utf-8")
+
+    assert service.unit_text() == service.render()
+    assert service.runs_this_install() is True
+
+    service.path.parent.mkdir(parents=True, exist_ok=True)
+    service.path.write_text("ExecStart=/usr/bin/other -m trcc daemon\n",
+                            encoding="utf-8")
+    assert service.runs_this_install() is False
 
 
 def test_the_unit_runs_this_install_and_outlives_the_desktop_session(

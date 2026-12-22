@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import shutil
 import subprocess
 from collections.abc import Callable, Iterable
@@ -219,6 +220,20 @@ def _written_by_trcc(text: str | None) -> bool:
     return ours
 
 
+#: NixOS has no ``/bin/chmod``, and its udev-rules builder refuses a program
+#: path that does not exist, so the flake's module rewrites the RAPL line's to
+#: coreutils' store path (#207).  The same rule, so it compares as the same:
+#: a real NixOS doctor called it "from an older TRCC" (VM, 2026-12-21).
+_NIX_STORE_CHMOD = re.compile(r'/nix/store/[^/"\s]+/bin/chmod')
+
+
+def _as_written(text: str) -> str:
+    """An installed rule file's text with a Nix store ``chmod`` named as the
+    rule TRCC generates names it."""
+    log.debug("_as_written: %d chars", len(text))
+    return _NIX_STORE_CHMOD.sub("/bin/chmod", text)
+
+
 @dataclass(frozen=True, slots=True)
 class RulesState:
     """The rule file udev reads, whether it is this version's, what it hides."""
@@ -244,7 +259,7 @@ def rules_state(rules: Path | None = None) -> RulesState:
         return RulesState(path=None, current=None)
     path = present[0]
     try:
-        current: bool | None = (path.read_text(encoding="utf-8")
+        current: bool | None = (_as_written(path.read_text(encoding="utf-8"))
                                 == rule_files()[rules]())
     except OSError as e:
         log.debug("rules_state: %s unreadable (%s)", path, e)

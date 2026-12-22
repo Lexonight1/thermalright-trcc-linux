@@ -252,8 +252,10 @@ def test_the_library_is_looked_for_packaged_then_bundled_then_system(
     import sys
 
     from trcc.adapters.render import turbojpeg
+    from trcc.core import shared_libraries
 
-    monkeypatch.setattr(turbojpeg, "LIBRARY", packaged)
+    monkeypatch.setattr(shared_libraries, "PACKAGED",
+                        {"turbojpeg": packaged} if packaged else {})
     monkeypatch.setattr(ctypes.util, "find_library", {"turbojpeg": found}.get)
     if bundled is not None:
         (tmp_path / bundled).write_bytes(b"")

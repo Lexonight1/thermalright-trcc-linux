@@ -26,6 +26,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
+from ...core import shared_libraries
 from ...core.logs import per_frame
 
 log = logging.getLogger(__name__)
@@ -37,11 +38,6 @@ SAMP_444, SAMP_420 = 0, 2
 #: 0xffRRGGBB word, so B,G,R,X bytes on a little-endian machine
 #: (``TJPF_BGRX``) and X,R,G,B on a big-endian one (``TJPF_XRGB``).
 _PIXEL_FORMAT = 3 if sys.byteorder == "little" else 5
-#: The library's full path, for a package that knows it.  NixOS has no
-#: ldconfig, gcc or ld for ``find_library`` to ask, so it answers None there
-#: even with LD_LIBRARY_PATH set; flake.nix rewrites this line to the store
-#: path at build time (``--replace-fail``: renaming it breaks that build).
-LIBRARY: str | None = None
 
 
 class TurboJpeg:
@@ -104,9 +100,9 @@ def _library() -> str | None:
     folder (``sys._MEIPASS``), which ``find_library`` never searches on macOS
     -- so a frozen app looks there itself, and before the system, so the
     library it was tested with is the one it loads."""
-    if LIBRARY:
-        log.info("turbojpeg: packaged path %s", LIBRARY)
-        return LIBRARY
+    if path := shared_libraries.packaged("turbojpeg"):
+        log.info("turbojpeg: packaged path %s", path)
+        return path
     bundle = getattr(sys, "_MEIPASS", None)
     if bundle is not None:
         shipped = sorted(Path(bundle).glob("*turbojpeg*"))

@@ -341,6 +341,39 @@ def test_a_frozen_app_has_sounddevice_though_it_carries_no_metadata(
     assert not health.check_screencast_sound().message.startswith("no sounddevice")
 
 
+def test_a_packaged_portaudio_path_is_asked_before_find_library(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """NixOS: find_library answers None, so the package names the library."""
+    import ctypes
+    import ctypes.util
+
+    class _PortAudio:
+        @staticmethod
+        def Pa_GetVersionText() -> bytes:
+            return b"PortAudio V19.7.0"
+
+    loaded: list[str] = []
+
+    def cdll(name: str) -> _PortAudio:
+        loaded.append(name)
+        return _PortAudio()
+
+    def installed(distribution: str, module: str) -> str:
+        return "0.5.6"
+
+    monkeypatch.setattr(health.shared_libraries, "PACKAGED",
+                        {"portaudio": "/nix/store/x/lib/libportaudio.so.2"})
+    monkeypatch.setattr(ctypes.util, "find_library", {}.get)
+    monkeypatch.setattr(ctypes, "CDLL", cdll)
+    monkeypatch.setattr(health, "_installed", installed)
+
+    message = health.check_screencast_sound().message
+
+    assert loaded == ["/nix/store/x/lib/libportaudio.so.2"]
+    assert message == ("sounddevice 0.5.6, PortAudio V19.7.0 -- the "
+                       "screencast's sound bars work")
+
+
 def test_a_module_that_is_really_absent_is_still_reported(
         monkeypatch: pytest.MonkeyPatch) -> None:
     import importlib.util

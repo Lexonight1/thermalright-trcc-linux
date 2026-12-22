@@ -209,13 +209,15 @@ def as_alice(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
 
     from trcc.adapters.system import _autostart
 
-    unit = tmp_path / "trccd.service"
+    service = _autostart.SystemdUserService(tmp_path / "config",
+                                            declared_units=tmp_path / "etc")
+    unit = service.path
+    unit.parent.mkdir(parents=True)
     monkeypatch.setattr(health.os, "geteuid", lambda: 1000)
     monkeypatch.setattr(health.os, "getuid", lambda: 1000)
     monkeypatch.setattr(pwd, "getpwuid", lambda uid: types.SimpleNamespace(
         pw_name="alice", pw_gid=1000))
-    monkeypatch.setattr(_autostart, "SystemdUserService",
-                        lambda: types.SimpleNamespace(path=unit))
+    monkeypatch.setattr(_autostart, "SystemdUserService", lambda: service)
 
     def group(members: list[str] | None) -> None:
         def getgrnam(name: str) -> object:

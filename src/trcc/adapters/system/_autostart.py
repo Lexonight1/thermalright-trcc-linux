@@ -243,11 +243,46 @@ class XdgDesktopAutostart(AutostartManager):
         return " ".join(autostart_argv(target))
 
 
+#: This install's own ``trcc`` launcher, for a package that knows it.  A Nix
+#: build's interpreter has no libraries of its own -- the launcher script
+#: carries them -- so ``<sys.executable> -m trcc`` from a login entry or a
+#: systemd unit answered "No module named trcc" (measured in a nixos/nix
+#: container, 2026-12-21).  flake.nix rewrites this line to the store path
+#: (``--replace-fail``: renaming it breaks that build).
+LAUNCHER: str | None = None
+
+
+def _stable_launcher(launcher: str) -> str:
+    """*launcher* by the name PATH knows it under, when that IS this launcher.
+
+    A Nix store path names one build: an entry holding it starts the old
+    version at every login after an update, and nothing once that build is
+    collected.  The profile's ``trcc`` (``/run/current-system/sw/bin``,
+    ``~/.nix-profile/bin``) is a link that follows updates.  Only when it
+    resolves to this very launcher -- any other ``trcc`` on PATH is another
+    install (#332), and then the store path stays.
+
+    Every PATH folder is asked, not the first hit: the Nix launcher puts its
+    own store folder first on PATH, so ``shutil.which`` answered the store
+    path itself and a real NixOS wrote it into the entry (VM, 2026-12-21).
+    """
+    target = Path(launcher).resolve()
+    for folder in filter(None, os.get_exec_path()):
+        link = Path(folder) / target.name
+        if str(link) != launcher and link.is_file() and link.resolve() == target:
+            log.info("_stable_launcher: %s is this install's %s", link, launcher)
+            return str(link)
+    log.info("_stable_launcher: no link to this install on PATH -- keeping %s",
+             launcher)
+    return launcher
+
+
 def launch_argv(subcommand: str, *args: str) -> list[str]:
     """argv that launches ``trcc <subcommand> [args…]`` for THIS install:
     the running interpreter, ``<sys.executable> -m trcc`` -- right for pipx,
     a venv, a distro package and a source checkout alike.  A frozen build has
-    no ``-m``: its own binary takes the subcommand.
+    no ``-m``: its own binary takes the subcommand.  A package that names its
+    launcher (:data:`LAUNCHER`, Nix) is started by that.
 
     Never the first ``trcc`` on PATH, which is whichever install the shell
     happens to find.  #332: a stray ``~/.local/bin/trcc`` launcher was baked
@@ -262,8 +297,12 @@ def launch_argv(subcommand: str, *args: str) -> list[str]:
     ``gui`` — which is why ``--resume`` reached Linux and neither of the other
     two for a whole release cycle.
     """
-    head = ([sys.executable] if getattr(sys, "frozen", False)
-            else [sys.executable, "-m", "trcc"])
+    if LAUNCHER:
+        head = [_stable_launcher(LAUNCHER)]
+    elif getattr(sys, "frozen", False):
+        head = [sys.executable]
+    else:
+        head = [sys.executable, "-m", "trcc"]
     argv = [*head, subcommand, *args]
     log.debug("launch_argv(%s): %s", subcommand, argv)
     return argv
@@ -372,6 +411,12 @@ WantedBy=default.target
 """
 
 
+#: Where a system that declares its units keeps a user unit: NixOS, whose
+#: flake module declares ours because setup cannot write one there.  Read,
+#: never written.
+_DECLARED_UNITS = Path("/etc/systemd/user")
+
+
 def _systemctl_user(*args: str) -> int:
     """``systemctl --user ARGS``; its exit code, or 127 without systemd."""
     if shutil.which("systemctl") is None:
@@ -398,12 +443,15 @@ class SystemdUserService(AppService):
     """
 
     def __init__(self, config_home: Path | None = None,
-                 systemctl: Any = None) -> None:
+                 systemctl: Any = None,
+                 declared_units: Path | None = None) -> None:
         xdg = os.environ.get("XDG_CONFIG_HOME")
         base = config_home or (Path(xdg) if xdg else Path.home() / ".config")
         self._path = base / "systemd" / "user" / _SERVICE_NAME
+        self._declared = (declared_units or _DECLARED_UNITS) / _SERVICE_NAME
         self._systemctl = systemctl or _systemctl_user
-        log.info("SystemdUserService: unit path = %s", self._path)
+        log.info("SystemdUserService: unit path = %s (declared: %s)",
+                 self._path, self._declared)
 
     @property
     def path(self) -> Path:
@@ -417,6 +465,19 @@ class SystemdUserService(AppService):
         log.info("SystemdUserService.render: ExecStart=%s", exec_cmd)
         return _SERVICE_TEMPLATE.format(exec_cmd=exec_cmd,
                                         already_serving=APP_ALREADY_SERVING_EXIT)
+
+    def unit_text(self) -> str | None:
+        """The unit systemd runs for this user: their own file, else the one
+        the system declares (NixOS) -- systemd's own order.  None: no unit."""
+        for path in (self._path, self._declared):
+            try:
+                text = path.read_text(encoding="utf-8")
+            except OSError:
+                log.debug("SystemdUserService.unit_text: no %s", path)
+                continue
+            log.info("SystemdUserService.unit_text: %s", path)
+            return text
+        return None
 
     def install(self) -> bool:
         """Write the unit, then enable and start it.  True when running."""
@@ -432,10 +493,9 @@ class SystemdUserService(AppService):
         """The unit is there, switched on, and its ``ExecStart`` is this
         install's.  Another install's unit would start other code -- and a
         UI replacing an older App would then meet the same old App again."""
-        try:
-            text = self._path.read_text(encoding="utf-8")
-        except OSError:
-            log.debug("SystemdUserService.runs_this_install: no %s", self._path)
+        text = self.unit_text()
+        if text is None:
+            log.debug("SystemdUserService.runs_this_install: no unit")
             return False
         installed, ours = (next((line for line in unit.splitlines()
                                  if line.startswith("ExecStart=")), None)

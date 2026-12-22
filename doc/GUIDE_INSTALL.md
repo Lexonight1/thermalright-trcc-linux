@@ -255,6 +255,8 @@ trcc gui
 
 > **NixOS note:** The `trcc system setup` command won't work because NixOS manages udev rules declaratively. You don't need it: `programs.trcc-linux.enable = true;` installs the packaged udev rules (`packaging/udev/70-trcc-lcd.rules`, and RGB Lighting's `70-trcc-module-rgb.rules` -- on other systems the module asks for that one when you switch it on), creates the `trcc` group, loads the `sg` module and sets the usb-storage quirks. Don't write your own rules for TRCC devices. The person logged in at the computer reaches the coolers; for TRCC to keep driving them after you log out, or on a machine nobody logs in to, add `users.users.<you>.extraGroups = [ "trcc" ];`.
 
+> **The App as a service on NixOS:** `programs.trcc-linux.enable = true;` also declares the TRCC App as your user service (`trccd.service`), started at login, so the panels keep going when you log out into another session. This is the unit `trcc setup` installs on other distros. To leave it out, add `programs.trcc-linux.service = false;` -- the App then starts when you open TRCC.
+
 > **RGB memory lighting on NixOS:** the RGB page cannot switch it on here, because NixOS builds `/etc` from your configuration. Add `programs.trcc-linux.ramLighting = true;` beside `enable`, run `sudo nixos-rebuild switch`, then restart. It lets the person logged in at the computer open the chipset SMBus, which also holds the memory's own settings chips, so every program they run could reach them. To remove it, set it to `false`, rebuild and restart.
 
 ---

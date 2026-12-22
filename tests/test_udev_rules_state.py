@@ -76,6 +76,27 @@ def test_an_old_etc_copy_hiding_the_packaged_rule_is_reported(dirs) -> None:
     assert f"rm {etc / _NAME}" in (result.fix_hint or "")
 
 
+def test_the_rule_nixos_installs_is_this_versions_rule(dirs) -> None:
+    """NixOS has no /bin/chmod, so the flake's module rewrites the RAPL line's
+    program to coreutils' store path (#207) -- the same rule.  A real NixOS
+    doctor called it "from an older TRCC" (VM, 2026-12-21).  The rewrite is
+    read from flake.nix, so the two cannot drift.
+    MUTATION CHECK: compare the raw text -> fails."""
+    from trcc.adapters.diagnostics.health import check_udev_rules_linux
+
+    etc, _lib = dirs
+    flake = (Path(__file__).parent.parent / "flake.nix").read_text(encoding="utf-8")
+    assert '[ "/bin/chmod" ] [ "${pkgs.coreutils}/bin/chmod" ]' in flake
+    ours = _udev.build_udev_rules()
+    assert "/bin/chmod" in ours
+    (etc / _NAME).write_text(ours.replace(
+        "/bin/chmod", "/nix/store/dq6g7c4js4914pngiy51mj19jj1fnd27-coreutils-9.12/bin/chmod"),
+        encoding="utf-8")
+
+    assert _udev.rules_state().current is True
+    assert check_udev_rules_linux().severity == "OK"
+
+
 def test_setup_leaves_a_current_packaged_rule_in_force(
     dirs, monkeypatch: pytest.MonkeyPatch,
 ) -> None:

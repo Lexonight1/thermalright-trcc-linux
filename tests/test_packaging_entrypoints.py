@@ -365,19 +365,129 @@ def test_the_nix_flake_carries_every_linux_dependency() -> None:
     assert linux - listed == set(), f"missing from flake.nix: {sorted(linux - listed)}"
 
 
-def test_the_nix_flake_hands_turbojpeg_its_library_path() -> None:
+def test_the_nix_flake_hands_trcc_its_library_paths() -> None:
     """find_library answers None on NixOS (no ldconfig, gcc or ld -- measured
-    in a nixos-25.11 container, LD_LIBRARY_PATH or not), so the flake rewrites
-    the adapter's LIBRARY line to the store path.  The line it replaces must
-    exist word for word, or NixOS builds fail -- caught here, not there."""
+    in nixos/nix containers, LD_LIBRARY_PATH or not), so the flake rewrites
+    ``core.shared_libraries.PACKAGED`` to store paths: turbojpeg (#336), portaudio
+    (the doctor said "no PortAudio library" on a build whose sounddevice
+    played, 2026-12-21) and projectM-4 for the Audio Visualizer add-on, whose
+    files no build step can reach.  The line it replaces must exist word for
+    word, or NixOS builds fail -- caught here, not there.  Each key is the
+    name the loader asks for, so a renamed key fails here too."""
     flake = (_ROOT / "flake.nix").read_text(encoding="utf-8")
-    source = (_ROOT / "src/trcc/adapters/render/turbojpeg.py").read_text(encoding="utf-8")
-    replaced = flake.split("--replace-fail '", 1)[1].split("'", 1)[0]
+    source = (_ROOT / "src/trcc/core/shared_libraries.py").read_text(encoding="utf-8")
+    step = flake.split("substituteInPlace src/trcc/core/shared_libraries.py", 1)[1]
+    replaced, written = (part.split("'", 1)[0] for part in step.split("'", 4)[1:4:2])
 
-    assert "substituteInPlace src/trcc/adapters/render/turbojpeg.py" in flake
-    assert replaced == "LIBRARY: str | None = None"
+    assert replaced == "PACKAGED: dict[str, str] = {}"
     assert f"\n{replaced}\n" in source
-    assert "${pkgs.lib.getLib pkgs.libjpeg_turbo}/lib/libturbojpeg.so.0" in flake
+    assert written == (
+        'PACKAGED: dict[str, str] = {'
+        '"turbojpeg": "${pkgs.lib.getLib pkgs.libjpeg_turbo}/lib/libturbojpeg.so.0", '
+        '"portaudio": "${pkgs.lib.getLib pkgs.portaudio}/lib/libportaudio.so.2", '
+        '"projectM-4": "${pkgs.lib.getLib pkgs.libprojectm}/lib/libprojectM-4.so.4"}')
+    asked = {
+        "turbojpeg": "src/trcc/adapters/render/turbojpeg.py",
+        "portaudio": "src/trcc/adapters/diagnostics/health.py",
+        "projectM-4": "src/trcc/modules/visualizer/adapters/projectm.py",
+    }
+    for name, path in asked.items():
+        assert f'"{name}"' in (_ROOT / path).read_text(encoding="utf-8"), (name, path)
+
+
+def test_the_nix_flake_carries_what_hears_suspend_and_resume() -> None:
+    """dbus-python and PyGObject are not pyproject dependencies -- other
+    installs borrow the system's copies -- so the dependency test above cannot
+    see them.  A Nix closure holds only what is listed: without them the
+    doctor's power-events line warned and panels were not restored after
+    sleep (measured 2026-12-21)."""
+    flake = (_ROOT / "flake.nix").read_text(encoding="utf-8")
+    block = flake.split("dependencies = with python.pkgs; [", 1)[1].split("];", 1)[0]
+    listed = {line.split("#", 1)[0].strip() for line in block.splitlines()} - {""}
+
+    assert {"dbus-python", "pygobject3"} - listed == set()
+
+
+def test_the_nix_wrapper_gives_child_pythons_its_libraries() -> None:
+    """A Nix-wrapped script's libraries come from a line patched into the
+    script, so ``sys.executable -m trcc daemon`` answered "No module named
+    trcc" and the doctor's REST API check "No module named 'pydantic'"
+    (measured 2026-12-21).  The wrapper exports them as PYTHONPATH -- TRCC's
+    own site-packages and every dependency's."""
+    flake = (_ROOT / "flake.nix").read_text(encoding="utf-8")
+    args = flake.split("makeWrapperArgs = [", 1)[1].split("];", 1)[0]
+
+    assert ('"--prefix" "PYTHONPATH" ":"\n            '
+            '"${placeholder "out"}/${python.sitePackages}:'
+            '${python.pkgs.makePythonPath dependencies}"') in args
+    assert "buildPythonApplication rec {" in flake      # `dependencies` above
+
+
+def test_the_nix_flake_names_the_launcher_for_login_entries() -> None:
+    """A login entry or a systemd unit starts TRCC with no wrapper around it,
+    where ``<python> -m trcc`` cannot import trcc on Nix; the flake rewrites
+    ``_autostart.LAUNCHER`` to the package's own ``bin/trcc``.  The line must
+    exist word for word, or NixOS builds fail."""
+    flake = (_ROOT / "flake.nix").read_text(encoding="utf-8")
+    source = (_ROOT / "src/trcc/adapters/system/_autostart.py").read_text(encoding="utf-8")
+    step = flake.split("substituteInPlace src/trcc/adapters/system/_autostart.py", 1)[1]
+    replaced = step.split("--replace-fail '", 1)[1].split("'", 1)[0]
+
+    assert replaced == "LAUNCHER: str | None = None"
+    assert f"\n{replaced}\n" in source
+    assert 'LAUNCHER: str | None = "${placeholder "out"}/bin/trcc"' in step.split("\n\n", 1)[0]
+
+
+def test_the_nixos_module_declares_the_unit_trcc_setup_writes() -> None:
+    """NixOS cannot run ``trcc setup``, so the flake's module declares the
+    App's user service.  It is a second copy of ``_SERVICE_TEMPLATE``: every
+    line the app's unit has, the module must set to the same value, or the
+    two drift.  ``ExecStart`` is each install's own launcher.  Measured
+    2026-12-21: the module's evaluated ``trccd.service`` matched line for line.
+    MUTATION CHECK: change RestartSec in either -> fails."""
+    from trcc.adapters.system._autostart import SystemdUserService
+
+    unit = dict(line.split("=", 1) for line in
+                SystemdUserService().render().splitlines() if "=" in line)
+    flake = (_ROOT / "flake.nix").read_text(encoding="utf-8")
+    block = flake.split("systemd.user.services.trccd = {", 1)[1].split("\n          })", 1)[0]
+    declared = {key.strip(): value.strip().strip('[]"; ').strip('"')
+                for key, value in (line.split("=", 1) for line in block.splitlines()
+                                   if "=" in line and not line.rstrip().endswith("{"))}
+
+    assert unit.pop("ExecStart").endswith(" daemon")
+    assert declared.pop("ExecStart") == "/run/current-system/sw/bin/trcc daemon"
+    assert unit == {
+        "Description": declared["description"],
+        "Documentation": declared["documentation"],
+        "Type": declared["Type"],
+        "Restart": declared["Restart"],
+        "RestartSec": declared["RestartSec"],
+        "RestartPreventExitStatus": declared["RestartPreventExitStatus"],
+        "Environment": "QT_QPA_PLATFORM=" + declared["environment.QT_QPA_PLATFORM"],
+        "WantedBy": declared["wantedBy"],
+    }
+
+
+def test_the_nix_wrapper_carries_wayland_screen_capture() -> None:
+    """PipeWire capture imports Gst, GstApp and GstVideo through PyGObject and
+    needs the ``pipewiresrc`` plugin: bindings (gst-python), typelib folders
+    and plugin folders, all three named or the import fails on Nix.
+    Measured 2026-12-21 in a nixos/nix container: PIPEWIRE_AVAILABLE True and
+    every pipeline element found."""
+    flake = (_ROOT / "flake.nix").read_text(encoding="utf-8")
+    block = flake.split("dependencies = with python.pkgs; [", 1)[1].split("];", 1)[0]
+    listed = {line.split("#", 1)[0].strip() for line in block.splitlines()}
+    libraries = flake.split("captureLibraries = [", 1)[1].split("];", 1)[0].split()
+    args = flake.split("makeWrapperArgs = [", 1)[1].split("];", 1)[0]
+
+    assert "gst-python" in listed
+    assert libraries == ["pkgs.gst_all_1.gstreamer", "pkgs.gst_all_1.gst-plugins-base",
+                         "pkgs.pipewire"]
+    assert ('"--prefix" "GI_TYPELIB_PATH" ":"\n            "${pkgs.lib.makeSearchPathOutput '
+            '"out" "lib/girepository-1.0" captureLibraries}"') in args
+    assert ('"--prefix" "GST_PLUGIN_SYSTEM_PATH_1_0" ":"\n            "${pkgs.lib.'
+            'makeSearchPathOutput "out" "lib/gstreamer-1.0" captureLibraries}"') in args
 
 
 # ── Packages that install, measured in containers (2026-10-09, v9.10.8) ──

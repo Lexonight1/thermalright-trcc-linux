@@ -11,8 +11,11 @@
       let
         pkgs = nixpkgs.legacyPackages.${system};
         python = pkgs.python3;
+        captureLibraries = [
+          pkgs.gst_all_1.gstreamer pkgs.gst_all_1.gst-plugins-base pkgs.pipewire
+        ];
       in {
-        packages.default = python.pkgs.buildPythonApplication {
+        packages.default = python.pkgs.buildPythonApplication rec {
           pname = "trcc-linux";
           version = (builtins.fromTOML (builtins.readFile ./pyproject.toml)).project.version;
           pyproject = true;
@@ -41,9 +44,29 @@
             nvidia-ml-py    # NVIDIA GPU temp/usage/clock — always on for NixOS
                             # users (the reader self-guards on non-NVIDIA hosts;
                             # NixOS can't `pip install` the optional extra) — #207
+            dbus-python     # suspend/resume from logind: panels are restored
+            pygobject3      # after sleep.  Other distros borrow the system's
+                            # copies; a Nix closure has only what is listed.
+            gst-python      # GNOME/KDE Wayland screen capture (PipeWire)
           ];
 
           nativeBuildInputs = [ pkgs.makeWrapper ];
+
+          # A Nix-wrapped script gets its libraries from a line patched into
+          # the script, so the interpreter alone has none: a child Python
+          # (`sys.executable -m trcc daemon` starting the App, the doctor's
+          # REST API check) found neither trcc nor pydantic.  PYTHONPATH is
+          # inherited, so those children see what this process sees.
+          makeWrapperArgs = [
+            "--prefix" "PYTHONPATH" ":"
+            "${placeholder "out"}/${python.sitePackages}:${python.pkgs.makePythonPath dependencies}"
+            # Wayland screen capture: PyGObject finds GStreamer's bindings,
+            # and GStreamer its plugins (pipewiresrc among them), by these.
+            "--prefix" "GI_TYPELIB_PATH" ":"
+            "${pkgs.lib.makeSearchPathOutput "out" "lib/girepository-1.0" captureLibraries}"
+            "--prefix" "GST_PLUGIN_SYSTEM_PATH_1_0" ":"
+            "${pkgs.lib.makeSearchPathOutput "out" "lib/gstreamer-1.0" captureLibraries}"
+          ];
 
           propagatedBuildInputs = [
             pkgs.portaudio
@@ -53,15 +76,24 @@
             pkgs.ffmpeg
           ];
 
-          # JPEG panel frames at full colour (#336).  find_library finds
-          # nothing on NixOS (no ldconfig, gcc or ld), so the TurboJPEG adapter
-          # is handed the store path -- which alone puts the library in the
-          # closure (propagating it would add its -bin and -dev too).
-          # --replace-fail stops this build if that line is ever renamed.
+          # find_library finds nothing on NixOS (no ldconfig, gcc or ld), so
+          # TRCC's core is handed each library's store path (#336) -- which
+          # alone puts the library in the closure (propagating it would add
+          # its -bin and -dev too).  --replace-fail stops this build if that
+          # line is ever renamed.
           postPatch = ''
-            substituteInPlace src/trcc/adapters/render/turbojpeg.py \
-              --replace-fail 'LIBRARY: str | None = None' \
-                             'LIBRARY: str | None = "${pkgs.lib.getLib pkgs.libjpeg_turbo}/lib/libturbojpeg.so.0"'
+            # turbojpeg: JPEG panel frames.  portaudio: the doctor's line (it
+            # said "no PortAudio library" while sounddevice played fine).
+            # projectM-4: the Audio Visualizer add-on, which no build step
+            # can reach -- it asks TRCC's core where the library is.
+            substituteInPlace src/trcc/core/shared_libraries.py \
+              --replace-fail 'PACKAGED: dict[str, str] = {}' \
+                             'PACKAGED: dict[str, str] = {"turbojpeg": "${pkgs.lib.getLib pkgs.libjpeg_turbo}/lib/libturbojpeg.so.0", "portaudio": "${pkgs.lib.getLib pkgs.portaudio}/lib/libportaudio.so.2", "projectM-4": "${pkgs.lib.getLib pkgs.libprojectm}/lib/libprojectM-4.so.4"}'
+            # A login entry or a systemd unit starts TRCC with no wrapper
+            # around it, so they name the launcher, not `python -m trcc`.
+            substituteInPlace src/trcc/adapters/system/_autostart.py \
+              --replace-fail 'LAUNCHER: str | None = None' \
+                             'LAUNCHER: str | None = "${placeholder "out"}/bin/trcc"'
           '';
 
           # Skip tests during build (they need USB devices)
@@ -119,7 +151,7 @@
           packages = [
             (python.withPackages (ps: with ps; [
               pyside6 numpy psutil pyusb pyudev hidapi click typer fastapi cryptography uvicorn
-              python-multipart prompt-toolkit sounddevice
+              python-multipart prompt-toolkit sounddevice dbus-python pygobject3
               pytest pytest-cov pytest-xdist httpx nvidia-ml-py ruff
             ]))
             pkgs.portaudio
@@ -145,10 +177,17 @@
             # write this rule -- it is declared instead, and TRCC reads it.
             ramLighting = lib.mkEnableOption
               "RGB memory lighting: the user at the seat may open the chipset SMBus";
+            # On by default, as `trcc setup` installs it on every other
+            # distro; NixOS cannot run setup, so the unit is declared here.
+            service = lib.mkOption {
+              type = lib.types.bool;
+              default = true;
+              description = "Run the TRCC App as a user service from login, so the panels keep going through a logout into another session.";
+            };
           };
 
           config = lib.mkIf cfg.enable (lib.mkMerge [ {
-            environment.systemPackages = [ self.packages.${pkgs.system}.default ];
+            environment.systemPackages = [ self.packages.${pkgs.stdenv.hostPlatform.system}.default ];
 
             # Both rule files tag uaccess, which 73-seat-late.rules applies --
             # extraRules land in 99-local.rules, too late, so each goes in as
@@ -177,6 +216,30 @@
               options usb-storage quirks=0402:3922:u,0416:5406:u,87cd:70db:u
             '';
           }
+          (lib.mkIf cfg.service {
+            # The unit `trcc setup` writes elsewhere (_SERVICE_TEMPLATE,
+            # adapters/system/_autostart.py) -- tests/ gate the two agree.
+            systemd.user.services.trccd = {
+              description = "TRCC Linux -- the App that drives your panels";
+              documentation = [ "https://github.com/Lexonight1/thermalright-trcc-linux" ];
+              wantedBy = [ "default.target" ];
+              environment.QT_QPA_PLATFORM = "offscreen";
+              # A NixOS unit's PATH is a handful of core tools.  The App
+              # looks tools up as a shell-started one does (pw-record, the
+              # package manager, pkexec), so it gets the system's profile.
+              path = [ "/run/wrappers" "/run/current-system/sw" ];
+              serviceConfig = {
+                Type = "simple";
+                # The profile's link, as the App names itself here
+                # (_stable_launcher): it recognises this unit as its own,
+                # and a restart after an update runs the new version.
+                ExecStart = "/run/current-system/sw/bin/trcc daemon";
+                Restart = "on-failure";
+                RestartSec = 5;
+                RestartPreventExitStatus = 75;
+              };
+            };
+          })
           (lib.mkIf cfg.ramLighting {
             # A 70- rule package, like the RGB rule: uaccess must land before
             # 73-seat-late.rules.  i2c-dev creates the bus's device file.

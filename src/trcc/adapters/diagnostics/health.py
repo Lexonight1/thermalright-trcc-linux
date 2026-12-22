@@ -18,7 +18,6 @@ go through that function, so registration = inclusion.
 from __future__ import annotations
 
 import ctypes
-import ctypes.util
 import importlib
 import logging
 import os
@@ -30,7 +29,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
-from ...core import toolchain
+from ...core import shared_libraries, toolchain
 from ...core.diagnostics import HealthCheckResult, HealthReport, Severity
 from ...core.models import OUR_PACKAGE, SUBPROCESS_NO_WINDOW, ModuleInfo
 from ...core.ports import Paths, Platform
@@ -730,7 +729,7 @@ def check_device_group_linux() -> HealthCheckResult:
     from ..system._autostart import SystemdUserService
     from ..system._udev import DEVICE_GROUP
 
-    if not SystemdUserService().path.is_file():
+    if SystemdUserService().unit_text() is None:
         log.info("check_device_group_linux: no user service -- nothing to keep")
         return HealthCheckResult(
             name="device-group", severity="OK",
@@ -1100,7 +1099,10 @@ def check_screencast_sound() -> HealthCheckResult:
     sound device."""
     log.info("check_screencast_sound: called")
     sounddevice = _installed("sounddevice", "sounddevice")
-    name = ctypes.util.find_library("portaudio")
+    # Through core.shared_libraries: find_library alone answers None on NixOS, and
+    # the doctor said "no PortAudio library" on a build whose sounddevice
+    # reported PortAudio V19.7.0 (2026-12-21).
+    name = shared_libraries.find("portaudio")
     portaudio = None
     if name is not None:
         try:
