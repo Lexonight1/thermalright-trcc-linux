@@ -23,14 +23,41 @@ from .tile_grid import TileSkin
 log = logging.getLogger(__name__)
 
 
+#: The boxes a user types text in, and those for a number.
+_TEXT_BOXES = ("QLineEdit", "QPlainTextEdit", "QTextEdit")
+_NUMBER_BOXES = ("QSpinBox", "QDoubleSpinBox")
+
+
+def typed_fields(*, text: str, background: str, edge: str, focus: str,
+                 disabled: str, selection: str) -> str:
+    """The style of every box a user types in, in a GUI's colours -- without
+    one Qt draws them in the system's, white on a dark window.
+
+    A number box takes the colours only: given a border too, Qt stops drawing
+    its arrows in the text's colour, and they are black on the dark."""
+    log.debug("typed_fields: %s on %s", text, background)
+    boxes = (*_TEXT_BOXES, *_NUMBER_BOXES)
+    return (f"{', '.join(boxes)} {{ background-color: {background}; color: {text}; "
+            f"selection-background-color: {selection}; selection-color: {text}; }}"
+            f"{', '.join(_TEXT_BOXES)} {{ border: 1px solid {edge}; "
+            f"border-radius: 3px; padding: 2px 6px; }}"
+            f"{', '.join(f'{box}:focus' for box in _TEXT_BOXES)} "
+            f"{{ border-color: {focus}; }}"
+            f"{', '.join(f'{box}:disabled' for box in boxes)} {{ color: {disabled}; }}"
+            # The line inside a number box or an editable pick is a QLineEdit
+            # too: its box is already drawn round it.
+            "QAbstractSpinBox QLineEdit, QComboBox QLineEdit "
+            "{ background: transparent; border: none; padding: 0; }")
+
+
 @dataclass(frozen=True, slots=True)
 class ModuleLook:
     """What a GUI hands a module's page: its look, nothing else.  Every field
     is the GUI's own; none has a default, so a GUI says all of it."""
     #: A gallery's tiles.
     tiles: TileSkin
-    #: The controls under a gallery -- labels, buttons (a lit one: ``:checked``),
-    #: picks, sliders (a style sheet).
+    #: The page's controls -- labels, buttons (a lit one: ``:checked``), picks,
+    #: sliders, boxes to type in (:func:`typed_fields`) (a style sheet).
     controls: str
     #: The name of a tile that cannot be used here (a colour).
     dimmed: str

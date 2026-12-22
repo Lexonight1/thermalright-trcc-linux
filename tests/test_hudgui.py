@@ -578,6 +578,21 @@ def test_sensors_write_a_value_as_the_guis_picker_and_follow_the_unit_back(
 # ── Modules ──────────────────────────────────────────────────────────────
 
 
+def test_the_control_centers_boxes_are_dark(window: Any, qtbot: Any) -> None:
+    """Its picks and its number box were the system's white on the dark
+    panel.  MUTATION CHECK: drop ``hud_module_look`` from ``ControlCenter``."""
+    from test_module_look import fill_of
+
+    from trcc.ui.hudgui.window import DROP_HEIGHT
+
+    window.bar.buttons["Control Center"].click()
+    center = window.panel("Control Center")
+    qtbot.waitUntil(lambda: window.drop.height() == DROP_HEIGHT)   # down: all drawn
+    fills = {name: fill_of(getattr(center, name)).lightness()
+             for name in ("unit_box", "refresh_box", "gpu_box", "language_box")}
+    assert max(fills.values()) < 60, fills
+
+
 def test_modules_is_the_shared_list_and_follows_a_switch_from_another_ui(
         window: Any, qtbot: Any) -> None:
     """The gui's and qtgui's list (``qt_modules.ModulesView``): every module

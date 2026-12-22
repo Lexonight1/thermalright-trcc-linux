@@ -38,6 +38,7 @@ from ...core.commands import (
 )
 from ...core.models import MAX_REFRESH_INTERVAL_S, MIN_REFRESH_INTERVAL_S
 from ..qt_words import say, say_item
+from .settings_look import hud_module_look
 
 if TYPE_CHECKING:
     from ...core.commands import Command
@@ -63,7 +64,8 @@ class ControlCenter(QWidget):
         super().__init__(parent)
         log.info("ControlCenter: built")
         self._app = app
-        self.setStyleSheet(_STYLE)
+        # hudgui's picks and boxes, as on a module's page; then this page's own.
+        self.setStyleSheet(hud_module_look().controls + _STYLE)
         form = QFormLayout(self)
         form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
         form.setFormAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)

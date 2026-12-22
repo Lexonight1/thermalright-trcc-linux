@@ -16,7 +16,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QWidget
 
-from ..module_page import ModuleLook
+from ..module_page import ModuleLook, typed_fields
 from ..qt_assets import Assets
 from ..settings_panel.settings_skin import SettingsSkin
 from ..tile_grid import TileSkin
@@ -173,7 +173,11 @@ def hud_module_look() -> ModuleLook:
                   "QPushButton:disabled { color: rgba(223, 229, 234, 90); }"
                   f"QComboBox QAbstractItemView {{ background-color: #10202b; color: {TEXT}; "
                   "selection-background-color: rgba(127, 212, 255, 70); }"
-                  "QSlider::groove:horizontal { background: rgba(255, 255, 255, 30); "
+                  + typed_fields(text=TEXT, background="rgba(0, 0, 0, 90)",
+                                 edge="rgba(255, 255, 255, 40)", focus=ACCENT,
+                                 disabled="rgba(223, 229, 234, 90)",
+                                 selection="rgba(127, 212, 255, 70)")
+                  + "QSlider::groove:horizontal { background: rgba(255, 255, 255, 30); "
                   "height: 6px; border-radius: 3px; }"
                   f"QSlider::sub-page:horizontal {{ background: {ACCENT}; border-radius: 3px; }}"
                   f"QSlider::handle:horizontal {{ background: {TEXT}; width: 12px; "

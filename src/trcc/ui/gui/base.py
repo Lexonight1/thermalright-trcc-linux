@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...core.logs import per_frame
-from ..module_page import ModuleLook
+from ..module_page import ModuleLook, typed_fields
 from ..qt_panel import BasePanel as BasePanel
 from ..tile_grid import BaseThemeBrowser, BaseThumbnail, TileSkin
 from .constants import Colors, Layout, Sizes, Styles
@@ -453,6 +453,9 @@ def gui_module_look() -> ModuleLook:
                   "QPushButton:disabled { color: #666; }"
                   "QComboBox QAbstractItemView { background-color: #2b2b2b; color: white; "
                   "selection-background-color: #4a4a4a; }"
+                  + typed_fields(text=Colors.TEXT, background="rgba(0, 0, 0, 70)",
+                                 edge="#555", focus=Colors.PAGE_GOLD,
+                                 disabled="#666", selection="#4a4a4a")
                   + Styles.SLIDER
                   + f"QSlider::groove:horizontal {{ background: {Colors.BUTTON_BG}; "
                     f"height: 6px; border-radius: 3px; }}"),
