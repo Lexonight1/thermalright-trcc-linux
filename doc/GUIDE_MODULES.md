@@ -185,7 +185,11 @@ class WeatherModule(BaseModule, key="weather"):
     """Publishes the reading ``weather:outside`` every 15 minutes."""
 
     title, summary = "Weather", "The temperature outside, for any theme."
-    _celsius: float | None = None
+
+    def __init__(self) -> None:
+        log.debug("weather: made")
+        self._celsius: float | None = None
+        self._refreshing = threading.Lock()
 
     def _enable(self, host: ModuleHost) -> None:
         """Nothing to register: the reading is declared in module.json."""
@@ -210,10 +214,17 @@ class WeatherModule(BaseModule, key="weather"):
     def _run(self, stopped: threading.Event) -> None:
         log.info("weather: reading every %d s", EVERY_S)
         while not stopped.is_set():
-            value = self.temperature()
-            if not stopped.is_set():
-                self._publish(value)
+            self._refresh(stopped)
             stopped.wait(EVERY_S)
+
+    def _refresh(self, stopped: threading.Event | None = None) -> None:
+        """Fetch and publish, one at a time -- so a slow answer for the old
+        place never lands after the new place's."""
+        log.debug("weather: refreshing")
+        with self._refreshing:
+            value = self.temperature()
+            if stopped is None or not stopped.is_set():
+                self._publish(value)
 
     def _publish(self, celsius: float | None) -> None:
         """The panel's reading, and word to every window."""
@@ -249,7 +260,7 @@ class WeatherModule(BaseModule, key="weather"):
         log.info("weather: set_place %r %r", zip_code, country)
         place = self._find(zip_code, country)
         self.host.settings.save_app({**self.host.settings.app(), **place})
-        self._publish(self.temperature())
+        self._refresh()
         return self.now()
 
     def set_unit(self, unit: str) -> str:
@@ -366,7 +377,7 @@ class _WeatherCommand(ModuleCommand[WeatherResult, "WeatherModule"]):
 @dataclass(frozen=True, slots=True)
 class SetWeatherPlace(_WeatherCommand):
     """Show the temperature at *zip_code* in *country* (two letters)."""
-    TAKES_S: ClassVar[float | None] = 45.0      # two fetches, 20 s each at most
+    TAKES_S: ClassVar[float | None] = 65.0      # three fetches in a row, 20 s each at most
     zip_code: str
     country: str = "US"
 
@@ -450,18 +461,33 @@ Most of it is labels and boxes. This is the part to know: the page asks the App 
             self._ask()
 
     def _ask(self) -> None:
-        log.debug("WeatherPage._ask")
-        dispatch_in_background(self._app, WeatherNow(), self._show,
-                               failed=_no_answer)
+        """What the weather is now -- one question at a time, so an old
+        answer never lands on top of a newer one."""
+        log.debug("WeatherPage._ask: already asking=%s", self._asking)
+        self._ask_again = self._asking
+        if not self._asking:
+            self._asking = True
+            dispatch_in_background(self._app, WeatherNow(), self._show,
+                                   failed=_no_answer)
+
+    def _show(self, result: WeatherResult) -> None:
+        log.debug("WeatherPage._show: %s", result)
+        self._asking = False
+        if self._ask_again:
+            self._ask()
+        elif result.ok:
+            self.now.setText(result.message)
+            for unit, button in self.units.items():
+                button.setChecked(unit == result.unit)
+        else:
+            self.problem.setText(result.message)
 
     def _on_show(self) -> None:
         """The internet can be slow, so the window never waits for it."""
         log.info("WeatherPage._on_show: %r %r", self.zip_code.text(), self.country.text())
         self.button.setEnabled(False)
-        dispatch_in_background(
-            self._app, SetWeatherPlace(zip_code=self.zip_code.text().strip(),
-                                       country=self.country.text().strip()),
-            self._shown, failed=_no_answer)
+        self._send(SetWeatherPlace(zip_code=self.zip_code.text().strip(),
+                                   country=self.country.text().strip()))
 ```
 
 **7. Run it.** After an edit, switch developer mode off and on again to pick it up; a window that is already open shows a changed page once you reopen it.

@@ -16,6 +16,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from PySide6.QtCore import QCoreApplication
+from PySide6.QtWidgets import QLabel
 
 from trcc import modules as module_folders
 from trcc.adapters.modules import read_manifest
@@ -48,13 +50,23 @@ class _OpenMeteo(HttpFetcher):
         self.asked: list[str] = []
         #: Addresses starting with this get no answer.
         self.down = "offline"
+        #: Set: Beverly Hills' temperature is slow, until it is cleared.
+        self.slow = threading.Event()
+        self.go = threading.Event()
 
     def fetch(self, url: str, **_: Any) -> bytes:
         if "open-meteo" not in url or url.startswith(self.down):
             raise HttpFetchError(f"GET {url}: down")
         self.asked.append(url)
         if "geocoding-api" not in url:
+            if "latitude=40.7" in url:
+                return b'{"current": {"temperature_2m": 20.0}}'
+            if self.slow.is_set():
+                assert self.go.wait(5)
             return b'{"current": {"temperature_2m": 7.5}}'
+        if "name=10001&countryCode=US" in url:
+            return (b'{"results": [{"name": "New York", "latitude": 40.71427,'
+                    b' "longitude": -74.00597}]}')
         if "name=90210&countryCode=US" not in url:
             return b'{"generationtime_ms": 0.5}'
         return json.dumps({"results": [{"name": "Beverly Hills", "latitude": 34.07362,
@@ -134,34 +146,57 @@ def test_the_weather_has_its_own_unit(app: App, web: _OpenMeteo, cli_runner: Any
     assert _weather(cli_runner, "--unit", "k") == (1, "Choose C or F")
 
 
+def _settle() -> None:
+    """Every question the page has asked is answered, and shown."""
+    from trcc.ui import qt_background
+
+    QCoreApplication.processEvents()
+    while qt_background._the_relay()._waiting:         # an answer not shown yet
+        assert qt_background.drain() == []
+        QCoreApplication.processEvents()
+
+
 def test_its_page_sets_the_place_and_follows_the_other_windows(
-        app: App, cli_runner: Any, qtbot: Any) -> None:
+        app: App, qtbot: Any) -> None:
     """The page's button works, and a place or unit set elsewhere shows too.
-    MUTATION CHECK: drop ``host.publish(WeatherChanged())``."""
+    MUTATION CHECK: drop ``host.publish(WeatherChanged())``, or show a
+    refusal on ``now`` -- a late answer wiped it (CI 3.14, 2026-12-22)."""
     from trcc.ui._module_faces import module_page
+    from trcc.ui.bus_bridge import BusBridge
     from trcc.ui.gui.base import gui_module_look
 
     _switch(app, True)
+    core: Any = module_folders.part("weather", "core")
     make: Any = module_page("weather")
     page = make(app=app, look=gui_module_look())
     qtbot.addWidget(page)
-    for event in page.EVENTS:                          # as each window does
-        app.events.subscribe(event, page.on_settings_changed)
+    bridge = BusBridge(app.events)                     # as each window does
+    for event in page.EVENTS:
+        bridge.forward(event, "settings_changed")
+    bridge.settings_changed.connect(page.on_settings_changed)
     page.zip_code.setText("00000")
     page.button.click()
     assert not page.button.isEnabled()
     qtbot.waitUntil(page.button.isEnabled)
-    assert page.now.text() == ("No place found for 00000 in US "
-                               "-- try the town's name instead")
-    assert _weather(cli_runner, "90210")[0] == 0
+    refused = "No place found for 00000 in US -- try the town's name instead"
+    page.on_settings_changed(core.WeatherChanged())    # the weather, asked again,
+    page.on_settings_changed(core.WeatherChanged())    # never wipes the refusal
+    _settle()
+    assert refused in [label.text() for label in page.findChildren(QLabel)]
+    # Another window: a Command to the App.  Never the CLI here -- in this
+    # process it sets logging up again, closing the log under a page's worker.
+    assert app.dispatch(core.SetWeatherPlace(zip_code="90210")).ok
     qtbot.waitUntil(lambda: page.now.text() == "Beverly Hills: 45.5 °F")
     page.units["C"].click()
     qtbot.waitUntil(lambda: page.now.text() == "Beverly Hills: 7.5 °C")
+    qtbot.waitUntil(lambda: page.problem.text() == "")
     assert [u for u, b in page.units.items() if b.isChecked()] == ["C"]
-    assert _weather(cli_runner, "--unit", "F")[0] == 0
+    assert app.dispatch(core.SetWeatherUnit(unit="F")).ok
     qtbot.waitUntil(page.units["F"].isChecked)
     page.set_language("de")
     assert page.button.text() == "Wetter anzeigen"
+    bridge.settings_changed.disconnect(page.on_settings_changed)
+    _settle()                                          # no question outlives the App
 
 
 def test_the_place_is_kept_and_read_again_when_switched_on(
@@ -176,6 +211,29 @@ def test_the_place_is_kept_and_read_again_when_switched_on(
     assert _outside(app) is None
     _switch(app, True)
     _until(lambda: _outside(app) == 45.5)
+
+
+def test_a_slow_answer_for_the_old_place_never_replaces_the_new(
+        app: App, web: _OpenMeteo) -> None:
+    """MUTATION CHECK: drop the lock in ``_refresh``, and 45.5 -- Beverly
+    Hills' -- is what New York shows."""
+    _switch(app, True)
+    core: Any = module_folders.part("weather", "core")
+    assert app.dispatch(core.SetWeatherPlace(zip_code="90210")).ok
+    _switch(app, False)
+    web.asked.clear()
+    web.slow.set()
+    _switch(app, True)                                 # its thread asks for 90210
+    _until(lambda: len(web.asked) == 1)
+    move = threading.Thread(target=app.dispatch,
+                            args=(core.SetWeatherPlace(zip_code="10001"),))
+    move.start()
+    move.join(0.3)                                     # done already, without the lock
+    web.go.set()
+    move.join(5)
+    time.sleep(0.1)                                    # the slow one has landed too
+    assert _outside(app) == 68.0
+    assert app.dispatch(core.WeatherNow()).message == "New York: 68.0 °F"
 
 
 def _until(true: Callable[[], bool]) -> None:

@@ -26,7 +26,11 @@ class WeatherModule(BaseModule, key="weather"):
     """Publishes the reading ``weather:outside`` every 15 minutes."""
 
     title, summary = "Weather", "The temperature outside, for any theme."
-    _celsius: float | None = None
+
+    def __init__(self) -> None:
+        log.debug("weather: made")
+        self._celsius: float | None = None
+        self._refreshing = threading.Lock()
 
     def _enable(self, host: ModuleHost) -> None:
         """Nothing to register: the reading is declared in module.json."""
@@ -51,10 +55,17 @@ class WeatherModule(BaseModule, key="weather"):
     def _run(self, stopped: threading.Event) -> None:
         log.info("weather: reading every %d s", EVERY_S)
         while not stopped.is_set():
-            value = self.temperature()
-            if not stopped.is_set():
-                self._publish(value)
+            self._refresh(stopped)
             stopped.wait(EVERY_S)
+
+    def _refresh(self, stopped: threading.Event | None = None) -> None:
+        """Fetch and publish, one at a time -- so a slow answer for the old
+        place never lands after the new place's."""
+        log.debug("weather: refreshing")
+        with self._refreshing:
+            value = self.temperature()
+            if stopped is None or not stopped.is_set():
+                self._publish(value)
 
     def _publish(self, celsius: float | None) -> None:
         """The panel's reading, and word to every window."""
@@ -82,7 +93,7 @@ class WeatherModule(BaseModule, key="weather"):
         log.info("weather: set_place %r %r", zip_code, country)
         place = self._find(zip_code, country)
         self.host.settings.save_app({**self.host.settings.app(), **place})
-        self._publish(self.temperature())
+        self._refresh()
         return self.now()
 
     def set_unit(self, unit: str) -> str:

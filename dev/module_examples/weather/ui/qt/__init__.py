@@ -52,7 +52,10 @@ class WeatherPage(QWidget, ModulePage):
         super().__init__(parent)
         self._app = app
         self.setStyleSheet(look.controls)            # the window's look, not its own
+        self._asking = self._ask_again = False
         self.now = QLabel(self)
+        self.problem = QLabel(self)                  # why the last try did not work
+        self.problem.setStyleSheet(look.status)
         self.zip_code = QLineEdit(self)
         self.country = QLineEdit("US", self)
         self.button = say(QPushButton(self), "Show the weather")
@@ -75,7 +78,8 @@ class WeatherPage(QWidget, ModulePage):
         layout.addWidget(say(QLabel(self), "Temperature unit"), 3, 0)
         layout.addLayout(units, 3, 1)
         layout.addWidget(self.now, 4, 0, 1, 3)
-        layout.setRowStretch(5, 1)                   # spare room below and beside,
+        layout.addWidget(self.problem, 5, 0, 1, 3)
+        layout.setRowStretch(6, 1)                   # spare room below and beside,
         layout.setColumnStretch(2, 1)                # so the boxes stay small
         self._ask()
 
@@ -90,34 +94,48 @@ class WeatherPage(QWidget, ModulePage):
             self._ask()
 
     def _ask(self) -> None:
-        log.debug("WeatherPage._ask")
-        dispatch_in_background(self._app, WeatherNow(), self._show,
-                               failed=_no_answer)
+        """What the weather is now -- one question at a time, so an old
+        answer never lands on top of a newer one."""
+        log.debug("WeatherPage._ask: already asking=%s", self._asking)
+        self._ask_again = self._asking
+        if not self._asking:
+            self._asking = True
+            dispatch_in_background(self._app, WeatherNow(), self._show,
+                                   failed=_no_answer)
+
+    def _show(self, result: WeatherResult) -> None:
+        log.debug("WeatherPage._show: %s", result)
+        self._asking = False
+        if self._ask_again:
+            self._ask()
+        elif result.ok:
+            self.now.setText(result.message)
+            for unit, button in self.units.items():
+                button.setChecked(unit == result.unit)
+        else:
+            self.problem.setText(result.message)
 
     def _on_show(self) -> None:
         """The internet can be slow, so the window never waits for it."""
         log.info("WeatherPage._on_show: %r %r", self.zip_code.text(), self.country.text())
         self.button.setEnabled(False)
-        dispatch_in_background(
-            self._app, SetWeatherPlace(zip_code=self.zip_code.text().strip(),
-                                       country=self.country.text().strip()),
-            self._shown, failed=_no_answer)
+        self._send(SetWeatherPlace(zip_code=self.zip_code.text().strip(),
+                                   country=self.country.text().strip()))
 
     def _on_unit(self, unit: str, _checked: bool = False) -> None:
         log.info("WeatherPage._on_unit: %s", unit)
-        dispatch_in_background(self._app, SetWeatherUnit(unit=unit), self._show,
-                               failed=_no_answer)
+        self._send(SetWeatherUnit(unit=unit))
 
-    def _shown(self, result: WeatherResult) -> None:
-        log.info("WeatherPage._shown: ok=%s", result.ok)
+    def _send(self, command: SetWeatherPlace | SetWeatherUnit) -> None:
+        log.debug("WeatherPage._send: %s", command)
+        dispatch_in_background(self._app, command, self._answered, failed=_no_answer)
+
+    def _answered(self, result: WeatherResult) -> None:
+        """A refusal has a line of its own; the weather is asked for."""
+        log.info("WeatherPage._answered: ok=%s", result.ok)
         self.button.setEnabled(True)
-        self._show(result)
-
-    def _show(self, result: WeatherResult) -> None:
-        log.debug("WeatherPage._show: %s", result.message)
-        self.now.setText(result.message)
-        for unit, button in self.units.items():
-            button.setChecked(unit == result.unit)
+        self.problem.setText("" if result.ok else result.message)
+        self._ask()
 
 
 PAGE = WeatherPage

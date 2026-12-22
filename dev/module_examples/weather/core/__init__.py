@@ -48,7 +48,7 @@ class _WeatherCommand(ModuleCommand[WeatherResult, "WeatherModule"]):
 @dataclass(frozen=True, slots=True)
 class SetWeatherPlace(_WeatherCommand):
     """Show the temperature at *zip_code* in *country* (two letters)."""
-    TAKES_S: ClassVar[float | None] = 45.0      # two fetches, 20 s each at most
+    TAKES_S: ClassVar[float | None] = 65.0      # three fetches in a row, 20 s each at most
     zip_code: str
     country: str = "US"
 
