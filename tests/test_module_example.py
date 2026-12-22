@@ -38,7 +38,7 @@ import review_module
 
 _REPO = Path(__file__).resolve().parents[1]
 _EXAMPLE = _REPO / "dev" / "module_examples" / "weather"
-_SENSOR = "weather:outside:temp"
+_SENSOR = "weather:outside"
 
 
 class _OpenMeteo(HttpFetcher):
@@ -108,22 +108,60 @@ def test_a_zip_code_becomes_a_reading_a_panel_can_show(
     ``set_place``."""
     _switch(app, True)
     assert _outside(app) is None                       # no place yet
-    assert _weather(cli_runner, "90210") == (0, "Beverly Hills: 7.5 °C")
-    assert _outside(app) == 7.5
+    assert _weather(cli_runner, "90210") == (0, "Beverly Hills: 45.5 °F")
+    assert _outside(app) == 45.5
     assert web.asked == [
         "https://geocoding-api.open-meteo.com/v1/search?name=90210&countryCode=US&count=1",
         "https://api.open-meteo.com/v1/forecast?latitude=34.07362&longitude=-118.40036"
         "&current=temperature_2m"]
     assert app.dispatch(AddOverlayElement(key="0402:3922", type="metric", metric=_SENSOR,
-                                          format="{value:.0f}°C")).ok
+                                          format="{value:.0f}°")).ok
 
 
-def test_its_answer_is_in_the_users_unit(app: App, cli_runner: Any) -> None:
-    """The reading stays °C -- TRCC converts it; the module's own words follow
-    the user's choice.  MUTATION CHECK: drop the ``preferences()`` branch."""
+def test_the_weather_has_its_own_unit(app: App, web: _OpenMeteo, cli_runner: Any) -> None:
+    """°F for a US place until the user chooses; the choice outlives a new
+    place, and TRCC's own unit never moves it -- nor it TRCC's.  MUTATION
+    CHECK: declare the reading "°C", or drop ``**...app()`` in ``set_place``."""
     _switch(app, True)
-    assert app.dispatch(SetTempUnit(unit="F")).ok
+    assert _weather(cli_runner) == (0, "No place yet -- try: trcc weather 90210")
     assert _weather(cli_runner, "90210") == (0, "Beverly Hills: 45.5 °F")
+    assert app.dispatch(SetTempUnit(unit="F")).ok
+    assert _outside(app) == 45.5                       # not converted twice
+    assert app.dispatch(SetTempUnit(unit="C")).ok
+    assert _weather(cli_runner, "--unit", "c") == (0, "Beverly Hills: 7.5 °C")
+    assert _weather(cli_runner, "90210") == (0, "Beverly Hills: 7.5 °C")
+    assert (_outside(app), app.settings.app.temp_unit) == (7.5, "C")
+    assert _weather(cli_runner, "--unit", "k") == (1, "Choose C or F")
+
+
+def test_its_page_sets_the_place_and_follows_the_other_windows(
+        app: App, cli_runner: Any, qtbot: Any) -> None:
+    """The page's button works, and a place or unit set elsewhere shows too.
+    MUTATION CHECK: drop ``host.publish(WeatherChanged())``."""
+    from trcc.ui._module_faces import module_page
+    from trcc.ui.gui.base import gui_module_look
+
+    _switch(app, True)
+    make: Any = module_page("weather")
+    page = make(app=app, look=gui_module_look())
+    qtbot.addWidget(page)
+    for event in page.EVENTS:                          # as each window does
+        app.events.subscribe(event, page.on_settings_changed)
+    page.zip_code.setText("00000")
+    page.button.click()
+    assert not page.button.isEnabled()
+    qtbot.waitUntil(page.button.isEnabled)
+    assert page.now.text() == ("No place found for 00000 in US "
+                               "-- try the town's name instead")
+    assert _weather(cli_runner, "90210")[0] == 0
+    qtbot.waitUntil(lambda: page.now.text() == "Beverly Hills: 45.5 °F")
+    page.units["C"].click()
+    qtbot.waitUntil(lambda: page.now.text() == "Beverly Hills: 7.5 °C")
+    assert [u for u, b in page.units.items() if b.isChecked()] == ["C"]
+    assert _weather(cli_runner, "--unit", "F")[0] == 0
+    qtbot.waitUntil(page.units["F"].isChecked)
+    page.set_language("de")
+    assert page.button.text() == "Wetter anzeigen"
 
 
 def test_the_place_is_kept_and_read_again_when_switched_on(
@@ -137,7 +175,7 @@ def test_the_place_is_kept_and_read_again_when_switched_on(
     _until(lambda: "weather" not in {t.name for t in threading.enumerate()})
     assert _outside(app) is None
     _switch(app, True)
-    _until(lambda: _outside(app) == 7.5)
+    _until(lambda: _outside(app) == 45.5)
 
 
 def _until(true: Callable[[], bool]) -> None:
@@ -152,7 +190,7 @@ def _until(true: Callable[[], bool]) -> None:
     (("90210", "--country", "de"),
      "No place found for 90210 in DE -- try the town's name instead"),
     (("90210&count=9",), "Use plain letters and digits, like 90210"),
-    (("",), "Use plain letters and digits, like 90210"),
+    ((" ",), "Use plain letters and digits, like 90210"),
 ])
 def test_a_place_it_cannot_find_is_said_and_nothing_is_kept(
         app: App, cli_runner: Any, args: tuple[str, ...], said: str) -> None:
@@ -163,16 +201,16 @@ def test_a_place_it_cannot_find_is_said_and_nothing_is_kept(
 
 def test_with_open_meteo_down_it_says_so_and_shows_no_old_value(
         app: App, web: _OpenMeteo) -> None:
-    """MUTATION CHECK: publish only when there is a value, and 7.5 stays."""
+    """MUTATION CHECK: publish only when there is a value, and 45.5 stays."""
     _switch(app, True)
     core: Any = module_folders.part("weather", "core")
     place = core.SetWeatherPlace(zip_code="90210")
     assert app.dispatch(place).ok
-    assert _outside(app) == 7.5
+    assert _outside(app) == 45.5
     web.down = "https://api."                          # the weather, not the search
     kept = app.dispatch(place)
     assert (kept.ok, kept.message) == (
-        True, "Beverly Hills saved -- its temperature is not in yet")
+        True, "Beverly Hills: no temperature right now")
     assert _outside(app) is None
     web.down = "https://"
     lost = app.dispatch(place)
@@ -191,13 +229,27 @@ def test_the_example_passes_the_reviews_own_checks() -> None:
     assert not any(i18n_gaps.gaps(table, i18n_gaps.main_table()).values())
 
 
-def test_the_guides_code_is_the_examples() -> None:
-    """Every python and json block of "Your first module" is found, as it
-    stands, in the example.  MUTATION CHECK: change a line of either."""
+def _guide_blocks() -> list[str]:
+    """The python and json blocks of the guide's "Your first module"."""
     guide = (_REPO / "doc" / "GUIDE_MODULES.md").read_text(encoding="utf-8")
     section = guide.split("### Your first module\n", 1)[1].split("\n### ", 1)[0]
-    blocks = re.findall(r"^```(?:python|json)\n(.+?)^```$", section, re.M | re.S)
+    return re.findall(r"^```(?:python|json)\n(.+?)^```$", section, re.M | re.S)
+
+
+def test_the_guides_code_is_the_examples() -> None:
+    """Every block is found, as it stands, in the example.  MUTATION CHECK:
+    change a line of either."""
     files = [p.read_text(encoding="utf-8") for p in sorted(_EXAMPLE.rglob("*"))
              if p.suffix in (".py", ".json")]
-    assert len(blocks) >= 4
+    blocks = _guide_blocks()
+    assert blocks
     assert [b for b in blocks if not any(b in text for text in files)] == []
+
+
+@pytest.mark.parametrize("name", ["app.py", "core/__init__.py", "ui/cli/__init__.py"])
+def test_the_guide_shows_the_whole_of_each_file_it_has_you_write(name: str) -> None:
+    """Its blocks, in the order shown, ARE the file -- so typing them in gives
+    a module that runs.  MUTATION CHECK: drop one of app.py's four blocks."""
+    text = (_EXAMPLE / name).read_text(encoding="utf-8")
+    shown = "".join(b for b in _guide_blocks() if b in text)
+    assert shown.replace("\n", "") == text.replace("\n", "")

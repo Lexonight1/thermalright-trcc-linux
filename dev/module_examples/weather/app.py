@@ -11,6 +11,8 @@ from trcc.core.errors import HttpFetchError, ModuleUnavailable
 from trcc.core.models import celsius_to_fahrenheit
 from trcc.core.ports import ModuleHost
 
+from .core import WeatherChanged
+
 log = logging.getLogger(__name__)
 
 FIND = ("https://geocoding-api.open-meteo.com/v1/search"
@@ -21,9 +23,10 @@ EVERY_S = 15 * 60
 
 
 class WeatherModule(BaseModule, key="weather"):
-    """Publishes the reading ``weather:outside:temp`` every 15 minutes."""
+    """Publishes the reading ``weather:outside`` every 15 minutes."""
 
     title, summary = "Weather", "The temperature outside, for any theme."
+    _celsius: float | None = None
 
     def _enable(self, host: ModuleHost) -> None:
         """Nothing to register: the reading is declared in module.json."""
@@ -50,13 +53,20 @@ class WeatherModule(BaseModule, key="weather"):
         while not stopped.is_set():
             value = self.temperature()
             if not stopped.is_set():
-                self.host.metrics.publish("outside", value)
+                self._publish(value)
             stopped.wait(EVERY_S)
+
+    def _publish(self, celsius: float | None) -> None:
+        """The panel's reading, and word to every window."""
+        log.debug("weather: publishing %s °C", celsius)
+        self._celsius = celsius
+        self.host.metrics.publish("outside", self._in_unit(celsius))
+        self.host.publish(WeatherChanged())
 
     def temperature(self) -> float | None:
         """The temperature now, in °C; None when there is none to show."""
         place = self.host.settings.app()
-        if not place:
+        if "name" not in place:
             log.warning("weather: no place yet -- set one with 'trcc weather'")
             return None
         try:
@@ -71,14 +81,42 @@ class WeatherModule(BaseModule, key="weather"):
         """Find the place, keep it, and show its temperature at once."""
         log.info("weather: set_place %r %r", zip_code, country)
         place = self._find(zip_code, country)
-        self.host.settings.save_app(place)
-        value = self.temperature()
-        self.host.metrics.publish("outside", value)
+        self.host.settings.save_app({**self.host.settings.app(), **place})
+        self._publish(self.temperature())
+        return self.now()
+
+    def set_unit(self, unit: str) -> str:
+        """Show °C or °F from now on -- here only: TRCC's own unit, which the
+        CPU and GPU follow, stays as it is."""
+        log.info("weather: set_unit %r", unit)
+        if unit not in ("C", "F"):
+            raise ModuleUnavailable("Choose C or F")
+        self.host.settings.save_app({**self.host.settings.app(), "unit": unit})
+        self._publish(self._celsius)
+        return self.now()
+
+    def unit(self) -> str:
+        """The user's choice; until there is one, what the place uses."""
+        saved = self.host.settings.app()
+        unit = saved.get("unit") or ("F" if saved.get("country") == "US" else "C")
+        log.debug("weather: unit %s", unit)
+        return unit
+
+    def now(self) -> str:
+        """The place and its temperature, in words."""
+        name, value = self.host.settings.app().get("name"), self._in_unit(self._celsius)
+        log.debug("weather: now %s in %s", value, name)
+        if not name:
+            return ""
         if value is None:
-            return f"{place['name']} saved -- its temperature is not in yet"
-        if self.host.settings.preferences().temp_unit == "F":
-            return f"{place['name']}: {celsius_to_fahrenheit(value):.1f} °F"
-        return f"{place['name']}: {value:.1f} °C"
+            return f"{name}: no temperature right now"
+        return f"{name}: {value:.1f} °{self.unit()}"
+
+    def _in_unit(self, celsius: float | None) -> float | None:
+        log.debug("weather: %s °C in the user's unit", celsius)
+        if celsius is None or self.unit() == "C":
+            return celsius
+        return celsius_to_fahrenheit(celsius)
 
     def _find(self, zip_code: str, country: str) -> dict[str, Any]:
         """Where *zip_code* is.  It becomes part of a web address, so only
@@ -96,7 +134,8 @@ class WeatherModule(BaseModule, key="weather"):
         if not found:
             raise ModuleUnavailable(f"No place found for {zip_code} in {country.upper()} "
                                     "-- try the town's name instead")
-        return {name: found[0][name] for name in ("name", "latitude", "longitude")}
+        return {"country": country.upper(),
+                **{name: found[0][name] for name in ("name", "latitude", "longitude")}}
 
     def _fetch(self, url: str) -> dict[str, Any]:
         log.debug("weather: fetching %s", url)

@@ -16,7 +16,7 @@
     {
       "name": "outside",
       "label": "Outside",
-      "unit": "°C",
+      "unit": "°",
       "explanation": "The temperature outside, where you told Weather you are"
     }
   ],

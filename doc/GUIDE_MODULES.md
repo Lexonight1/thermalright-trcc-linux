@@ -113,9 +113,9 @@ Set its `guide` in `module.json` to your README. `hello` is a real, working modu
 
 ### Your first module
 
-A module that shows the temperature outside, for a ZIP code. It fetches one number and publishes it as a **reading**; TRCC draws it like any sensor's, in °C or °F, wherever a theme puts it. The finished module is in [`dev/module_examples/weather/`](../dev/module_examples/weather/): when something does not work, compare yours with it.
+A module that shows the temperature outside, for a ZIP code. It fetches one number and publishes it as a **reading**; TRCC draws it like any sensor's, wherever a theme puts it. The finished module is in [`dev/module_examples/weather/`](../dev/module_examples/weather/): when something does not work, compare yours with it.
 
-You need a copy of TRCC's source, because the tools are in it, and an LCD cooler to see the result on. Run the `python3.12` commands from that copy's folder.
+You need a copy of TRCC's source, because the tools are in it, and an LCD cooler to see the result on. Run every command from that copy's folder.
 
 **1. Make it.** This puts a copy of the skeleton in your [module workspace](#developer-mode), where TRCC runs it live:
 
@@ -125,7 +125,7 @@ PYTHONPATH=src python3.12 dev/tools/new_module.py weather --title "Weather" \
     --out ~/.trcc-user/workspace/weather --author "Your Name"
 ```
 
-Then delete the folders `ui/qt` and `ui/api`: this module needs no page and no API, and both use the skeleton's greeting, which you are about to replace. Put just `{}` in `i18n.json`, as there are no words of its own to translate.
+Every file named below is in that new folder, `~/.trcc-user/workspace/weather/`. Delete its `ui/api` folder: this module adds nothing to the API, and that file uses the skeleton's greeting, which you are about to replace.
 
 **2. Say what it needs.** A module can do only what its `module.json` declares. This one fetches from two sites, adds one reading, and remembers your place. Replace the skeleton's `capabilities` and `metrics` with:
 
@@ -139,13 +139,13 @@ Then delete the folders `ui/qt` and `ui/api`: this module needs no page and no A
     {
       "name": "outside",
       "label": "Outside",
-      "unit": "°C",
+      "unit": "°",
       "explanation": "The temperature outside, where you told Weather you are"
     }
   ],
 ```
 
-and add the sites at the end, after a comma:
+and add the sites after the last line, `min_trcc`, putting a comma at the end of that line:
 
 ```json
   "network_hosts": [
@@ -154,9 +154,47 @@ and add the sites at the end, after a comma:
   ]
 ```
 
-**3. Read the temperature.** This is the heart of `app.py`. A fetch can take seconds, so `start` gives it a thread of its own, and `stop` ends that thread:
+**3. Read the temperature.** Now `app.py`, the module itself. Replace all of it with the four pieces in steps 3 and 4, in order. A fetch can take seconds, so `start` gives it a thread of its own, and `stop` ends that thread:
 
 ```python
+"""Weather's root: finds a ZIP code, and publishes the temperature there."""
+from __future__ import annotations
+
+import json
+import logging
+import threading
+from typing import Any
+
+from trcc.adapters.modules import BaseModule
+from trcc.core.errors import HttpFetchError, ModuleUnavailable
+from trcc.core.models import celsius_to_fahrenheit
+from trcc.core.ports import ModuleHost
+
+from .core import WeatherChanged
+
+log = logging.getLogger(__name__)
+
+FIND = ("https://geocoding-api.open-meteo.com/v1/search"
+        "?name={place}&countryCode={country}&count=1")
+NOW = ("https://api.open-meteo.com/v1/forecast"
+       "?latitude={latitude}&longitude={longitude}&current=temperature_2m")
+EVERY_S = 15 * 60
+
+
+class WeatherModule(BaseModule, key="weather"):
+    """Publishes the reading ``weather:outside`` every 15 minutes."""
+
+    title, summary = "Weather", "The temperature outside, for any theme."
+    _celsius: float | None = None
+
+    def _enable(self, host: ModuleHost) -> None:
+        """Nothing to register: the reading is declared in module.json."""
+        log.info("weather: enable")
+
+    def _disable(self, host: ModuleHost) -> None:
+        """Nothing to take back: the host removes the reading."""
+        log.info("weather: disable")
+
     def start(self, host: ModuleHost) -> None:
         """A fetch can take seconds, so it gets a thread of its own."""
         log.info("weather: start")
@@ -174,17 +212,24 @@ and add the sites at the end, after a comma:
         while not stopped.is_set():
             value = self.temperature()
             if not stopped.is_set():
-                self.host.metrics.publish("outside", value)
+                self._publish(value)
             stopped.wait(EVERY_S)
+
+    def _publish(self, celsius: float | None) -> None:
+        """The panel's reading, and word to every window."""
+        log.debug("weather: publishing %s °C", celsius)
+        self._celsius = celsius
+        self.host.metrics.publish("outside", self._in_unit(celsius))
+        self.host.publish(WeatherChanged())
 ```
 
-`publish` is all it takes to show a value; `None` means there is none right now. When the site cannot be reached, the module says so in the log and publishes `None`, so a panel never shows an old temperature as if it were current:
+`host.metrics.publish` is all it takes to show a value; `None` means there is none right now. When the site cannot be reached, the module says so in the log and publishes `None`, so a panel never shows an old temperature as if it were current:
 
 ```python
     def temperature(self) -> float | None:
         """The temperature now, in °C; None when there is none to show."""
         place = self.host.settings.app()
-        if not place:
+        if "name" not in place:
             log.warning("weather: no place yet -- set one with 'trcc weather'")
             return None
         try:
@@ -196,22 +241,54 @@ and add the sites at the end, after a comma:
         return value
 ```
 
-**4. Find the ZIP code.** Open-Meteo gives the weather by latitude and longitude, so the module looks the code up once and keeps the answer in its settings. The same code can exist in several countries, which is why it asks for the country too. `ModuleUnavailable` is a refusal in words the user reads. The reading is always published in °C, and TRCC converts it; words the module writes itself follow the user's unit through `preferences()`:
+**4. Find the ZIP code.** Open-Meteo gives the weather by latitude and longitude, so the module looks the code up once and keeps the answer in its settings. The weather has its own choice of °C or °F, so someone can have the weather in °F and the CPU in °C. That is why step 2 gives the reading the unit `°`: TRCC leaves it alone, and the module publishes it converted. (A reading declared as `°C` is published in °C, and TRCC converts it with every other temperature.)
 
 ```python
     def set_place(self, zip_code: str, country: str) -> str:
         """Find the place, keep it, and show its temperature at once."""
         log.info("weather: set_place %r %r", zip_code, country)
         place = self._find(zip_code, country)
-        self.host.settings.save_app(place)
-        value = self.temperature()
-        self.host.metrics.publish("outside", value)
-        if value is None:
-            return f"{place['name']} saved -- its temperature is not in yet"
-        if self.host.settings.preferences().temp_unit == "F":
-            return f"{place['name']}: {celsius_to_fahrenheit(value):.1f} °F"
-        return f"{place['name']}: {value:.1f} °C"
+        self.host.settings.save_app({**self.host.settings.app(), **place})
+        self._publish(self.temperature())
+        return self.now()
 
+    def set_unit(self, unit: str) -> str:
+        """Show °C or °F from now on -- here only: TRCC's own unit, which the
+        CPU and GPU follow, stays as it is."""
+        log.info("weather: set_unit %r", unit)
+        if unit not in ("C", "F"):
+            raise ModuleUnavailable("Choose C or F")
+        self.host.settings.save_app({**self.host.settings.app(), "unit": unit})
+        self._publish(self._celsius)
+        return self.now()
+
+    def unit(self) -> str:
+        """The user's choice; until there is one, what the place uses."""
+        saved = self.host.settings.app()
+        unit = saved.get("unit") or ("F" if saved.get("country") == "US" else "C")
+        log.debug("weather: unit %s", unit)
+        return unit
+
+    def now(self) -> str:
+        """The place and its temperature, in words."""
+        name, value = self.host.settings.app().get("name"), self._in_unit(self._celsius)
+        log.debug("weather: now %s in %s", value, name)
+        if not name:
+            return ""
+        if value is None:
+            return f"{name}: no temperature right now"
+        return f"{name}: {value:.1f} °{self.unit()}"
+
+    def _in_unit(self, celsius: float | None) -> float | None:
+        log.debug("weather: %s °C in the user's unit", celsius)
+        if celsius is None or self.unit() == "C":
+            return celsius
+        return celsius_to_fahrenheit(celsius)
+```
+
+The same code can exist in several countries, which is why it asks for the country too. `ModuleUnavailable` is a refusal in words the user reads:
+
+```python
     def _find(self, zip_code: str, country: str) -> dict[str, Any]:
         """Where *zip_code* is.  It becomes part of a web address, so only
         plain letters, digits, spaces and hyphens may pass."""
@@ -228,72 +305,188 @@ and add the sites at the end, after a comma:
         if not found:
             raise ModuleUnavailable(f"No place found for {zip_code} in {country.upper()} "
                                     "-- try the town's name instead")
-        return {name: found[0][name] for name in ("name", "latitude", "longitude")}
+        return {"country": country.upper(),
+                **{name: found[0][name] for name in ("name", "latitude", "longitude")}}
+
+    def _fetch(self, url: str) -> dict[str, Any]:
+        log.debug("weather: fetching %s", url)
+        return json.loads(self.host.network.fetch(url))
 ```
 
-Copy the imports, the addresses at the top and the short `_enable`, `_disable` and `_fetch` from the [finished `app.py`](../dev/module_examples/weather/app.py).
-
-**5. Let the user set it.** A Command in `core/__init__.py` carries the ZIP code to the module, from any window:
+**5. Let the user set it.** Commands carry a request to the module from any window, and the event tells every window that something changed. This is all of `core/__init__.py`:
 
 ```python
+"""Weather's Commands and its event -- what every window and the CLI use."""
+from __future__ import annotations
+
+import logging
+from abc import abstractmethod
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, ClassVar
+
+from trcc.core.commands._base import ModuleCommand, ModuleQuery
+from trcc.core.errors import ModuleUnavailable
+from trcc.core.events import Event
+from trcc.core.results import Result
+
+if TYPE_CHECKING:
+    from ..app import WeatherModule
+
+log = logging.getLogger(__name__)
+
+
 @dataclass(frozen=True, slots=True)
-class SetWeatherPlace(ModuleCommand[Result, "WeatherModule"]):
-    """Show the temperature at *zip_code* in *country* (two letters)."""
+class WeatherChanged(Event):
+    """A new temperature or place -- every window asks ``WeatherNow`` again."""
+
+
+@dataclass(frozen=True, slots=True)
+class WeatherResult(Result):
+    """``message`` is the place and its temperature, or why there is none."""
+    unit: str = "C"
+
+
+class _WeatherCommand(ModuleCommand[WeatherResult, "WeatherModule"]):
+    """Asks the module to change something; its refusal is the answer."""
     MODULE: ClassVar[str] = "weather"
+
+    def run(self, module: WeatherModule) -> WeatherResult:
+        log.info("%s", self)
+        try:
+            return WeatherResult(ok=True, message=self.change(module), unit=module.unit())
+        except ModuleUnavailable as e:
+            log.warning("%s: %s", type(self).__name__, e)
+            return WeatherResult(ok=False, message=str(e), unit=module.unit())
+
+    @abstractmethod
+    def change(self, module: WeatherModule) -> str:
+        """Do it, and say what the weather is now."""
+
+
+@dataclass(frozen=True, slots=True)
+class SetWeatherPlace(_WeatherCommand):
+    """Show the temperature at *zip_code* in *country* (two letters)."""
+    TAKES_S: ClassVar[float | None] = 45.0      # two fetches, 20 s each at most
     zip_code: str
     country: str = "US"
 
-    def run(self, module: WeatherModule) -> Result:
-        log.info("SetWeatherPlace.run: %r %r", self.zip_code, self.country)
-        try:
-            return Result(ok=True, message=module.set_place(self.zip_code, self.country))
-        except ModuleUnavailable as e:
-            log.warning("SetWeatherPlace.run: %s", e)
-            return Result(ok=False, message=str(e))
+    def change(self, module: WeatherModule) -> str:
+        log.debug("SetWeatherPlace.change")
+        return module.set_place(self.zip_code, self.country)
+
+
+@dataclass(frozen=True, slots=True)
+class SetWeatherUnit(_WeatherCommand):
+    """Show it in *unit*: "C" or "F"."""
+    unit: str
+
+    def change(self, module: WeatherModule) -> str:
+        log.debug("SetWeatherUnit.change")
+        return module.set_unit(self.unit)
+
+
+@dataclass(frozen=True, slots=True)
+class WeatherNow(ModuleQuery[WeatherResult, "WeatherModule"]):
+    """The place and its temperature, in words -- "" before there is a place."""
+    MODULE: ClassVar[str] = "weather"
+
+    def run(self, module: WeatherModule) -> WeatherResult:
+        log.debug("WeatherNow.run")
+        return WeatherResult(ok=True, message=module.now(), unit=module.unit())
 ```
 
-and `ui/cli/__init__.py` makes it a `trcc` command:
+and this, all of `ui/cli/__init__.py`, makes it a `trcc` command:
 
 ```python
+"""``trcc weather 90210`` -- what Weather adds to the CLI."""
+from __future__ import annotations
+
+import logging
+
+import typer
+
+from trcc.ui.cli._ctx import get_app
+
+from ...core import SetWeatherPlace, SetWeatherUnit, WeatherNow
+
+log = logging.getLogger(__name__)
+
 GROUP = ""
 COMMANDS = typer.Typer()
 
 
 @COMMANDS.command("weather")
 def weather(
-    zip_code: str = typer.Argument(help="Your ZIP or postal code, or your town."),
+    zip_code: str = typer.Argument("", help="Your ZIP or postal code, or your town."),
     country: str = typer.Option("US", help="Its country, as two letters."),
+    unit: str = typer.Option("", help="C or F, for the weather only."),
 ) -> None:
-    """Show the temperature outside, where you are."""
-    log.info("cli weather: %r %r", zip_code, country)
-    result = get_app().dispatch(SetWeatherPlace(zip_code=zip_code, country=country))
-    typer.echo(result.message)
+    """Show the temperature outside; with a ZIP code, change where."""
+    log.info("cli weather: %r %r %r", zip_code, country, unit)
+    app = get_app()
+    result = app.dispatch(SetWeatherUnit(unit=unit.upper()) if unit else WeatherNow())
+    if result.ok and zip_code:
+        result = app.dispatch(SetWeatherPlace(zip_code=zip_code, country=country))
+    typer.echo(result.message or "No place yet -- try: trcc weather 90210")
     if not result.ok:
         raise typer.Exit(code=1)
 ```
 
-**6. Run it.** After an edit, switch developer mode off and on again to pick it up.
+**6. Give it a page.** Every TRCC window shows the same one. Copy the finished page, its words in every language, and the icon:
+
+```bash
+cp dev/module_examples/weather/ui/qt/__init__.py ~/.trcc-user/workspace/weather/ui/qt/
+cp dev/module_examples/weather/i18n.json dev/module_examples/weather/icon.svg \
+    ~/.trcc-user/workspace/weather/
+```
+
+Most of it is labels and boxes. This is the part to know: the page asks the App instead of keeping its own copy, asks again when anything changes, and never makes the window wait for the internet:
+
+```python
+    def on_settings_changed(self, event: object) -> None:
+        """Something changed, here or in another window: ask again."""
+        log.debug("WeatherPage.on_settings_changed: %s", type(event).__name__)
+        if isinstance(event, self.EVENTS):
+            self._ask()
+
+    def _ask(self) -> None:
+        log.debug("WeatherPage._ask")
+        dispatch_in_background(self._app, WeatherNow(), self._show,
+                               failed=_no_answer)
+
+    def _on_show(self) -> None:
+        """The internet can be slow, so the window never waits for it."""
+        log.info("WeatherPage._on_show: %r %r", self.zip_code.text(), self.country.text())
+        self.button.setEnabled(False)
+        dispatch_in_background(
+            self._app, SetWeatherPlace(zip_code=self.zip_code.text().strip(),
+                                       country=self.country.text().strip()),
+            self._shown, failed=_no_answer)
+```
+
+**7. Run it.** After an edit, switch developer mode off and on again to pick it up; a window that is already open shows a changed page once you reopen it.
 
 ```bash
 trcc system modules developer on
 trcc system modules on weather
 trcc weather 90210
 trcc weather 75001 --country FR
+trcc weather --unit C
 trcc sensors
 ```
 
-`trcc sensors` now lists `weather:outside:temp`. To see °F, set TRCC's unit: `trcc config temp-unit F` (it changes every temperature TRCC shows). Some countries' codes are missing from Open-Meteo's list; the town's name works in their place: `trcc weather Berlin --country DE`.
+`trcc sensors` now lists `weather:outside`, and the windows have a Weather page. Until you choose a unit, a US place shows °F and any other °C. Some countries' codes are missing from Open-Meteo's list; the town's name works in their place: `trcc weather Berlin --country DE`.
 
-**7. Put it on the panel.** It is drawn over the theme, so have one showing. `trcc device list` shows your cooler's key; use it in place of `0402:3922`:
+**8. Put it on the panel.** It is drawn over the theme, so have one showing. `trcc device list` shows your cooler's key; use it in place of `0402:3922`:
 
 ```bash
-trcc display overlay-add 0402:3922 metric --metric weather:outside:temp \
-    --format "{value:.0f}°C" --x 40 --y 40
+trcc display overlay-add 0402:3922 metric --metric weather:outside \
+    --format "{value:.0f}°" --x 40 --y 40
 ```
 
 If something is wrong, the log says what: every line your module writes is in `~/.trcc/trcc.log`, marked `trcc.modules.weather`.
 
-**Where to go next:** give it [a page](#one-folder-fixed-names) (the skeleton's `ui/qt/` is one), draw a whole [background](#capabilities) instead of a number, write its tests ([`tests/test_module_example.py`](../tests/test_module_example.py) is this module's), and [get it listed](#getting-your-module-listed).
+**Where to go next:** draw a whole [background](#capabilities) instead of a number, write its tests ([`tests/test_module_example.py`](../tests/test_module_example.py) is this module's), and [get it listed](#getting-your-module-listed).
 
 ### One folder, fixed names
 

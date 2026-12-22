@@ -1,1 +1,230 @@
-{}
+{
+  "zh": {
+    "Weather": "天气",
+    "ZIP code or town": "邮政编码或城镇",
+    "Country": "国家",
+    "Show the weather": "显示天气"
+  },
+  "zh_TW": {
+    "Weather": "天氣",
+    "ZIP code or town": "郵遞區號或城鎮",
+    "Country": "國家",
+    "Show the weather": "顯示天氣"
+  },
+  "en": {
+    "Weather": "Weather",
+    "ZIP code or town": "ZIP code or town",
+    "Country": "Country",
+    "Show the weather": "Show the weather"
+  },
+  "de": {
+    "Weather": "Wetter",
+    "ZIP code or town": "Postleitzahl oder Ort",
+    "Country": "Land",
+    "Show the weather": "Wetter anzeigen"
+  },
+  "ru": {
+    "Weather": "Погода",
+    "ZIP code or town": "Почтовый индекс или город",
+    "Country": "Страна",
+    "Show the weather": "Показать погоду"
+  },
+  "fr": {
+    "Weather": "Météo",
+    "ZIP code or town": "Code postal ou ville",
+    "Country": "Pays",
+    "Show the weather": "Afficher la météo"
+  },
+  "pt": {
+    "Weather": "Meteorologia",
+    "ZIP code or town": "Código postal ou cidade",
+    "Country": "País",
+    "Show the weather": "Mostrar a meteorologia"
+  },
+  "ja": {
+    "Weather": "天気",
+    "ZIP code or town": "郵便番号または市町村",
+    "Country": "国",
+    "Show the weather": "天気を表示"
+  },
+  "es": {
+    "Weather": "Tiempo",
+    "ZIP code or town": "Código postal o localidad",
+    "Country": "País",
+    "Show the weather": "Mostrar el tiempo"
+  },
+  "ko": {
+    "Weather": "날씨",
+    "ZIP code or town": "우편번호 또는 도시",
+    "Country": "국가",
+    "Show the weather": "날씨 표시"
+  },
+  "it": {
+    "Weather": "Meteo",
+    "ZIP code or town": "CAP o città",
+    "Country": "Paese",
+    "Show the weather": "Mostra il meteo"
+  },
+  "nl": {
+    "Weather": "Weer",
+    "ZIP code or town": "Postcode of plaats",
+    "Country": "Land",
+    "Show the weather": "Weer tonen"
+  },
+  "pl": {
+    "Weather": "Pogoda",
+    "ZIP code or town": "Kod pocztowy lub miejscowość",
+    "Country": "Kraj",
+    "Show the weather": "Pokaż pogodę"
+  },
+  "tr": {
+    "Weather": "Hava durumu",
+    "ZIP code or town": "Posta kodu veya şehir",
+    "Country": "Ülke",
+    "Show the weather": "Hava durumunu göster"
+  },
+  "ar": {
+    "Weather": "الطقس",
+    "ZIP code or town": "الرمز البريدي أو المدينة",
+    "Country": "البلد",
+    "Show the weather": "عرض الطقس"
+  },
+  "hi": {
+    "Weather": "मौसम",
+    "ZIP code or town": "पिन कोड या शहर",
+    "Country": "देश",
+    "Show the weather": "मौसम दिखाएँ"
+  },
+  "th": {
+    "Weather": "สภาพอากาศ",
+    "ZIP code or town": "รหัสไปรษณีย์หรือเมือง",
+    "Country": "ประเทศ",
+    "Show the weather": "แสดงสภาพอากาศ"
+  },
+  "vi": {
+    "Weather": "Thời tiết",
+    "ZIP code or town": "Mã bưu chính hoặc thị trấn",
+    "Country": "Quốc gia",
+    "Show the weather": "Hiển thị thời tiết"
+  },
+  "id": {
+    "Weather": "Cuaca",
+    "ZIP code or town": "Kode pos atau kota",
+    "Country": "Negara",
+    "Show the weather": "Tampilkan cuaca"
+  },
+  "cs": {
+    "Weather": "Počasí",
+    "ZIP code or town": "PSČ nebo město",
+    "Country": "Země",
+    "Show the weather": "Zobrazit počasí"
+  },
+  "sv": {
+    "Weather": "Väder",
+    "ZIP code or town": "Postnummer eller ort",
+    "Country": "Land",
+    "Show the weather": "Visa vädret"
+  },
+  "da": {
+    "Weather": "Vejr",
+    "ZIP code or town": "Postnummer eller by",
+    "Country": "Land",
+    "Show the weather": "Vis vejret"
+  },
+  "no": {
+    "Weather": "Vær",
+    "ZIP code or town": "Postnummer eller sted",
+    "Country": "Land",
+    "Show the weather": "Vis været"
+  },
+  "fi": {
+    "Weather": "Sää",
+    "ZIP code or town": "Postinumero tai paikkakunta",
+    "Country": "Maa",
+    "Show the weather": "Näytä sää"
+  },
+  "hu": {
+    "Weather": "Időjárás",
+    "ZIP code or town": "Irányítószám vagy település",
+    "Country": "Ország",
+    "Show the weather": "Időjárás megjelenítése"
+  },
+  "ro": {
+    "Weather": "Vremea",
+    "ZIP code or town": "Cod poștal sau localitate",
+    "Country": "Țară",
+    "Show the weather": "Afișează vremea"
+  },
+  "uk": {
+    "Weather": "Погода",
+    "ZIP code or town": "Поштовий індекс або місто",
+    "Country": "Країна",
+    "Show the weather": "Показати погоду"
+  },
+  "el": {
+    "Weather": "Καιρός",
+    "ZIP code or town": "Ταχυδρομικός κώδικας ή πόλη",
+    "Country": "Χώρα",
+    "Show the weather": "Εμφάνιση καιρού"
+  },
+  "he": {
+    "Weather": "מזג אוויר",
+    "ZIP code or town": "מיקוד או עיר",
+    "Country": "מדינה",
+    "Show the weather": "הצגת מזג האוויר"
+  },
+  "ms": {
+    "Weather": "Cuaca",
+    "ZIP code or town": "Poskod atau bandar",
+    "Country": "Negara",
+    "Show the weather": "Tunjukkan cuaca"
+  },
+  "bn": {
+    "Weather": "আবহাওয়া",
+    "ZIP code or town": "পোস্ট কোড বা শহর",
+    "Country": "দেশ",
+    "Show the weather": "আবহাওয়া দেখান"
+  },
+  "ur": {
+    "Weather": "موسم",
+    "ZIP code or town": "پوسٹل کوڈ یا شہر",
+    "Country": "ملک",
+    "Show the weather": "موسم دکھائیں"
+  },
+  "fa": {
+    "Weather": "آب‌وهوا",
+    "ZIP code or town": "کد پستی یا شهر",
+    "Country": "کشور",
+    "Show the weather": "نمایش آب‌وهوا"
+  },
+  "tl": {
+    "Weather": "Panahon",
+    "ZIP code or town": "ZIP code o bayan",
+    "Country": "Bansa",
+    "Show the weather": "Ipakita ang panahon"
+  },
+  "ta": {
+    "Weather": "வானிலை",
+    "ZIP code or town": "அஞ்சல் குறியீடு அல்லது ஊர்",
+    "Country": "நாடு",
+    "Show the weather": "வானிலையைக் காட்டு"
+  },
+  "pa": {
+    "Weather": "ਮੌਸਮ",
+    "ZIP code or town": "ਪਿੰਨ ਕੋਡ ਜਾਂ ਸ਼ਹਿਰ",
+    "Country": "ਦੇਸ਼",
+    "Show the weather": "ਮੌਸਮ ਦਿਖਾਓ"
+  },
+  "sw": {
+    "Weather": "Hali ya hewa",
+    "ZIP code or town": "Msimbo wa posta au mji",
+    "Country": "Nchi",
+    "Show the weather": "Onyesha hali ya hewa"
+  },
+  "my": {
+    "Weather": "ရာသီဥတု",
+    "ZIP code or town": "စာတိုက်သင်္ကေတ သို့မဟုတ် မြို့",
+    "Country": "နိုင်ငံ",
+    "Show the weather": "ရာသီဥတု ပြပါ"
+  }
+}
