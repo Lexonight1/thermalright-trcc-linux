@@ -17,11 +17,13 @@ from typing import Any
 
 import pytest
 
+from trcc import ipc
 from trcc import modules as module_folders
 from trcc.adapters.modules._catalog import WORKSPACE_OFF
 from trcc.app import App
 from trcc.core.commands import ListModules, SetDeveloperMode, SetModuleEnabled
 from trcc.core.events import DeveloperModeChanged, ModuleChanged
+from trcc.core.i18n import tr
 from trcc.core.models import ModuleInfo
 from trcc.ui.presentation.module_catalog import removable
 
@@ -105,6 +107,25 @@ def test_switching_the_mode_reads_the_authors_edits(tmp_home: Path) -> None:
     app.dispatch(SetDeveloperMode(on=False))
     app.dispatch(SetDeveloperMode(on=True))
     assert app.modules.root(_KEY).summary == "Edited by its author."
+
+
+def test_its_commands_cross_the_wire_after_every_switch(tmp_home: Path) -> None:
+    """A window or the CLI reaches it through the shared App, which decodes
+    its Commands by name; its words go the same way.  MUTATION CHECK: scan the
+    workspace before ``_take_out`` in ``rescan_workspace``, and the second
+    switch leaves "Unknown command"."""
+    folder = _write(tmp_home)
+    (folder / "i18n.json").write_text('{"de": {"Probing": "Sondierung"}}',
+                                      encoding="utf-8")
+    app = App(platform=FakePlatform(tmp_home))
+    app.dispatch(SetModuleEnabled(key=_KEY, enabled=True))
+    for _ in range(2):
+        assert app.dispatch(SetDeveloperMode(on=True)).ok
+        assert app.dispatch(SetModuleEnabled(key=_KEY, enabled=True)).ok
+        greet = ipc.decode_command({"command": "ProbeGreet", "kwargs": {"name": "Ada"}})
+        assert app.dispatch(greet).message == "Probe, Ada!"
+        assert tr("Probing", "de", _KEY) == "Sondierung"
+        assert app.dispatch(SetDeveloperMode(on=False)).ok
 
 
 def test_off_again_stops_it_and_keeps_the_choice(tmp_home: Path) -> None:

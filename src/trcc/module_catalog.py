@@ -129,22 +129,14 @@ class ModuleCatalog:
         developer = self._settings.app.developer_mode
         infos = self.modules.infos()
         taken = [i.key for i in infos if i.origin != "workspace"]
+        # Out and forgotten BEFORE the scan: the scan imports each module's
+        # ``core/`` and registers its Commands and words, which forgetting
+        # after it took away again (``trcc weather``: Unknown command).
+        notes = {i.key: self._take_out(i.key) for i in infos if i.origin == "workspace"}
         found = module_adapters.workspace_specs(root, developer, taken)
-        keys = tuple(sorted({i.key for i in infos if i.origin == "workspace"} | set(found)))
+        keys = tuple(sorted(set(notes) | set(found)))
         log.info("rescan_workspace: %s developer=%s -> %s", root, developer, keys)
-        problems: list[str] = []
         for key in keys:
-            note = ""
-            try:
-                self.modules.remove(key)
-            except ModuleUnavailable as e:
-                # Its author's code failed switching off -- off even so
-                # (``_disable`` always lets go), so this time its record goes.
-                log.warning("rescan_workspace: %s -- taken out anyway", e)
-                note = str(e)
-                problems.append(note)
-                self.modules.remove(key)
-            self._forget_module(key)
             on = False
             if (spec := found.get(key)) is not None:
                 self.modules.add(spec)
@@ -154,9 +146,26 @@ class ModuleCatalog:
                         on = True
                     except ModuleUnavailable as e:
                         log.info("rescan_workspace: %s stays off: %s", key, e)
-            self._events.publish(ModuleChanged(key=key, enabled=on, note=note))
+            self._events.publish(ModuleChanged(key=key, enabled=on,
+                                               note=notes.get(key, "")))
         self._warn_unsigned_on()
-        return tuple(problems)
+        return tuple(note for note in notes.values() if note)
+
+    def _take_out(self, key: str) -> str:
+        """Workspace module *key* off, out and forgotten; what its code said
+        if it failed switching off, else ""."""
+        log.info("_take_out: %s", key)
+        note = ""
+        try:
+            self.modules.remove(key)
+        except ModuleUnavailable as e:
+            # Its author's code failed switching off -- off even so
+            # (``_disable`` always lets go), so this time its record goes.
+            log.warning("_take_out: %s -- taken out anyway", e)
+            note = str(e)
+            self.modules.remove(key)
+        self._forget_module(key)
+        return note
 
     def _not_installed(self, key: str) -> str:
         """Why module *key*, in the user's modules folder, does not run -- ""
