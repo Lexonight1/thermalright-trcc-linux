@@ -7,8 +7,8 @@ screen -- an ordinary window that other windows can cover, with its own
 taskbar entry (his call, 2026-11-05: it should not stay on top; it was
 always-on-top and a Tool window, so nothing could go over it).  A click on a menu item grows it and drops that item's panel
 down; a second click pulls it back up to the bar.  The glass under a dropped
-panel is a picture (``assets/glass.png``, ``dev/tools/gen_hud_glass.py``),
-not real transparency, so it needs no compositor.
+panel is a blurred copy of the desktop behind it (``glass.py``), not real
+transparency, so it needs no compositor.
 
 Devices drops down the found devices as their symbols; a picked one opens
 its side panel (``devices.py``).  Everything shown comes from the App over the
@@ -30,6 +30,7 @@ from PySide6.QtGui import (
     QCloseEvent,
     QGuiApplication,
     QKeyEvent,
+    QMoveEvent,
     QPainter,
     QPaintEvent,
     QPixmap,
@@ -51,6 +52,7 @@ from .chrome import CHROME_HEIGHT, ChromeBar
 from .control_center import ControlCenter
 from .devices import DevicesView
 from .dropdown import INSET, DropPanel
+from .glass import Glass
 from .modules import modules_panel
 from .sensors import SensorsView
 from .words import language
@@ -62,8 +64,6 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 frame_log = per_frame(__name__)
 
-#: The glass under a dropped-down panel.
-GLASS = Path(__file__).parent / "assets" / "glass.png"
 #: The least room any panel is given -- the device panel's own minimum
 #: (menu, preview and its tabs, and the shared Settings panel at its full
 #: 732 x 661 -- measured 1434 x 705 on 2026-11-10; it was 1166 x 578 with
@@ -90,8 +90,9 @@ class HudWindow(QWidget):
         #: The device last picked, shared with the gui (``ui_state.json``).
         self._ui_state = UiStateStore(Path(app.dispatch(GetPlatformInfo()).config_dir))
         self._ui_state.load()
-        self._glass = QPixmap(str(GLASS))
-        self._glass_scaled = QPixmap()
+        self._glass = Glass()
+        #: The glass as it is painted, made again when the window changes.
+        self._pane = QPixmap()
         #: The menu item whose panel is down, or None -- just the bar.
         self.active: str | None = None
         #: Each item's panel, made on its first click and kept after.
@@ -126,6 +127,7 @@ class HudWindow(QWidget):
         log.info("HudWindow._to_bar: %dx%d at (%d, %d)", area.width(), CHROME_HEIGHT,
                  area.x(), area.y())
         self.setGeometry(area.x(), area.y(), area.width(), CHROME_HEIGHT)
+        self._glass.forget()
         self.bar.setGeometry(0, 0, area.width(), CHROME_HEIGHT)
 
     def panel(self, item: str) -> QWidget:
@@ -168,6 +170,9 @@ class HudWindow(QWidget):
             self.active = None
             self.drop.pull_up()
         else:
+            if self.height() <= CHROME_HEIGHT:       # before it covers the desktop
+                self._glass.look(self.screen())
+                self.drop.set_clear(self._glass.clear)
             self.active = item
             self.drop.set_content(self.panel(item))
             width = max(self.width(), DROP_WIDTH)
@@ -222,13 +227,25 @@ class HudWindow(QWidget):
     # ── The glass, and the window's life ───────────────────────────────
 
     def resizeEvent(self, event: QResizeEvent) -> None:
-        """Rescale the glass once per size; the bar spans the width."""
+        """The glass again, once per size; the bar spans the width."""
         log.debug("HudWindow.resizeEvent: %s", event.size().toTuple())
         super().resizeEvent(event)
         self.bar.setGeometry(0, 0, self.width(), CHROME_HEIGHT)
-        self._glass_scaled = self._glass.scaled(
-            self.size(), Qt.AspectRatioMode.IgnoreAspectRatio,
-            Qt.TransformationMode.SmoothTransformation)
+        self._make_pane()
+
+    def moveEvent(self, event: QMoveEvent) -> None:
+        """Dragged: other parts of the desktop are behind the glass."""
+        frame_log.debug("HudWindow.moveEvent: %s", event.pos().toTuple())
+        super().moveEvent(event)
+        if self._glass.clear:
+            self._make_pane()
+            self.update()
+
+    def _make_pane(self) -> None:
+        """The glass for the window as it is -- none for just the bar."""
+        frame_log.debug("HudWindow._make_pane: %s", self.size().toTuple())
+        if self.height() > CHROME_HEIGHT:
+            self._pane = self._glass.pane(self.size(), self.pos())
 
     def paintEvent(self, event: QPaintEvent) -> None:
         """The glass, under a dropped-down panel."""
@@ -236,7 +253,7 @@ class HudWindow(QWidget):
         if self.height() <= CHROME_HEIGHT:
             return
         painter = QPainter(self)
-        painter.drawPixmap(0, CHROME_HEIGHT, self._glass_scaled,
+        painter.drawPixmap(0, CHROME_HEIGHT, self._pane,
                            0, CHROME_HEIGHT, self.width(), self.height() - CHROME_HEIGHT)
         painter.end()
 

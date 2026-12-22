@@ -1,4 +1,7 @@
-"""Draw hudgui's glass background -- ``src/trcc/ui/hudgui/assets/glass.png``.
+"""Draw hudgui's stand-in glass -- ``src/trcc/ui/hudgui/assets/glass.png``.
+
+Shown where the desktop behind the panel cannot be copied (Wayland, macOS);
+elsewhere the glass is that copy, blurred (``ui/hudgui/glass.py``).
 
 His call (2026-11-05): "use a png for now" for the transparent-glass look, so
 no compositor is needed (his XFCE runs without one).  Drawn here, in code, so

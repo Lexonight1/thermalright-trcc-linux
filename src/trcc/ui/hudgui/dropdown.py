@@ -29,6 +29,9 @@ frame_log = per_frame(__name__)
 SLIDE_MS = 180
 #: The elbow: its top bar's height and its side bar's width, in pixels.
 ELBOW_TOP, ELBOW_SIDE = 22, 16
+#: The body's tint: over the dark picture, and over the desktop's glass, which
+#: carries its own.
+_TINT, _TINT_CLEAR = QColor(10, 14, 20, 150), QColor(10, 14, 20, 30)
 #: The space the frame takes around the contents: left, top, right, bottom.
 INSET = QMargins(ELBOW_SIDE + 14, ELBOW_TOP + 12, 16, 14)
 
@@ -54,6 +57,7 @@ class DropPanel(QWidget):
         log.info("DropPanel: built")
         self._title = ""
         self._height = 0
+        self._tint = _TINT
         self._slide = QPropertyAnimation(self, b"geometry", self)
         self._slide.setDuration(SLIDE_MS)
         self._slide.setEasingCurve(QEasingCurve.Type.OutCubic)
@@ -77,6 +81,11 @@ class DropPanel(QWidget):
         if self._title:
             self._title = title
             self.update()
+
+    def set_clear(self, clear: bool) -> None:
+        """Whether the desktop shows through the glass behind this panel."""
+        log.debug("DropPanel.set_clear: %s", clear)
+        self._tint = _TINT_CLEAR if clear else _TINT
 
     def set_content(self, widget: QWidget) -> None:
         """Show *widget* in the frame in place of the last item's panel,
@@ -130,7 +139,7 @@ class DropPanel(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         whole = QRectF(self.rect()).adjusted(1, 1, -1, -1)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(10, 14, 20, 150))
+        painter.setBrush(self._tint)
         painter.drawRoundedRect(whole, 14, 14)
 
         elbow = QPainterPath()
