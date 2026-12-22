@@ -1,0 +1,28 @@
+{
+  "key": "weather",
+  "title": "Weather",
+  "summary": "The temperature outside, for any theme.",
+  "author": "Your Name",
+  "version": "1",
+  "default_on": false,
+  "icon": "icon.svg",
+  "guide": "https://github.com/Lexonight1/thermalright-trcc-linux/blob/main/doc/GUIDE_MODULES.md#your-first-module",
+  "capabilities": [
+    "network",
+    "metrics",
+    "settings"
+  ],
+  "metrics": [
+    {
+      "name": "outside",
+      "label": "Outside",
+      "unit": "°C",
+      "explanation": "The temperature outside, where you told Weather you are"
+    }
+  ],
+  "min_trcc": "9.12.9",
+  "network_hosts": [
+    "api.open-meteo.com",
+    "geocoding-api.open-meteo.com"
+  ]
+}

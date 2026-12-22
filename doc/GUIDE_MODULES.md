@@ -111,6 +111,190 @@ PYTHONPATH=src python3.12 dev/tools/new_module.py weather --title "Weather" \
 
 Set its `guide` in `module.json` to your README. `hello` is a real, working module with a root, a Command, a page, a CLI group and an API router: the tests load it through the same catalog as every built-in and drive each part, so the skeleton cannot silently go stale.
 
+### Your first module
+
+A module that shows the temperature outside, for a ZIP code. It fetches one number and publishes it as a **reading**; TRCC draws it like any sensor's, in °C or °F, wherever a theme puts it. The finished module is in [`dev/module_examples/weather/`](../dev/module_examples/weather/): when something does not work, compare yours with it.
+
+You need a copy of TRCC's source, because the tools are in it, and an LCD cooler to see the result on. Run the `python3.12` commands from that copy's folder.
+
+**1. Make it.** This puts a copy of the skeleton in your [module workspace](#developer-mode), where TRCC runs it live:
+
+```bash
+PYTHONPATH=src python3.12 dev/tools/new_module.py weather --title "Weather" \
+    --summary "The temperature outside, for any theme." \
+    --out ~/.trcc-user/workspace/weather --author "Your Name"
+```
+
+Then delete the folders `ui/qt` and `ui/api`: this module needs no page and no API, and both use the skeleton's greeting, which you are about to replace. Put just `{}` in `i18n.json`, as there are no words of its own to translate.
+
+**2. Say what it needs.** A module can do only what its `module.json` declares. This one fetches from two sites, adds one reading, and remembers your place. Replace the skeleton's `capabilities` and `metrics` with:
+
+```json
+  "capabilities": [
+    "network",
+    "metrics",
+    "settings"
+  ],
+  "metrics": [
+    {
+      "name": "outside",
+      "label": "Outside",
+      "unit": "°C",
+      "explanation": "The temperature outside, where you told Weather you are"
+    }
+  ],
+```
+
+and add the sites at the end, after a comma:
+
+```json
+  "network_hosts": [
+    "api.open-meteo.com",
+    "geocoding-api.open-meteo.com"
+  ]
+```
+
+**3. Read the temperature.** This is the heart of `app.py`. A fetch can take seconds, so `start` gives it a thread of its own, and `stop` ends that thread:
+
+```python
+    def start(self, host: ModuleHost) -> None:
+        """A fetch can take seconds, so it gets a thread of its own."""
+        log.info("weather: start")
+        self._stopped = threading.Event()
+        threading.Thread(target=self._run, args=(self._stopped,),
+                         name="weather", daemon=True).start()
+
+    def stop(self, host: ModuleHost) -> None:
+        """Wakes the thread, which ends."""
+        log.info("weather: stop")
+        self._stopped.set()
+
+    def _run(self, stopped: threading.Event) -> None:
+        log.info("weather: reading every %d s", EVERY_S)
+        while not stopped.is_set():
+            value = self.temperature()
+            if not stopped.is_set():
+                self.host.metrics.publish("outside", value)
+            stopped.wait(EVERY_S)
+```
+
+`publish` is all it takes to show a value; `None` means there is none right now. When the site cannot be reached, the module says so in the log and publishes `None`, so a panel never shows an old temperature as if it were current:
+
+```python
+    def temperature(self) -> float | None:
+        """The temperature now, in °C; None when there is none to show."""
+        place = self.host.settings.app()
+        if not place:
+            log.warning("weather: no place yet -- set one with 'trcc weather'")
+            return None
+        try:
+            value = float(self._fetch(NOW.format(**place))["current"]["temperature_2m"])
+        except (HttpFetchError, ValueError, KeyError, TypeError) as e:
+            log.warning("weather: no temperature for %s: %s", place.get("name"), e)
+            return None
+        log.info("weather: %.1f °C in %s", value, place["name"])
+        return value
+```
+
+**4. Find the ZIP code.** Open-Meteo gives the weather by latitude and longitude, so the module looks the code up once and keeps the answer in its settings. The same code can exist in several countries, which is why it asks for the country too. `ModuleUnavailable` is a refusal in words the user reads. The reading is always published in °C, and TRCC converts it; words the module writes itself follow the user's unit through `preferences()`:
+
+```python
+    def set_place(self, zip_code: str, country: str) -> str:
+        """Find the place, keep it, and show its temperature at once."""
+        log.info("weather: set_place %r %r", zip_code, country)
+        place = self._find(zip_code, country)
+        self.host.settings.save_app(place)
+        value = self.temperature()
+        self.host.metrics.publish("outside", value)
+        if value is None:
+            return f"{place['name']} saved -- its temperature is not in yet"
+        if self.host.settings.preferences().temp_unit == "F":
+            return f"{place['name']}: {celsius_to_fahrenheit(value):.1f} °F"
+        return f"{place['name']}: {value:.1f} °C"
+
+    def _find(self, zip_code: str, country: str) -> dict[str, Any]:
+        """Where *zip_code* is.  It becomes part of a web address, so only
+        plain letters, digits, spaces and hyphens may pass."""
+        log.info("weather: finding %r in %r", zip_code, country)
+        plain = zip_code.replace(" ", "").replace("-", "")
+        if not all(part.isascii() and part.isalnum() for part in (plain, country)):
+            raise ModuleUnavailable("Use plain letters and digits, like 90210")
+        url = FIND.format(place=zip_code.replace(" ", "%20"), country=country.upper())
+        try:
+            found = self._fetch(url).get("results")
+        except (HttpFetchError, ValueError) as e:
+            log.warning("weather: could not look up %r: %s", zip_code, e)
+            raise ModuleUnavailable("Could not reach Open-Meteo -- try again later") from e
+        if not found:
+            raise ModuleUnavailable(f"No place found for {zip_code} in {country.upper()} "
+                                    "-- try the town's name instead")
+        return {name: found[0][name] for name in ("name", "latitude", "longitude")}
+```
+
+Copy the imports, the addresses at the top and the short `_enable`, `_disable` and `_fetch` from the [finished `app.py`](../dev/module_examples/weather/app.py).
+
+**5. Let the user set it.** A Command in `core/__init__.py` carries the ZIP code to the module, from any window:
+
+```python
+@dataclass(frozen=True, slots=True)
+class SetWeatherPlace(ModuleCommand[Result, "WeatherModule"]):
+    """Show the temperature at *zip_code* in *country* (two letters)."""
+    MODULE: ClassVar[str] = "weather"
+    zip_code: str
+    country: str = "US"
+
+    def run(self, module: WeatherModule) -> Result:
+        log.info("SetWeatherPlace.run: %r %r", self.zip_code, self.country)
+        try:
+            return Result(ok=True, message=module.set_place(self.zip_code, self.country))
+        except ModuleUnavailable as e:
+            log.warning("SetWeatherPlace.run: %s", e)
+            return Result(ok=False, message=str(e))
+```
+
+and `ui/cli/__init__.py` makes it a `trcc` command:
+
+```python
+GROUP = ""
+COMMANDS = typer.Typer()
+
+
+@COMMANDS.command("weather")
+def weather(
+    zip_code: str = typer.Argument(help="Your ZIP or postal code, or your town."),
+    country: str = typer.Option("US", help="Its country, as two letters."),
+) -> None:
+    """Show the temperature outside, where you are."""
+    log.info("cli weather: %r %r", zip_code, country)
+    result = get_app().dispatch(SetWeatherPlace(zip_code=zip_code, country=country))
+    typer.echo(result.message)
+    if not result.ok:
+        raise typer.Exit(code=1)
+```
+
+**6. Run it.** After an edit, switch developer mode off and on again to pick it up.
+
+```bash
+trcc system modules developer on
+trcc system modules on weather
+trcc weather 90210
+trcc weather 75001 --country FR
+trcc sensors
+```
+
+`trcc sensors` now lists `weather:outside:temp`. To see °F, set TRCC's unit: `trcc config temp-unit F` (it changes every temperature TRCC shows). Some countries' codes are missing from Open-Meteo's list; the town's name works in their place: `trcc weather Berlin --country DE`.
+
+**7. Put it on the panel.** It is drawn over the theme, so have one showing. `trcc device list` shows your cooler's key; use it in place of `0402:3922`:
+
+```bash
+trcc display overlay-add 0402:3922 metric --metric weather:outside:temp \
+    --format "{value:.0f}°C" --x 40 --y 40
+```
+
+If something is wrong, the log says what: every line your module writes is in `~/.trcc/trcc.log`, marked `trcc.modules.weather`.
+
+**Where to go next:** give it [a page](#one-folder-fixed-names) (the skeleton's `ui/qt/` is one), draw a whole [background](#capabilities) instead of a number, write its tests ([`tests/test_module_example.py`](../tests/test_module_example.py) is this module's), and [get it listed](#getting-your-module-listed).
+
 ### One folder, fixed names
 
 A module is a small copy of TRCC's own layout. Each part has a fixed name, and TRCC finds it there — nothing lists it:

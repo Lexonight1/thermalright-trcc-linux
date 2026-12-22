@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import re
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +32,7 @@ import gen_cli_reference  # noqa: E402
 from _cli_tree import iter_leaves  # noqa: E402
 
 _DOC_DIR = _ROOT / "doc"
+_EXAMPLES = _ROOT / "dev" / "module_examples"
 
 
 def _leaves() -> list[tuple[str, Any]]:
@@ -294,14 +296,22 @@ def _inline_commands(text: str):
 
 
 @pytest.mark.parametrize("source", _SOURCES, ids=lambda p: p.name)
-def test_user_facing_text_only_names_real_commands(source: Path) -> None:
+def test_user_facing_text_only_names_real_commands(
+        source: Path, module_root: Callable[[Path], Path]) -> None:
     """Every `trcc …` we hand a user must resolve — options included.
 
     Checking only the command name is what let #247 through: `trcc detect`
     exists, so `trcc detect --all` read as valid and the bogus flag was
     invisible.  The promise a user relies on is that the whole line runs,
     not that its first word does.
+
+    The guide's example module is added first, as its reader has it, so its
+    ``trcc weather`` lines are checked like any other.
     """
+    from trcc.ui.cli import main
+
+    module_root(_EXAMPLES)
+    main.add_module_commands()
     root = _cli_root()
     offenders: list[str] = []
     for number, line in _user_facing_lines(source):
