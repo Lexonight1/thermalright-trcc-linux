@@ -324,7 +324,7 @@ def test_milkdrop_is_not_offered_where_the_context_has_no_buffer(
     ``MilkdropVisual._starts``."""
     from trcc.modules.visualizer.adapters import projectm
 
-    monkeypatch.setattr(projectm.ctypes.util, "find_library",
+    monkeypatch.setattr(projectm.shared_libraries, "find",
                         lambda name: "libprojectM-4.so.4")
     monkeypatch.setattr(projectm, "load_projectm", lambda: object())
     milkdrop = projectm.MilkdropVisual.on_surface(gl_module.WglSurface)

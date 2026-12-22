@@ -22,12 +22,12 @@ does not modify it.
 from __future__ import annotations
 
 import ctypes
-import ctypes.util
 import logging
 from collections.abc import Mapping
 from pathlib import Path
 from typing import ClassVar
 
+from trcc.core import shared_libraries
 from trcc.core._safe import is_under
 from trcc.core.errors import UnsupportedOperationError
 from trcc.core.logs import per_frame
@@ -44,12 +44,15 @@ frame_log = per_frame(__name__)
 
 #: A MilkDrop preset file.
 PRESET_SUFFIX = ".milk"
-#: libprojectM 4's names: what ``find_library`` resolves, then the soname.
+#: libprojectM 4's names: what TRCC's core is asked for, then the soname.
+#: Asked through ``shared_libraries``, not ``find_library``: on NixOS the
+#: latter answers None for an installed library, and only TRCC's package
+#: knows its path (``min_trcc`` 9.12.10, the first TRCC that does).
 _LIBRARY = ("projectM-4", "libprojectM-4.so.4")
 
 def load_projectm() -> ctypes.CDLL:
     """libprojectM 4, or ``OSError`` saying it is not installed."""
-    found = ctypes.util.find_library(_LIBRARY[0]) or _LIBRARY[1]
+    found = shared_libraries.find(_LIBRARY[0]) or _LIBRARY[1]
     log.info("load_projectm: %s", found)
     try:
         lib = ctypes.CDLL(found)
@@ -113,7 +116,7 @@ class MilkdropVisual(BaseVisual, key="milkdrop"):
     @classmethod
     def _starts(cls) -> bool:
         """Load libprojectM, make a surface, start projectM, put it away."""
-        if ctypes.util.find_library(_LIBRARY[0]) is None:
+        if shared_libraries.find(_LIBRARY[0]) is None:
             log.info("MilkdropVisual: libprojectM 4 is not installed")
             return False
         if cls.SURFACE is None:

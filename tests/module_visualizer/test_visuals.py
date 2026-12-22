@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import time
+import types
 from collections.abc import Iterator
 from itertools import pairwise
 from pathlib import Path
@@ -123,7 +124,7 @@ class _FakeSurface:
 def test_milkdrop_is_offered_only_where_projectm_can_draw(
         monkeypatch: pytest.MonkeyPatch, installed: bool, loads: bool,
         starts: bool, offered: bool) -> None:
-    """MUTATION CHECK: return ``find_library(...) is not None`` again."""
+    """MUTATION CHECK: return ``shared_libraries.find(...) is not None`` again."""
     lib = _FakeProjectM(starts)
 
     def load() -> _FakeProjectM:
@@ -133,7 +134,7 @@ def test_milkdrop_is_offered_only_where_projectm_can_draw(
 
     drawn = drawn_on(cast("type[GlSurface]", _FakeSurface))
     monkeypatch.setattr(drawn["milkdrop"], "_draws", None)
-    monkeypatch.setattr(projectm_module.ctypes.util, "find_library",
+    monkeypatch.setattr(projectm_module.shared_libraries, "find",
                         lambda name: "libprojectM-4.so.4" if installed else None)
     monkeypatch.setattr(projectm_module, "load_projectm", load)
     kinds = [info.kind for info in ranked_visuals(drawn.values())
@@ -141,6 +142,31 @@ def test_milkdrop_is_offered_only_where_projectm_can_draw(
     own = ["trcc-pipes", "trcc-spikes", "trcc-led-bars", "karmaviz"]
     assert kinds == ([*own, "milkdrop"] if offered else own)
     assert lib.destroyed == (1 if offered else 0)
+
+
+def test_projectm_loads_the_path_trccs_package_names(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """On NixOS ``find_library`` answers None, so the flake writes libprojectM's
+    store path into ``core.shared_libraries.PACKAGED``; the module must load
+    THAT path.  MUTATION CHECK: ask ``ctypes.util.find_library`` again."""
+    from trcc.core import shared_libraries
+
+    store = "/nix/store/x-libprojectm/lib/libprojectM-4.so.4"
+    monkeypatch.setattr(shared_libraries, "PACKAGED", {"projectM-4": store})
+    loaded: list[str] = []
+
+    class _Lib:
+        def __init__(self, name: str) -> None:
+            loaded.append(name)
+
+        def __getattr__(self, name: str) -> types.SimpleNamespace:
+            function = types.SimpleNamespace()
+            setattr(self, name, function)
+            return function
+
+    monkeypatch.setattr(projectm_module.ctypes, "CDLL", _Lib)
+    projectm_module.load_projectm()
+    assert loaded == [store]
 
 
 # ── TRCC Pipes ───────────────────────────────────────────────────────
