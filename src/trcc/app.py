@@ -517,6 +517,7 @@ class App(CommandBus):
             overlay=OverlayService(
                 renderer,
                 unsupported=self._unsupported_sensors,
+                units=self.feeds.reading_units,
             ),
             settings=self.settings,
             media=self.media,

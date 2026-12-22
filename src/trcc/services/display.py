@@ -1549,8 +1549,10 @@ class DisplayService:
                         "%d user element(s) unit=%s size=%s",
                         len(sensor_tuple), len(clock_tuple), len(user_sig),
                         s.temp_unit, visual_size)
+        # A module may change its reading's unit and not its number.
+        units = tuple(sorted(self._overlay.units().items()))
         return (id(theme.config), visual_size, sensor_tuple, clock_tuple,
-                user_sig, s.temp_unit)
+                user_sig, s.temp_unit, units)
 
     # ── Split-mode overlay (Dynamic Island / Levita widescreen) ───────
 

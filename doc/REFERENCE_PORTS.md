@@ -101,7 +101,7 @@ Ordered **cheapest to extend first** — the ports at the top are where this cod
 | [`RgbSkin`](#rgbskin) | 9 | 0 | 2 |
 | [`DrawingServices`](#drawingservices) | 10 | 0 | 1 |
 | [`FeedServices`](#feedservices) | 11 | 0 | 1 |
-| [`SensorEnumerator`](#sensorenumerator) | 11 | 13 | 1 |
+| [`SensorEnumerator`](#sensorenumerator) | 11 | 14 | 1 |
 | [`BaseOS`](#baseos) | 12 | 19 | 8 |
 | [`Renderer`](#renderer) | 14 | 10 | 1 |
 | [`ResourceServices`](#resourceservices) | 18 | 0 | 1 |
@@ -195,7 +195,7 @@ The ``metrics`` capability: readings the module adds, each declared in its ``mod
 **You implement (1):**
 
 ```python
-publish(name: 'str', value: 'float | None') -> None
+publish(name: 'str', value: 'float | None', unit: 'str' = '') -> None
 ```
 
 **Implementations (1):** `_Metrics`
@@ -1633,7 +1633,7 @@ add_led_source(module: 'str', source: 'LedSource') -> None
 latest_readings() -> Mapping[str, float] | None
 led_coolers() -> tuple[CoolerLights, ...]
 publish(event: 'Event') -> None
-publish_metric(module: 'str', metric: 'ModuleMetric', value: 'float | None') -> None
+publish_metric(module: 'str', metric: 'ModuleMetric', value: 'float | None', unit: 'str') -> None
 remove_led_source(module: 'str') -> None
 subscribe(event_type: 'type[_E]', handler: 'Callable[[_E], None]') -> None
 unsubscribe(event_type: 'type[_E]', handler: 'Callable[[_E], None]') -> None
@@ -1666,7 +1666,7 @@ stop_polling() -> None
 unsupported() -> frozenset[str]
 ```
 
-**You inherit (13):** `add_reading` · `discover` · `fan_slots` · `preferred_disk` · `primary_gpu` · `read_all` · `read_one` · `set_fan_slot_pins` · `set_interval` · `set_preferred_disk` · `set_preferred_gpu` · `snapshot` · `withdraw_readings`
+**You inherit (14):** `add_reading` · `discover` · `fan_slots` · `preferred_disk` · `primary_gpu` · `read_all` · `read_one` · `set_fan_slot_pins` · `set_interval` · `set_preferred_disk` · `set_preferred_gpu` · `snapshot` · `units` · `withdraw_readings`
 
 **Implementations (1):** `BaselineSensors`
 

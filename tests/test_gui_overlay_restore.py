@@ -372,12 +372,13 @@ def test_the_metrics_tick_reaches_the_overlay_grid(
     h, _app, theme_setting = handler
     seen: list = []
     monkeypatch.setattr(theme_setting, "update_metrics", (
-        lambda readings, temp_unit: seen.append((dict(readings), temp_unit))))
+        lambda readings, temp_unit, units: seen.append(
+            (dict(readings), temp_unit, units))))
     metrics = SimpleNamespace(readings={"cpu:temp": 52.0})
 
-    h.update_metrics(metrics, temp_unit="F")
+    h.update_metrics(metrics, temp_unit="F", units={"weather:outside": "°C"})
     h._pm.ui_active = False
     h.update_metrics(metrics, temp_unit="F")
 
-    assert seen == [({"cpu:temp": 52.0}, "F")]
+    assert seen == [({"cpu:temp": 52.0}, "F", {"weather:outside": "°C"})]
 

@@ -858,6 +858,17 @@ class SensorEnumerator(ABC):
                         len(extra))
         return {**self._read_all(), **extra}
 
+    def units(self) -> dict[str, str]:
+        """The unit each module reading has now, by id -- a module may change
+        it as it publishes.  The OS's never do: their ids say theirs
+        (``implied_unit``)."""
+        lock, added = self._added_readings()
+        with lock:
+            found = {sid: reading.unit for sid, (_, reading, value) in added.items()
+                     if value is not None}
+        frame_log.debug("%s.units: %s", type(self).__name__, found)
+        return found
+
     def read_one(self, sensor_id: str) -> float | None:
         """Read a single normalized key -- a module's, or the OS's."""
         lock, added = self._added_readings()

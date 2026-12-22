@@ -23,6 +23,7 @@ from ..core.models import (
     OverlayElement,
     ThemeDir,
     element_family,
+    implied_unit,
     percent_only,
 )
 from ..core.ports import Renderer
@@ -50,14 +51,18 @@ def _strip_metric_unit(text: str) -> str:
 
 
 def metric_text(element: Mapping[str, Any], sensors: Mapping[str, float],
-                temp_unit: str = "C") -> str | None:
+                temp_unit: str = "C",
+                units: Mapping[str, str] | None = None) -> str | None:
     """The text a metric element shows, or None when nothing reads it.
 
     The ONE rule for it, shared by the panel render and the gui's overlay
     grid tile (#301): the reading by sensor id, a duty-only GPU fan as "%"
     (never "RPM", #145), the °C glyph swapped when the user picked °F (the
-    value is already converted upstream by ``personalize_readings``), and the
-    unit stripped when the element hides it (the unit is in the theme art).
+    value is already converted upstream by ``personalize_readings`` -- for a
+    ``:temp`` id alone, so only its glyph is swapped), and the unit stripped
+    when the element hides it (the unit is in the theme art).  ``{unit}`` in
+    the format is the one the reading has now: *units*' (a module's choice),
+    else what its id implies.
     """
     metric_id = str(element.get("metric", ""))
     value: float | None = sensors.get(metric_id)
@@ -67,13 +72,15 @@ def metric_text(element: Mapping[str, Any], sensors: Mapping[str, float],
     if value is None:
         frame_log.debug("metric_text: %s has no reading", metric_id)
         return None
-    text = fmt.format(value=value)
+    show_unit = bool(element.get("show_unit", True))
+    unit = (units or {}).get(metric_id) or implied_unit(metric_id)
+    text = fmt.format(value=value, unit=unit if show_unit else "")
     # ``show_unit`` mirrors the Windows unit-switch (myModeSub == 1): when set
     # the unit glyph (°C / % / MHz / RPM) follows the number; otherwise the
     # bare number, because the unit is baked into the theme art (#150/#203).
-    if not bool(element.get("show_unit", True)):
+    if not show_unit:
         text = _strip_metric_unit(text)
-    elif temp_unit.upper() == "F":
+    elif temp_unit.upper() == "F" and metric_id.endswith(":temp"):
         text = text.replace("°C", "°F").replace("℃", "℉")
     frame_log.debug("metric_text: %s -> %r", metric_id, text)
     return text
@@ -203,7 +210,8 @@ class OverlayService:
     """Compose text/metric overlays onto a base surface."""
 
     def __init__(self, renderer: Renderer,
-                 unsupported: Callable[[], frozenset[str]] = frozenset) -> None:
+                 unsupported: Callable[[], frozenset[str]] = frozenset,
+                 units: Callable[[], Mapping[str, str]] = dict) -> None:
         log.debug("__init__: renderer=%s", renderer)
         self._r = renderer
         # Quantities NO backend on this host can read — ``SensorEnumerator.
@@ -219,6 +227,9 @@ class OverlayService:
         # which on a Windows install spawned LibreHardwareMonitor and waited
         # for it.
         self._unsupported = unsupported
+        #: The unit each module reading has now (``SensorEnumerator.units``),
+        #: injected the same way; the scene's cache key asks it too.
+        self.units = units
 
     @classmethod
     def render_dc_standalone(
@@ -445,7 +456,7 @@ class OverlayService:
         temp_unit: str = "C",
     ) -> None:
         metric_id = str(element.get("metric", ""))
-        text = metric_text(element, sensors, temp_unit)
+        text = metric_text(element, sensors, temp_unit, self.units())
         if text is None:
             # Both branches run on every frame for as long as the element is
             # blank, so each warns once per element and metric; the repeats go

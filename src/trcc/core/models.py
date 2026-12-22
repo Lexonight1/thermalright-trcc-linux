@@ -2531,17 +2531,27 @@ _SUFFIX_UNITS: tuple[tuple[str, str], ...] = (
 )
 
 
+def implied_unit(sensor_id: str) -> str:
+    """The unit *sensor_id* itself says it is in, "" when it says none."""
+    unit = "V" if sensor_id.startswith("volt:") else next(
+        (u for suffix, u in _SUFFIX_UNITS if sensor_id.endswith(suffix)), "")
+    frame_log.debug("implied_unit: %s -> %r", sensor_id, unit)
+    return unit
+
+
 def default_metric_format(sensor_id: str, unit: str = "") -> str:
     """How a metric is drawn when nothing chose a format: its METRICS row's,
-    else by its unit, else by what its id says it measures.  Never taken from
+    else by its unit, else by what its id says it measures, else by the unit
+    the reading comes with (``{unit}`` -- a module may choose it as it runs, so
+    a °C that is no ``:temp`` is not written into the text).  Never taken from
     a file -- a format string is code (``{value.__class__}``), so one read
     out of a shared theme would be an injection."""
     try:
         fmt = METRICS[sensor_id].fmt
     except KeyError:
-        unit = unit or ("V" if sensor_id.startswith("volt:") else next(
-            (u for suffix, u in _SUFFIX_UNITS if sensor_id.endswith(suffix)), ""))
-        fmt = _UNIT_FORMATS.get(unit, "{value:.0f}")
+        unit = unit or implied_unit(sensor_id)
+        fixed = unit != "°C" or sensor_id.endswith(":temp")
+        fmt = _UNIT_FORMATS.get(unit if fixed else "", "{value:.0f}{unit}")
     frame_log.debug("default_metric_format: %s (%s) -> %s", sensor_id, unit, fmt)
     return fmt
 

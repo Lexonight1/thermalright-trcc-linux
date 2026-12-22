@@ -71,7 +71,8 @@ class WeatherModule(BaseModule, key="weather"):
         """The panel's reading, and word to every window."""
         log.debug("weather: publishing %s °C", celsius)
         self._celsius = celsius
-        self.host.metrics.publish("outside", self._in_unit(celsius))
+        self.host.metrics.publish("outside", self._in_unit(celsius),
+                                  unit=f"°{self.unit()}")
         self.host.publish(WeatherChanged())
 
     def temperature(self) -> float | None:

@@ -889,7 +889,8 @@ class LCDHandler(BaseHandler):
                 "update_preview: dropped (ui_active=False, %s)", self._device_key,
             )
 
-    def update_metrics(self, metrics: Any, temp_unit: str = "C") -> None:
+    def update_metrics(self, metrics: Any, temp_unit: str = "C",
+                       units: dict[str, str] | None = None) -> None:
         """Metrics tick: the overlay grid's tiles show the live values (#301).
 
         It only cached them, under a docstring promising video-overlay redraws
@@ -898,7 +899,7 @@ class LCDHandler(BaseHandler):
         """
         readings = getattr(metrics, 'readings', None) or {}
         if self._pm.ui_active:
-            self._w['theme_setting'].update_metrics(readings, temp_unit)
+            self._w['theme_setting'].update_metrics(readings, temp_unit, units)
         self.frame_log.debug(
             "update_metrics: %s readings=%d", self._device_key, len(readings),
         )

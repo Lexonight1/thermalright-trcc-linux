@@ -1257,6 +1257,51 @@ def test_a_modules_reading_reaches_every_reader(tmp_path: Path) -> None:
         app.close()
 
 
+def test_a_module_says_which_unit_its_reading_is_in(tmp_path: Path) -> None:
+    """``{unit}`` is the module's choice as it stands now, on the panel and in
+    the event the layout editor draws from -- TRCC's own unit does not relabel
+    it, a changed unit alone is a new frame, and text without ``{unit}`` stays
+    as it was.  MUTATION CHECKS: drop ``units`` from ``_overlay_key``; drop the
+    ``:temp`` test from ``metric_text``'s glyph swap; publish ``metric.unit``
+    in ``_Metrics.publish``."""
+    from tests.conftest import renderable_theme
+    from trcc.core.commands import ConnectDevice, RenderAndSend, SetTempUnit
+    from trcc.core.events import SensorsUpdated
+    from trcc.core.models import OverlayElement
+
+    app, host = _weather(tmp_path)
+    try:
+        key = "0402:3922"
+        assert app.dispatch(ConnectDevice(key=key)).ok
+        assert app.dispatch(SetTempUnit(unit="F")).ok
+        app.active_themes[key] = app.themes.load(renderable_theme(tmp_path / "t", "T"))
+
+        def frame(fmt: str) -> bytes:
+            app.settings.for_device(key).user_overlay_elements = [OverlayElement(
+                id="w", type="metric", metric="weather:wind", format=fmt,
+                x=40, y=40, size=40)]
+            assert app.dispatch(RenderAndSend(key=key)).ok
+            return app.renderer.encode_png(app.display.rendered_surface(key))
+
+        seen: list[SensorsUpdated] = []
+        app.events.subscribe(SensorsUpdated, seen.append)
+        drawn: dict[str, list[bytes]] = {"{value:.0f}{unit}": [], "{value:.0f}": []}
+        for fmt, frames in drawn.items():
+            for unit in ("°C", "°F"):          # nothing but the unit changes
+                host.metrics.publish("wind", 12, unit=unit)
+                frames.append(frame(fmt))
+                app.metrics_loop._publish_once(app.events)
+                assert seen[-1].units == {"weather:wind": unit}
+        chosen, plain = drawn.values()
+        assert chosen[0] != chosen[1], "the letter did not follow"
+        assert plain[0] == plain[1], "text without {unit} changed"
+        host.metrics.publish("outside", 20, unit="°C")
+        with pytest.raises(ValueError, match="publish it in °C, not °F"):
+            host.metrics.publish("outside", 68, unit="°F")
+    finally:
+        app.close()
+
+
 def test_a_metric_element_draws_a_modules_reading(tmp_path: Path) -> None:
     """The panel's own metric element shows it -- nothing new to draw with:
     a new value is a new frame on the wire."""

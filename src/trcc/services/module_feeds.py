@@ -46,6 +46,7 @@ class ModuleFeeds(FeedServices):
         # hears frames for them only while one does.
         self._picture_watchers: list[Callable[[PanelPicture], None]] = []
         self._watchers_lock = threading.Lock()
+        self._metrics_published = False
 
     def publish(self, event: Any) -> None:
         """A module tells every UI something happened."""
@@ -149,15 +150,24 @@ class ModuleFeeds(FeedServices):
         return None if raw is None else MappingProxyType(raw)
 
     def publish_metric(self, module: str, metric: ModuleMetric,
-                       value: float | None) -> None:
+                       value: float | None, unit: str) -> None:
         """*module*'s *metric* reads *value* now -- in the one enumerator
         every reader asks, so the render, the pickers and the report see it."""
-        frame_log.debug("publish_metric: %s %s = %s", module, metric.name, value)
+        frame_log.debug("publish_metric: %s %s = %s %s", module, metric.name, value, unit)
         reading = SensorReading(sensor_id=metric.sensor_id(module),
                                 category=f"module:{module}", value=value or 0.0,
-                                unit=metric.unit, label=metric.label,
+                                unit=unit, label=metric.label,
                                 explanation=metric.explanation)
         self._app.platform.sensors().add_reading(module, reading, value)
+        self._metrics_published = True
+
+    def reading_units(self) -> dict[str, str]:
+        """The unit each module reading has now -- a panel text's ``{unit}``.
+        Every frame asks: until a module publishes, the sensors are not, so a
+        frame drawn without them never builds them."""
+        units = self._app.platform.sensors().units() if self._metrics_published else {}
+        frame_log.debug("reading_units: %s", units)
+        return units
 
     def withdraw_metrics(self, module: str) -> None:
         """Every reading *module* added is gone -- it was switched off."""

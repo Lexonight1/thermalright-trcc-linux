@@ -140,7 +140,8 @@ def config_fields(cfg: OverlayElementConfig) -> dict[str, Any] | None:
 
 
 def tile_reading(cfg: OverlayElementConfig, readings: Mapping[str, float],
-                 temp_unit: str) -> tuple[str, str] | None:
+                 temp_unit: str,
+                 units: Mapping[str, str] | None = None) -> tuple[str, str] | None:
     """A hardware tile's live ``(number, unit)``, or None when it has none.
 
     The C# grid tile shows the number in label2 and the unit in label3 --
@@ -151,7 +152,8 @@ def tile_reading(cfg: OverlayElementConfig, readings: Mapping[str, float],
     """
     if cfg.mode != OverlayMode.HARDWARE or (fields := config_fields(cfg)) is None:
         return None
-    text = metric_text({**fields, "show_unit": True}, readings, temp_unit)
+    text = metric_text({**fields, "show_unit": True}, readings, temp_unit,
+                       units)
     if text is None:
         return None
     number = re.match(r"-?[\d.]+", text)

@@ -321,6 +321,7 @@ class MetricsLoop:
             readings=readings,
             temp_unit=s.temp_unit,
             metrics=metrics,
+            units=sensors.units(),
         ))
         # First publish proves the polling chain is alive; subsequent
         # publishes stay DEBUG so 2 s cadence doesn't flood.

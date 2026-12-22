@@ -67,6 +67,7 @@ class OverlayGridPanel(QFrame):
         # The last metrics tick, re-applied whenever cells change occupant.
         self._readings: Mapping[str, float] = {}
         self._temp_unit = "C"
+        self._units: Mapping[str, str] = {}
 
         self._setup_toggle()
         self._setup_cells()
@@ -136,8 +137,8 @@ class OverlayGridPanel(QFrame):
             cell.update()
         self._apply_readings()
 
-    def update_metrics(self, readings: Mapping[str, float],
-                       temp_unit: str) -> None:
+    def update_metrics(self, readings: Mapping[str, float], temp_unit: str,
+                       units: Mapping[str, str] | None = None) -> None:
         """A metrics tick: every hardware cell shows its live value (#301).
 
         The C# refreshes each tile about once a second
@@ -146,6 +147,7 @@ class OverlayGridPanel(QFrame):
         frame_log.debug("update_metrics: %d reading(s) temp_unit=%s",
                         len(readings), temp_unit)
         self._readings, self._temp_unit = readings, temp_unit
+        self._units = units or {}
         self._apply_readings()
 
     def _apply_readings(self) -> None:
@@ -156,7 +158,7 @@ class OverlayGridPanel(QFrame):
                 cell.show_reading(None)
             elif cell.config.mode == OverlayMode.HARDWARE:
                 cell.show_reading(tile_reading(cell.config, self._readings,
-                                               self._temp_unit))
+                                               self._temp_unit, self._units))
             else:
                 cell.update()
 

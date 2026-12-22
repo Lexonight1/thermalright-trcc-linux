@@ -135,11 +135,12 @@ class UCThemeSetting(BasePanel):
         self._labels: list[tuple[QLabel, str]] = []
         self._setup_ui()
 
-    def update_metrics(self, readings: Any, temp_unit: str) -> None:
+    def update_metrics(self, readings: Any, temp_unit: str,
+                       units: dict[str, str] | None = None) -> None:
         """A metrics tick for the overlay grid's tiles (#301)."""
         frame_log.debug("UCThemeSetting.update_metrics: %d reading(s)",
                         len(readings))
-        self.overlay_grid.update_metrics(readings, temp_unit)
+        self.overlay_grid.update_metrics(readings, temp_unit, units)
 
     def _setup_ui(self):
         """Build UI with absolute positioning matching Windows."""

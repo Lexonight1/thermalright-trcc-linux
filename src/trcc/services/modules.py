@@ -268,13 +268,18 @@ class _Metrics(MetricsPort):
         self._services, self._module = services, manifest.key
         self._declared = {m.name: m for m in manifest.metrics}
 
-    def publish(self, name: str, value: float | None) -> None:
-        frame_log.debug("_Metrics.publish: %s %s = %s", self._module, name, value)
+    def publish(self, name: str, value: float | None, unit: str = "") -> None:
+        frame_log.debug("_Metrics.publish: %s %s = %s %s", self._module, name, value,
+                        unit)
         if (metric := self._declared.get(name)) is None:
             raise ValueError(f"{self._module} declares no metric {name!r} in its "
                              "module.json")
+        if unit and metric.unit == "°C" and unit != metric.unit:
+            raise ValueError(f"{self._module}'s {name!r} is declared °C, which TRCC "
+                             f"converts -- publish it in °C, not {unit}")
         self._services.publish_metric(self._module, metric,
-                                      None if value is None else float(value))
+                                      None if value is None else float(value),
+                                      unit or metric.unit)
 
 
 class _Hardware(HardwarePort):

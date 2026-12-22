@@ -127,7 +127,7 @@ def test_a_zip_code_becomes_a_reading_a_panel_can_show(
         "https://api.open-meteo.com/v1/forecast?latitude=34.07362&longitude=-118.40036"
         "&current=temperature_2m"]
     assert app.dispatch(AddOverlayElement(key="0402:3922", type="metric", metric=_SENSOR,
-                                          format="{value:.0f}°")).ok
+                                          format="{value:.0f}{unit}")).ok
 
 
 def test_the_weather_has_its_own_unit(app: App, web: _OpenMeteo, cli_runner: Any) -> None:

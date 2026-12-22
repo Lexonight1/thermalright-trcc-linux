@@ -345,4 +345,4 @@ class SettingsPage(QScrollArea):
         """A sensor tick: the element tiles' live values, while on screen."""
         if self.isVisible():
             frame_log.debug("SettingsPage._on_sensors: %d", len(event.readings))
-            self.panel.update_metrics(event.readings, event.temp_unit)
+            self.panel.update_metrics(event.readings, event.temp_unit, event.units)

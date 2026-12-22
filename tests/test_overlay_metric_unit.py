@@ -15,7 +15,12 @@ from typing import Any
 import pytest
 from test_overlay_clock import _DrawRecorder  # the draw_text-capturing renderer
 
-from trcc.services.overlay import OverlayService, _strip_metric_unit
+from trcc.services.overlay import OverlayService, _strip_metric_unit, metric_text
+from trcc.ui.presentation.overlay_serialization import (
+    OverlayElementConfig,
+    OverlayMode,
+    tile_reading,
+)
 
 
 @pytest.mark.parametrize(
@@ -99,6 +104,34 @@ def test_hidden_unit_ignores_temp_unit() -> None:
         temp_unit="F",
     )
     assert rec.drawn[0][2] == "107"
+
+
+# ── A unit the module chose (``{unit}``) ───────────────────────────────
+
+
+@pytest.mark.parametrize(("metric", "fmt", "show_unit", "text"), [
+    ("weather:outside", "{value:.0f}{unit}", True, "-11°C"),    # its choice, not F
+    ("weather:outside", "{value:.0f}{unit}", False, "-11"),
+    ("weather:outside", "{value:.0f}°", True, "-11°"),          # as it always was
+    ("cpu:temp", "{value:.0f}{unit}", True, "107°F"),           # TRCC's unit
+    ("fan:cpu:percent", "{value:.0f}{unit}", True, "30%"),
+])
+def test_the_unit_in_the_text_is_the_readings_own(
+        metric: str, fmt: str, show_unit: bool, text: str) -> None:
+    """MUTATION CHECK: drop the ``:temp`` test from the glyph swap."""
+    drawn = metric_text(
+        {"metric": metric, "format": fmt, "show_unit": show_unit},
+        {"weather:outside": -11.0, "cpu:temp": 107.0, "fan:cpu:percent": 30.0},
+        "F", {"weather:outside": "°C"})
+    assert drawn == text
+
+
+def test_the_layout_tile_shows_the_modules_unit() -> None:
+    """MUTATION CHECK: drop ``units`` from ``tile_reading``'s call."""
+    tile = OverlayElementConfig(mode=OverlayMode.HARDWARE, metric="weather:outside")
+    readings = {"weather:outside": -11.0}
+    assert [tile_reading(tile, readings, "F", {"weather:outside": unit})
+            for unit in ("°C", "°F")] == [("-11", "°C"), ("-11", "°F")]
 
 
 # ── GPUFAN with a duty percent only (#145) ─────────────────────────────

@@ -156,7 +156,8 @@ class LEDHandler(BaseHandler):
         log.info("LED: cleanup")
         self._active = False
 
-    def update_metrics(self, metrics: Any, temp_unit: str = "C") -> None:
+    def update_metrics(self, metrics: Any, temp_unit: str = "C",
+                       units: dict[str, str] | None = None) -> None:
         """Update panel text (segment displays) on metrics tick."""
         log.debug("update_metrics")
         if not (self._active and self._app):

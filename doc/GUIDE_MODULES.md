@@ -115,7 +115,7 @@ Set its `guide` in `module.json` to your README. `hello` is a real, working modu
 
 A module that shows the temperature outside, for a ZIP code. It fetches one number and publishes it as a **reading**; TRCC draws it like any sensor's, wherever a theme puts it. The finished module is in [`dev/module_examples/weather/`](../dev/module_examples/weather/): when something does not work, compare yours with it.
 
-You need a copy of TRCC's source, because the tools are in it, and an LCD cooler to see the result on. Run every command from that copy's folder.
+You need a copy of TRCC's source, because the tools are in it, and an LCD cooler to see the result on. Run TRCC from that copy or use a release newer than 9.12.9: that one cannot be told a reading's unit yet (`unit=` in step 3). Run every command from that copy's folder.
 
 **1. Make it.** This puts a copy of the skeleton in your [module workspace](#developer-mode), where TRCC runs it live:
 
@@ -230,7 +230,8 @@ class WeatherModule(BaseModule, key="weather"):
         """The panel's reading, and word to every window."""
         log.debug("weather: publishing %s °C", celsius)
         self._celsius = celsius
-        self.host.metrics.publish("outside", self._in_unit(celsius))
+        self.host.metrics.publish("outside", self._in_unit(celsius),
+                                  unit=f"°{self.unit()}")
         self.host.publish(WeatherChanged())
 ```
 
@@ -252,7 +253,7 @@ class WeatherModule(BaseModule, key="weather"):
         return value
 ```
 
-**4. Find the ZIP code.** Open-Meteo gives the weather by latitude and longitude, so the module looks the code up once and keeps the answer in its settings. The weather has its own choice of °C or °F, so someone can have the weather in °F and the CPU in °C. That is why step 2 gives the reading the unit `°`: TRCC leaves it alone, and the module publishes it converted. (A reading declared as `°C` is published in °C, and TRCC converts it with every other temperature.)
+**4. Find the ZIP code.** Open-Meteo gives the weather by latitude and longitude, so the module looks the code up once and keeps the answer in its settings. The weather has its own choice of °C or °F, so someone can have the weather in °F and the CPU in °C. That is why step 2 gives the reading the unit `°`: TRCC leaves it alone, and the module publishes it converted, saying each time which unit it is in. (A reading declared as `°C` is published in °C, and TRCC converts it with every other temperature.)
 
 ```python
     def set_place(self, zip_code: str, country: str) -> str:
@@ -507,8 +508,10 @@ trcc sensors
 
 ```bash
 trcc display overlay-add 0402:3922 metric --metric weather:outside \
-    --format "{value:.0f}°" --x 40 --y 40
+    --format "{value:.0f}{unit}" --x 40 --y 40
 ```
+
+`{unit}` is the unit the module last published with, so the panel shows `46°F`, and `8°C` once you choose °C.
 
 If something is wrong, the log says what: every line your module writes is in `~/.trcc/trcc.log`, marked `trcc.modules.weather`.
 
@@ -606,7 +609,7 @@ A theme can also place it: a **module element** in the theme's layout names what
 
 `host.network.fetch(url)` fetches over https from the sites in `network_hosts` only — the default port, no user name in the URL, at most 2 MB, 20 seconds — and only when the site's name resolves to an address on the public internet, never this computer or the local network. A redirect is held to the same rule, so an allowed site cannot send the module anywhere else. A module that opens sockets or imports a network library itself is not listed.
 
-`host.metrics.publish(name, value)` sets one of the readings its `module.json` declares; `None` means it has no value right now, and it is left out until one comes. A theme shows it with the ordinary metric element, by its id: `<module>:<name>` — or `<module>:<name>:temp` when its `unit` is `°C`, which is what makes it show in °F for a user who chose Fahrenheit, exactly like `cpu:temp`. Publish in °C; TRCC converts. A name the manifest does not declare is refused, and switching the module off takes every reading it added away.
+`host.metrics.publish(name, value)` sets one of the readings its `module.json` declares; `None` means it has no value right now, and it is left out until one comes. A theme shows it with the ordinary metric element, by its id: `<module>:<name>` — or `<module>:<name>:temp` when its `unit` is `°C`, which is what makes it show in °F for a user who chose Fahrenheit, exactly like `cpu:temp`. Publish in °C; TRCC converts. When your module lets its user choose the unit, declare another one and say which each value is in: `host.metrics.publish(name, value, unit="°F")` (needs a TRCC newer than 9.12.9). Text on the panel shows it where its format says `{unit}`. A name the manifest does not declare is refused, and switching the module off takes every reading it added away.
 
 `host.settings.preferences()` gives the user's temperature unit (`"C"` or `"F"`) and language, read-only — the ones TRCC's own overlays use, so a picture the module draws agrees with the readings on top of it. Subscribe to `TempUnitChanged` and `LanguageChanged` (the `events` capability) to redraw when the user changes either.
 

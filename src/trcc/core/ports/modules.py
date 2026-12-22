@@ -279,9 +279,12 @@ class MetricsPort(ABC):
     a °C one -- which then shows in °F for a user who chose it."""
 
     @abstractmethod
-    def publish(self, name: str, value: float | None) -> None:
-        """Metric *name* reads *value* now; None: it has no value now.  A
-        name the manifest does not declare is refused (``ValueError``)."""
+    def publish(self, name: str, value: float | None, unit: str = "") -> None:
+        """Metric *name* reads *value* now; None: it has no value now.  *unit*
+        is what this value is in, when the module lets its user choose; ""
+        for the one the manifest declares.  A name the manifest does not
+        declare is refused (``ValueError``), and so is another unit for one
+        declared "°C", which TRCC converts itself."""
 
 
 class HardwarePort(ABC):
@@ -535,8 +538,9 @@ class FeedServices(ABC):
 
     @abstractmethod
     def publish_metric(self, module: str, metric: ModuleMetric,
-                       value: float | None) -> None:
-        """*module*'s *metric* reads *value* now (None: no value now)."""
+                       value: float | None, unit: str) -> None:
+        """*module*'s *metric* reads *value*, in *unit*, now (None: no value
+        now)."""
 
     @abstractmethod
     def withdraw_metrics(self, module: str) -> None:
