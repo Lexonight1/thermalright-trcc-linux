@@ -42,9 +42,9 @@ _DEV_TOOLS = _DEV / "tools"
 #: asserted to still exist so a rename cannot silently drop both the exclusion
 #: and the tool.
 _EXCLUDED = {
-    # CLAUDE.md, "Release": this one re-proves each package-manager channel
-    # against a live index.  It is ONLINE by design, "so it cannot be a test
-    # and cannot run in CI", and takes ~100 s.  It runs at release time.
+    # doc/RELEASING.md, step 3: this one re-proves each package-manager
+    # channel against a live index.  It is ONLINE by design, "so it cannot be
+    # a test or run in CI", and takes ~100 s.  It runs at release time.
     "check_program_deps.py": "online — queries live package indexes",
 }
 

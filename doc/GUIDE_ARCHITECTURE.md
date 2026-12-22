@@ -103,6 +103,16 @@ When the App stops on purpose (`trcc kill`), the last line of every event
 stream says so and every open UI closes. When it dies, the stream just ends:
 each open UI starts again, which starts a new App.
 
+### Lifecycle
+
+| Action | How | What happens |
+|---|---|---|
+| Start | `trcc daemon` | binds the socket; refuses if an App is already running |
+| Start on first use | any UI | `daemon.ensure_daemon()` spawns `python -m trcc daemon` in a new session; an App from an older version is replaced |
+| Stop (CLI) | `trcc kill` | sends `{"kill": true}`; the App writes `AppStopping` to every event stream, so every open UI closes; returns once the socket is gone |
+| Stop (API) | `POST /trcc/kill` | the same wire |
+| Stop (signal) | SIGTERM / SIGINT | `UserInterface._catch_stop_signals` (`ui/_base.py`) stops the face and `App.close` runs |
+
 ## The IPC wire
 
 One line of JSON per message. Three shapes:
