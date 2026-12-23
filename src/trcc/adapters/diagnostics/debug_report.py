@@ -29,14 +29,18 @@ import json
 import logging
 import os
 import platform as py_platform
+import re
 import sys
 from collections import deque
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
+from ...core._safe import shown_address
 from ...core.errors import HandshakeError, TransportError
+from ...core.logs import per_frame
 from ...core.models import DeviceInfo, Kind, ModuleInfo, ProductInfo, format_device_key
 from ...core.ports import Paths, Platform
 from ...core.registry import find_product
@@ -48,6 +52,7 @@ from .health import HealthReport, run_health_checks
 from .install import InstallInfo, collect_install_info
 
 log = logging.getLogger(__name__)
+frame_log = per_frame(__name__)
 
 # The lines that say HOW each device was reached, not only that it answered:
 # which transport opened, what the App chose for a quirked panel, what the
@@ -171,13 +176,19 @@ def build_debug_report(
     powercap = _collect_powercap()
     live_settings = settings_path or resolve_config_path(platform.paths())
     settings_text, settings_err = _read_settings_file(live_settings)
-    state_files = _collect_state_files(platform.paths(), live_settings)
+    # The settings first: what they hide is then kept out of every line below.
+    public = _PublicEyes(modules)
+    if settings_text:
+        settings_text = public.settings(settings_text)
+    state_files = {name: public.shown(body) for name, body in
+                   _collect_state_files(platform.paths(), live_settings).items()}
     health = run_health_checks(platform, modules=modules)
     log_path = platform.paths().log_file()
-    log_lines = tail_log(log_path, n_lines=log_tail_lines, skip=own)
-    action_lines = tail_log_actions(log_path, n_lines=log_action_lines, skip=own)
-    problem_lines = log_problems(log_path, skip=own)
-    connect_log = _scrape_connect_lines(log_path)
+    log_lines = public.lines(tail_log(log_path, n_lines=log_tail_lines, skip=own))
+    action_lines = public.lines(
+        tail_log_actions(log_path, n_lines=log_action_lines, skip=own))
+    problem_lines = public.lines(log_problems(log_path, skip=own))
+    connect_log = public.lines(_scrape_connect_lines(log_path))
 
     return DebugReport(
         timestamp=timestamp,
@@ -563,7 +574,96 @@ def _read_settings_file(path: Path) -> tuple[str, str]:
         parsed = json.loads(text)
         return json.dumps(parsed, indent=2, ensure_ascii=False), ""
     except json.JSONDecodeError:
-        return text, "(file is not valid JSON; showing raw text)"
+        return text, "(file is not valid JSON)"
+
+
+_HIDDEN = "<hidden>"
+#: A hidden value shorter than this is not searched for in the lines: "US" or
+#: "F" stands in a thousand of them that say nothing of the user.
+_SHORTEST_SEARCHED = 4
+
+
+class _PublicEyes:
+    """What a report may show of the user's own: it is posted in a public issue.
+
+    Settings: a module's ``private_settings`` read ``<hidden>`` -- every value
+    of a module the App did not list, since nothing says which of them are
+    private -- and an address reads as ``shown_address`` gives it (a camera's
+    password is in one).  Log lines and state files: the same addresses, and
+    none of the declared private values -- a line an older TRCC wrote, or a
+    module's own, may still hold them.  An unlisted module's values are not
+    searched for: they are mostly plain words ("load"), and a report from an
+    App that does not answer needs its log readable.
+    """
+
+    def __init__(self, modules: Sequence[ModuleInfo]) -> None:
+        self._private = {m.key: frozenset(m.private_settings) for m in modules}
+        self._hidden: set[str] = set()
+        log.debug("_PublicEyes: private settings %s",
+                  {key: sorted(keys) for key, keys in self._private.items() if keys})
+
+    def settings(self, text: str) -> str:
+        """The settings file's *text* with what is private hidden."""
+        try:
+            parsed = json.loads(text)
+        except ValueError as e:
+            log.warning("_PublicEyes.settings: not JSON (%s) -- not shown", e)
+            return (f"(not shown: {len(text)} characters that are not JSON ({e}), "
+                    "so what is private in them cannot be told)")
+        public = json.dumps(self._public(parsed), indent=2, ensure_ascii=False)
+        log.debug("_PublicEyes.settings: %d value(s) hidden", len(self._hidden))
+        return public
+
+    def lines(self, lines: list[str]) -> list[str]:
+        log.debug("_PublicEyes.lines: %d line(s)", len(lines))
+        return [self.shown(line) for line in lines]
+
+    def shown(self, text: str) -> str:
+        """*text* with each address as it may be shown, and no hidden value."""
+        frame_log.debug("_PublicEyes.shown: %d character(s)", len(text))
+        text = shown_address(text)
+        for value in sorted(self._hidden, key=len, reverse=True):
+            text = re.sub(rf"(?<!\w){re.escape(value)}(?!\w)", _HIDDEN, text)
+        return text
+
+    def _public(self, node: Any, key: str = "") -> Any:
+        frame_log.debug("_PublicEyes._public: %s", key)
+        if isinstance(node, dict) and key == "module_settings":
+            return {module: self._section(module, section)
+                    for module, section in node.items()}
+        if isinstance(node, dict):
+            return {k: self._public(v, k) for k, v in node.items()}
+        if isinstance(node, list):
+            return [self._public(v) for v in node]
+        return self.shown(node) if isinstance(node, str) else node
+
+    def _section(self, module: str, section: Any) -> Any:
+        """One module's settings: its private keys' values hidden, or every
+        value when the App did not list it."""
+        if not isinstance(section, dict):
+            log.debug("_PublicEyes._section: %s is not an object", module)
+            return _HIDDEN
+        if module not in self._private:
+            log.debug("_PublicEyes._section: %s is not listed -- every value hidden",
+                      module)
+            return dict.fromkeys(section, _HIDDEN)
+        private = self._private[module] & set(section)
+        log.debug("_PublicEyes._section: %s hides %s", module, sorted(private))
+        for name in private:
+            self._remember(section[name])
+        return {k: _HIDDEN if k in private else self._public(v, k)
+                for k, v in section.items()}
+
+    def _remember(self, value: Any) -> None:
+        """Each word and number in a hidden *value*, to keep out of the lines."""
+        frame_log.debug("_PublicEyes._remember: a %s", type(value).__name__)
+        if isinstance(value, dict):
+            value = list(value.values())
+        if isinstance(value, list):
+            for part in value:
+                self._remember(part)
+        elif not isinstance(value, bool) and len(text := str(value)) >= _SHORTEST_SEARCHED:
+            self._hidden.add(shown_address(text))    # as the lines hold it by then
 
 
 # =========================================================================
@@ -715,7 +815,7 @@ def _render_powercap(rows: list[dict[str, str]]) -> str:
 
 
 def _render_settings(text: str, error: str) -> str:
-    log.debug("_render_settings: text=%s error=%s", text, error)
+    log.debug("_render_settings: %d character(s) error=%s", len(text), error)
     if error and not text:
         return f"## Settings\n  {error}"
     indented = "\n".join(f"  {line}" for line in text.splitlines())

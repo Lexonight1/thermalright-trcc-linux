@@ -104,7 +104,7 @@ class WeatherPage(QWidget, ModulePage):
                                    failed=_no_answer)
 
     def _show(self, result: WeatherResult) -> None:
-        log.debug("WeatherPage._show: %s", result)
+        log.debug("WeatherPage._show: ok=%s unit=%s", result.ok, result.unit)
         self._asking = False
         if self._ask_again:
             self._ask()
@@ -117,7 +117,7 @@ class WeatherPage(QWidget, ModulePage):
 
     def _on_show(self) -> None:
         """The internet can be slow, so the window never waits for it."""
-        log.info("WeatherPage._on_show: %r %r", self.zip_code.text(), self.country.text())
+        log.info("WeatherPage._on_show: country=%r", self.country.text())
         self.button.setEnabled(False)
         self._send(SetWeatherPlace(zip_code=self.zip_code.text().strip(),
                                    country=self.country.text().strip()))
@@ -127,7 +127,7 @@ class WeatherPage(QWidget, ModulePage):
         self._send(SetWeatherUnit(unit=unit))
 
     def _send(self, command: SetWeatherPlace | SetWeatherUnit) -> None:
-        log.debug("WeatherPage._send: %s", command)
+        log.debug("WeatherPage._send: %s", type(command).__name__)
         dispatch_in_background(self._app, command, self._answered, failed=_no_answer)
 
     def _answered(self, result: WeatherResult) -> None:

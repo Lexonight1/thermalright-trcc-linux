@@ -1700,6 +1700,8 @@ class ModuleInfo:
     #: It may draw a panel's picture -- its background, or a box over the
     #: theme (``SetInset``): its manifest declares ``background``.
     draws_pictures: bool = False
+    #: The keys of its settings a report hides (its ``private_settings``).
+    private_settings: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -1886,6 +1888,10 @@ class ModuleManifest:
     devices: tuple[str, ...] = ()
     #: The readings it adds (the ``metrics`` capability).
     metrics: tuple[ModuleMetric, ...] = ()
+    #: The keys of its settings whose values are the user's own -- where they
+    #: live, an account.  ``trcc report`` is posted in a public issue, and
+    #: prints ``<hidden>`` for each.
+    private_settings: tuple[str, ...] = ()
 
     @property
     def asks(self) -> ModuleAsks:

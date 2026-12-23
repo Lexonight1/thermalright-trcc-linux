@@ -112,6 +112,8 @@ def read_manifest(path: Path) -> ModuleManifest:
     devices = _names(data, "devices", path, "a list of USB ids, lowercase "
                      "vvvv:pppp as lsusb prints them", MODULE_DEVICE.fullmatch)
     metrics = _metrics(data, path)
+    private = _names(data, "private_settings", path, "a list of the keys of "
+                     "its settings a report must hide", bool)
     if bool(metrics) != ("metrics" in caps):
         raise ManifestError(f"{path}: the metrics capability and metrics go "
                             "together -- declare the readings it adds")
@@ -134,7 +136,7 @@ def read_manifest(path: Path) -> ModuleManifest:
         icon=str(path.parent / icon) if icon else "",
         guide=str(data.get("guide", "")), capabilities=caps,
         backgrounds=backgrounds, network_hosts=hosts, author=author, devices=devices,
-        min_trcc=min_trcc, metrics=metrics)
+        min_trcc=min_trcc, metrics=metrics, private_settings=private)
 
 
 #: Why a workspace module does not run while developer mode is off.

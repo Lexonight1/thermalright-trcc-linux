@@ -20,8 +20,10 @@ from PySide6.QtCore import QCoreApplication
 from PySide6.QtWidgets import QLabel
 
 from trcc import modules as module_folders
+from trcc.adapters.infra.logging import PublicFormatter
 from trcc.adapters.modules import read_manifest
 from trcc.app import App
+from trcc.core._safe import shown_address
 from trcc.core.commands import (
     AddOverlayElement,
     ReadSensors,
@@ -56,7 +58,7 @@ class _OpenMeteo(HttpFetcher):
 
     def fetch(self, url: str, **_: Any) -> bytes:
         if "open-meteo" not in url or url.startswith(self.down):
-            raise HttpFetchError(f"GET {url}: down")
+            raise HttpFetchError(f"GET {shown_address(url)}: down")
         self.asked.append(url)
         if "geocoding-api" not in url:
             if "latitude=40.7" in url:
@@ -274,6 +276,45 @@ def test_with_open_meteo_down_it_says_so_and_shows_no_old_value(
     lost = app.dispatch(place)
     assert (lost.ok, lost.message) == (
         False, "Could not reach Open-Meteo -- try again later")
+
+
+#: What a run of the walkthrough knows of where its user lives.
+_PRIVATE = ("90210", "54321", "Beverly Hills", "34.07362", "118.40036")
+
+
+def _saying_where(lines: list[str]) -> list[str]:
+    return [line for line in lines if any(word in line for word in _PRIVATE)]
+
+
+def test_where_the_user_lives_stays_out_of_the_log_and_the_report(
+        app: App, web: _OpenMeteo, cli_runner: Any, tmp_path: Path,
+        caplog: pytest.LogCaptureFixture) -> None:
+    """A report is posted in a public issue: its log lines and its copy of
+    the settings never say the ZIP code, the town or where it is -- found,
+    shown again, refused, or with Open-Meteo down -- while trcc.json keeps
+    them.  MUTATION CHECK: log ``zip_code`` in ``set_place``; drop
+    ``private_settings`` from module.json; drop ``PRIVATE_ANSWER``."""
+    from trcc.ui.cli import main
+
+    caplog.set_level(5)
+    caplog.set_level(5, logger="trcc.frame")
+    _switch(app, True)
+    assert _weather(cli_runner, "90210") == (0, "Beverly Hills: 45.5 °F")
+    assert _weather(cli_runner) == (0, "Beverly Hills: 45.5 °F")
+    assert _weather(cli_runner, "54321")[0] == 1
+    web.down = "https://api."
+    assert _weather(cli_runner, "90210") == (0, "Beverly Hills: no temperature right now")
+    web.down = "https://"
+    assert _weather(cli_runner, "90210")[0] == 1
+    assert cli_runner.invoke(main.app, ["report", "-o", str(tmp_path / "r.txt")]).exit_code == 0
+    report = (tmp_path / "r.txt").read_text(encoding="utf-8")
+    said = [PublicFormatter("%(name)s: %(message)s").format(r) for r in caplog.records]
+    assert any("weather: finding a place" in line for line in said)
+    assert _saying_where(said) == []
+    assert "weather" in report.split("## Settings", 1)[1]
+    assert _saying_where(report.splitlines()) == []
+    kept = app.settings.module_settings("weather")
+    assert (kept["name"], kept["latitude"]) == ("Beverly Hills", 34.07362)
 
 
 def test_the_example_passes_the_reviews_own_checks() -> None:

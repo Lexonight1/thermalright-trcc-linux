@@ -25,6 +25,7 @@ from urllib.request import (
     build_opener,
 )
 
+from ...core._safe import shown_address
 from ...core.errors import HttpFetchError
 from ...core.ports import HttpFetcher
 
@@ -42,8 +43,9 @@ class OfflineHttpFetcher(HttpFetcher):
         self, url: str, timeout_s: float = 30.0, max_bytes: int | None = None,
         allow: Callable[[str], bool] | None = None, public_only: bool = False,
     ) -> bytes:
-        log.warning("OfflineHttpFetcher: refused GET %s (offline run)", url)
-        raise HttpFetchError(f"offline: {url} was not fetched")
+        shown = shown_address(url)
+        log.warning("OfflineHttpFetcher: refused GET %s (offline run)", shown)
+        raise HttpFetchError(f"offline: {shown} was not fetched")
 
 
 def _default_context() -> ssl.SSLContext:
@@ -77,13 +79,13 @@ class _CheckedRedirects(HTTPRedirectHandler):
 
     def redirect_request(self, req: Request, fp: Any, code: int, msg: str,
                          headers: Any, newurl: str) -> Request | None:
+        asked, to = shown_address(req.full_url), shown_address(newurl)
         if not self._allow(newurl):
-            log.warning("HTTP GET %s → redirect %d to %s refused", req.full_url,
-                        code, newurl)
+            log.warning("HTTP GET %s → redirect %d to %s refused", asked, code, to)
             fp.close()
-            raise HttpFetchError(f"GET {req.full_url} redirected to {newurl}, "
+            raise HttpFetchError(f"GET {asked} redirected to {to}, "
                                  "which is not allowed")
-        log.info("HTTP GET %s → redirect %d to %s", req.full_url, code, newurl)
+        log.info("HTTP GET %s → redirect %d to %s", asked, code, to)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -178,12 +180,15 @@ class UrllibHttpFetcher(HttpFetcher):
         self, url: str, timeout_s: float = 30.0, max_bytes: int | None = None,
         allow: Callable[[str], bool] | None = None, public_only: bool = False,
     ) -> bytes:
+        # The log and every error name the address as ``shown_address`` gives
+        # it: its query is where a key, or where the user lives, travels.
+        shown = shown_address(url)
         log.info("HTTP GET %s (timeout=%.1fs, max_bytes=%s, checked=%s, "
-                 "public_only=%s)", url, timeout_s, max_bytes, allow is not None,
+                 "public_only=%s)", shown, timeout_s, max_bytes, allow is not None,
                  public_only)
         if allow is not None and not allow(url):
-            log.warning("HTTP GET %s refused before sending", url)
-            raise HttpFetchError(f"GET {url} is not allowed")
+            log.warning("HTTP GET %s refused before sending", shown)
+            raise HttpFetchError(f"GET {shown} is not allowed")
         req = Request(url, headers={"User-Agent": self._USER_AGENT})
         handlers: list[Any] = (
             [_PublicHTTPHandler(), _PublicHTTPSHandler(self._ctx)] if public_only
@@ -194,28 +199,28 @@ class UrllibHttpFetcher(HttpFetcher):
             with build_opener(*handlers).open(req, timeout=timeout_s) as resp:
                 status = getattr(resp, "status", 200)
                 if status != 200:
-                    log.warning("HTTP GET %s → status %s", url, status)
+                    log.warning("HTTP GET %s → status %s", shown, status)
                     raise HttpFetchError(
-                        f"GET {url} returned HTTP {status}",
+                        f"GET {shown} returned HTTP {status}",
                     )
                 # One byte past the cap is enough to know it is over, and
                 # never more than that is read.
                 body = resp.read() if max_bytes is None else resp.read(max_bytes + 1)
                 if max_bytes is not None and len(body) > max_bytes:
                     log.warning("HTTP GET %s → over the %d-byte cap, refused",
-                                url, max_bytes)
+                                shown, max_bytes)
                     raise HttpFetchError(
-                        f"GET {url} is larger than {max_bytes} bytes",
+                        f"GET {shown} is larger than {max_bytes} bytes",
                     )
-                log.info("HTTP GET %s → %d bytes", url, len(body))
+                log.info("HTTP GET %s → %d bytes", shown, len(body))
                 return body
         except HTTPError as e:
             e.close()       # an error is a response too; 3.14 warns when one is left open
-            log.warning("HTTP GET %s → HTTPError %d", url, e.code)
-            raise HttpFetchError(f"GET {url} → HTTP {e.code}") from e
+            log.warning("HTTP GET %s → HTTPError %d", shown, e.code)
+            raise HttpFetchError(f"GET {shown} → HTTP {e.code}") from e
         except URLError as e:
-            log.warning("HTTP GET %s → URLError %s", url, e.reason)
-            raise HttpFetchError(f"GET {url} → URL error: {e.reason}") from e
+            log.warning("HTTP GET %s → URLError %s", shown, e.reason)
+            raise HttpFetchError(f"GET {shown} → URL error: {e.reason}") from e
         except (TimeoutError, OSError) as e:
-            log.warning("HTTP GET %s → %s: %s", url, type(e).__name__, e)
-            raise HttpFetchError(f"GET {url} → {type(e).__name__}: {e}") from e
+            log.warning("HTTP GET %s → %s: %s", shown, type(e).__name__, e)
+            raise HttpFetchError(f"GET {shown} → {type(e).__name__}: {e}") from e

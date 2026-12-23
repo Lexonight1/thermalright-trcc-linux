@@ -81,6 +81,12 @@ class Command(ABC, Generic[R_co]):
     #: refuses it while that module is off or not installed, saying where to
     #: turn it on -- every UI the same, instead of each hiding its own way.
     MODULE: ClassVar[str] = ""
+    #: The answer's ``message`` names something of the user's -- where they
+    #: live, an account -- so the bus logs the outcome without it, and the
+    #: Command logs what may be read.  A FIELD that does so is declared
+    #: ``field(repr=False)``: the bus logs a Command as its ``repr``.  Why:
+    #: ``trcc report`` pastes the log into a public issue.
+    PRIVATE_ANSWER: ClassVar[bool] = False
 
     def __post_init__(self) -> None:
         """Hold ``key`` in its one spelling from the moment the Command exists.

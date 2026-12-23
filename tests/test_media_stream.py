@@ -24,16 +24,21 @@ import pytest
 
 from tests.conftest import FakeMic, show_a_theme
 from tests.mock_platform import MockPlatform
+from trcc.adapters.infra.logging import PublicFormatter
 from trcc.adapters.media.ffmpeg import FfmpegTool
 from trcc.adapters.media.stream import StreamReader, explain_failure
 from trcc.adapters.render.qt import QtRenderer
 from trcc.app import App
+from trcc.core._safe import shown_address
 from trcc.core.commands import (
     CaptureSourceFrame,
     ConnectDevice,
+    GenerateDebugReport,
     LcdSnapshot,
+    LoadTheme,
     PlayVideo,
     RestoreDeviceState,
+    SaveTheme,
     SetMediaPlayer,
 )
 from trcc.core.events import ErrorOccurred
@@ -224,6 +229,54 @@ def test_a_failed_stream_ends_and_says_why(app: App) -> None:
     assert not result.ok
     assert heard == ["404 Not Found"]
     assert _reader(app) is None and _source(app) == "background"
+
+
+#: A camera, as its owner types it: the password before the site, a key after.
+_CAMERA = "rtsp://admin:hunter2@cam.example/live?token=s3cret"
+_SECRETS = ("hunter2", "s3cret")
+
+
+def _telling(lines: list[str]) -> list[str]:
+    return [line for line in lines if any(word in line for word in _SECRETS)]
+
+
+def test_a_cameras_password_stays_out_of_the_log_and_the_report(
+        app: App, caplog: pytest.LogCaptureFixture) -> None:
+    """A report is posted in a public issue.  Played, ticked, saved in a
+    theme, loaded again, restored, failed and cleared: no line and no part of
+    the report holds the password or the key, while ffmpeg is still handed
+    the whole address.  A line an older TRCC wrote is cleaned in the report.
+    MUTATION CHECK: drop the first of ``ADDRESS_HIDES``, or the second; drop
+    ``public.lines`` from the report's log tail."""
+    caplog.set_level(5)
+    caplog.set_level(5, logger="trcc.frame")
+    log_file = app.platform.paths().log_file()
+    log_file.parent.mkdir(parents=True, exist_ok=True)
+    log_file.write_text(
+        f"2026-12-01 10:00:00 [1] INFO trcc.core.commands.background:x:71: "
+        f"SetMediaPlayer.execute: key={_KEY} uri='{_CAMERA}'\n", encoding="utf-8")
+
+    assert app.dispatch(SetMediaPlayer(key=_KEY, uri=_CAMERA)).ok
+    assert _reader(app).url == _CAMERA
+    assert app.dispatch(CaptureSourceFrame(key=_KEY, kind=PanelSource.MEDIA)).ok
+    saved = app.dispatch(SaveTheme(key=_KEY, name="Front door"))
+    assert saved.ok, saved.message
+    app.media.close_live(_KEY, PanelSource.MEDIA)
+    assert app.dispatch(RestoreDeviceState(key=_KEY)).ok
+    assert app.dispatch(LoadTheme(key=_KEY, path=Path(saved.theme_path))).ok
+    assert _reader(app).url == _CAMERA
+    _reader(app).fail = f"No picture from {shown_address(_CAMERA)}."
+    assert not app.dispatch(CaptureSourceFrame(key=_KEY, kind=PanelSource.MEDIA)).ok
+    assert app.dispatch(SetMediaPlayer(key=_KEY, uri=_CAMERA)).ok
+    report = app.dispatch(GenerateDebugReport()).rendered_text
+    app.dispatch(SetMediaPlayer(key=_KEY, uri=""))
+
+    said = [PublicFormatter("%(name)s: %(message)s").format(r) for r in caplog.records]
+    assert any("rtsp://admin:***@cam.example/live?…" in line for line in said)
+    assert _telling(said) == []
+    assert "uri='rtsp://admin:***@cam.example/live?…'" in report
+    assert "rtsp://admin:***@cam.example/live?…" in report.split("## Settings", 1)[1]
+    assert _telling(report.splitlines()) == []
 
 
 def test_buffering_is_not_a_failure(app: App) -> None:

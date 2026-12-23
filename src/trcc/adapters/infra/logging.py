@@ -34,6 +34,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple
 
+from ...core._safe import ADDRESS_HIDES
 from ...core.logs import PER_FRAME_ROOT, levels_for
 from ...core.logs import per_frame as _per_frame
 
@@ -62,6 +63,29 @@ _LOG_FORMAT = (
     "%(name)s:%(classname)s%(funcName)s:%(lineno)d: %(message)s"
 )
 _LOG_DATEFMT = "%Y-%m-%dT%H:%M:%S"
+
+
+class PublicFormatter(logging.Formatter):
+    """Writes every address with its password and its query hidden.
+
+    The log is pasted into a public issue by ``trcc report``, and attached
+    whole by hand.  An address reaches a log line from dozens of places -- a
+    Command's fields, a settings write, a frame source's name, ffmpeg's own
+    error text, a traceback -- and the next line someone adds is one more, so
+    it is done here, where every line of every handler is written, and a log
+    call passes the address as it is.  Measured 2026-12-22: one camera played,
+    saved, restored and cleared put its password in 27 distinct lines.
+
+    Carries no log line and calls nothing that logs: ``logging`` runs this
+    while it formats a record, so a line here would recurse forever.
+    """
+
+    def format(self, record: logging.LogRecord) -> str:
+        text = super().format(record)
+        if "://" in text:
+            for pattern, shown in ADDRESS_HIDES:
+                text = pattern.sub(shown, text)
+        return text
 
 
 class RenderOnceRotatingFileHandler(RotatingFileHandler):
@@ -729,7 +753,7 @@ def configure_logging(
     # Before ANY new handler is attached — see _detach_early_logging.
     early_records = _detach_early_logging(root)
 
-    formatter = logging.Formatter(_LOG_FORMAT, datefmt=_LOG_DATEFMT)
+    formatter = PublicFormatter(_LOG_FORMAT, datefmt=_LOG_DATEFMT)
     context = ClassContextFilter()
     _attach(root, _make_file_handler(log_file, max_bytes=max_bytes,
                                      backup_count=backup_count),

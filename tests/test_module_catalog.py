@@ -70,6 +70,19 @@ def test_a_manifest_is_read_with_its_icon_beside_it(tmp_path: Path) -> None:
         "lazy", "Lazy", False, str(tmp_path / "lazy" / "icon.svg"), ("events",))
 
 
+def test_the_settings_a_report_hides_are_a_list_of_keys(tmp_path: Path) -> None:
+    """A wrong one is refused, never read as "nothing is private".  MUTATION
+    CHECK: read ``private_settings`` with ``data.get`` alone."""
+    path = _manifest(tmp_path / "lazy", private_settings=["name", "latitude"])
+    assert read_manifest(path).private_settings == ("name", "latitude")
+    for wrong in ("name", [""], [1]):
+        _manifest(tmp_path / "lazy", private_settings=wrong)
+        with pytest.raises(ManifestError) as e:
+            read_manifest(path)
+        assert str(e.value) == (f"{path}: private_settings must be a list of the "
+                                "keys of its settings a report must hide")
+
+
 def test_a_key_must_be_a_package_name(tmp_path: Path) -> None:
     """The key names the folder and the package ``trcc.modules.<key>``."""
     path = _manifest(tmp_path / "rgb-lights")

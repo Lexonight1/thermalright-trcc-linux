@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from pathlib import Path
 from typing import Any
 
@@ -159,3 +160,30 @@ def is_under(path: Path, root: Path) -> bool:
         return False
     frame_log.debug("is_under: %s under %s → %s", resolved, root, inside)
     return inside
+
+
+#: What is hidden of an address, wherever it stands in a text -- each a
+#: pattern and what it reads as.  ``trcc report`` pastes the log into a public
+#: issue: a camera's password sits before the site
+#: (``rtsp://admin:pw@cam/live``), and a key, or where the user lives, after
+#: the path (``?latitude=..&longitude=..``).  Each still shows there was one.
+#: Applied in order by :func:`shown_address`, and by the log's own formatter
+#: (``adapters.infra.logging.PublicFormatter``), which may call nothing that
+#: logs.  Both start at the literal ``://``, so a long line costs one scan.
+#: A quote ends a query only where the text around it goes on (``'uri': '..'``);
+#: one inside it (``?q=O'Brien&key=..``) does not.
+ADDRESS_HIDES: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"(://[^\s/?#:@]*):[^\s/?#]*@"), r"\1:***@"),
+    (re.compile(r"(://[^\s?'\"<>]*)\?(?:[^\s'\"<>]|['\"<>](?=[\w&=%]))*"), r"\1?…"),
+)
+
+
+def shown_address(text: str) -> str:
+    """*text* -- an address, or words holding some -- as an error, a message
+    or a report may show it: each password ``***`` and each query ``?…``
+    (:data:`ADDRESS_HIDES`).  The log does this for every line it writes, so
+    a log call passes the address as it is."""
+    frame_log.debug("shown_address: %d character(s)", len(text))
+    for pattern, shown in ADDRESS_HIDES:
+        text = pattern.sub(shown, text)
+    return text

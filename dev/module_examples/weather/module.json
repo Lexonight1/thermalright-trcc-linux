@@ -24,5 +24,10 @@
   "network_hosts": [
     "api.open-meteo.com",
     "geocoding-api.open-meteo.com"
+  ],
+  "private_settings": [
+    "name",
+    "latitude",
+    "longitude"
   ]
 }

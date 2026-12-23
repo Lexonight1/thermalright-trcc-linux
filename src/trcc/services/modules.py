@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any, TypeVar
 from urllib.parse import urlsplit
 
+from ..core._safe import shown_address
 from ..core.errors import ModuleUnavailable
 from ..core.logs import per_frame, sink_for
 from ..core.models import (
@@ -378,8 +379,8 @@ class _Network(NetworkPort):
         log.info("_Network.fetch: %s %s", self._manifest.key, url)
         if not self.allowed(url):
             raise ModuleUnavailable(
-                f"{self._manifest.title} asked for {url} -- not https on a site "
-                "its module.json names")
+                f"{self._manifest.title} asked for {shown_address(url)} -- not "
+                "https on a site its module.json names")
         return self._services.fetch(url, self.allowed)
 
 
@@ -599,7 +600,8 @@ class ModuleRunner:
                           icon=bool(manifest.icon), guide=manifest.guide,
                           origin=spec.origin, allowed=not spec.refused,
                           version=manifest.version, author=manifest.author,
-                          draws_pictures="background" in manifest.capabilities)
+                          draws_pictures="background" in manifest.capabilities,
+                          private_settings=manifest.private_settings)
 
     def icon(self, key: str) -> tuple[bytes, str] | None:
         """Module *key*'s symbol and its media type, or None: no such module,

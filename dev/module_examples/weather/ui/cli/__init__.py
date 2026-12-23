@@ -22,7 +22,8 @@ def weather(
     unit: str = typer.Option("", help="C or F, for the weather only."),
 ) -> None:
     """Show the temperature outside; with a ZIP code, change where."""
-    log.info("cli weather: %r %r %r", zip_code, country, unit)
+    log.info("cli weather: %s, country %r, unit %r",
+             "a place given" if zip_code else "no place given", country, unit)
     app = get_app()
     result = app.dispatch(SetWeatherUnit(unit=unit.upper()) if unit else WeatherNow())
     if result.ok and zip_code:

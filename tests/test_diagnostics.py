@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import json
 import logging
 import os
 import re
@@ -45,6 +46,7 @@ from trcc.adapters.infra.logging import (
 )
 from trcc.adapters.media.ffmpeg import FfmpegTool
 from trcc.core.logs import PER_FRAME_ROOT, TRACE, levels_for, per_frame, trace
+from trcc.core.models import ModuleInfo
 
 # =========================================================================
 # Logging adapter
@@ -59,6 +61,33 @@ def test_configure_logging_creates_writable_handler(tmp_path: Path) -> None:
     assert log_file.is_file()
     body = log_file.read_text(encoding="utf-8")
     assert "hello-from-test" in body
+
+
+@pytest.mark.parametrize(("address", "shown"), [
+    ("rtsp://admin:hunter2@cam/live", "rtsp://admin:***@cam/live"),
+    ("rtsp://admin:it's@hunter2@cam/live", "rtsp://admin:***@cam/live"),
+    ("https://site/v1?key=hunter2", "https://site/v1?…"),
+    ("https://site/v1?q=O'Brien&key=hunter2", "https://site/v1?…"),
+    ("http://127.0.0.1:6742/a#b", "http://127.0.0.1:6742/a#b"),
+])
+def test_an_address_is_written_without_its_password_or_query(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str],
+        address: str, shown: str) -> None:
+    """In every file and on the terminal, a traceback included -- ``trcc
+    report`` pastes the log into a public issue.  MUTATION CHECK: give
+    ``configure_logging`` a plain ``logging.Formatter``."""
+    log_file = tmp_path / "trcc.log"
+    configure_logging(log_file)
+    try:
+        raise OSError(f"no answer from {address}")
+    except OSError:
+        logging.getLogger("trcc.test").exception("reading %s now", address)
+    for written in (log_file.read_text(encoding="utf-8"),
+                    (tmp_path / "trcc.latest.log").read_text(encoding="utf-8"),
+                    capsys.readouterr().err):
+        assert f"reading {shown} now" in written
+        assert f"OSError: no answer from {shown}\n" in written
+        assert "hunter2" not in written
 
 
 def test_configure_logging_is_idempotent(tmp_path: Path) -> None:
@@ -1595,6 +1624,55 @@ def _report_settings_section(platform) -> str:
     text = build_debug_report(platform).render_text()
     body = text.split("## Settings", 1)[1]
     return body.split("\n## ", 1)[0]
+
+
+def _report_with_places(tmp_path: Path, modules: tuple[ModuleInfo, ...]) -> str:
+    from tests.mock_platform import MockPlatform
+
+    platform = MockPlatform([], tmp_path)
+    (tmp_path / "trcc.json").write_text(json.dumps({"app": {"module_settings": {
+        "weather": {"name": "Bath", "unit": "F"}, "rgb": {"linked": "load"}}}}),
+        encoding="utf-8")
+    log_file = platform.paths().log_file()
+    log_file.parent.mkdir(parents=True, exist_ok=True)
+    log_file.write_text("2026-12-01T10:00:00.000 INFO    [1] trcc.x:y:1: theme loaded, "
+                        "load 5, Bathroom, Bath\n", encoding="utf-8")
+    return build_debug_report(platform, modules=modules).render_text()
+
+
+def test_a_report_hides_what_a_module_calls_private(tmp_path: Path) -> None:
+    """In the settings and as a whole word in the log, and nothing else.
+    MUTATION CHECK: drop ``private_settings`` from ``ModuleRunner._info``
+    (test_module_example), or the word edges in ``_PublicEyes.shown``."""
+    text = _report_with_places(tmp_path, (
+        ModuleInfo("weather", "Weather", "", True, private_settings=("name",)),
+        ModuleInfo("rgb", "RGB", "", True)))
+    assert '"name": "<hidden>"' in text and '"unit": "F"' in text
+    assert '"linked": "load"' in text
+    assert "theme loaded, load 5, Bathroom, <hidden>" in text
+
+
+def test_a_report_without_the_module_list_shows_no_modules_settings(
+        tmp_path: Path) -> None:
+    """The App did not answer, so nothing says what is private: every value
+    is hidden, and the log stays readable.  MUTATION CHECK: remember an
+    unlisted module's values."""
+    text = _report_with_places(tmp_path, ())
+    assert '"name": "<hidden>"' in text and '"linked": "<hidden>"' in text
+    assert "theme loaded, load 5" in text
+
+
+def test_a_report_does_not_show_settings_it_cannot_read(tmp_path: Path) -> None:
+    """Broken JSON hides nothing by key, so it says where it breaks instead.
+    MUTATION CHECK: return ``text`` from ``_PublicEyes.settings``."""
+    from tests.mock_platform import MockPlatform
+
+    platform = MockPlatform([], tmp_path)
+    (tmp_path / "trcc.json").write_text('{"name": "Bath",', encoding="utf-8")
+    section = _report_settings_section(platform)
+    assert "Bath" not in section
+    assert "not shown: 16 characters that are not JSON" in section
+    assert "line 1 column" in section
 
 
 def test_debug_report_carries_the_settings_the_app_actually_saved(

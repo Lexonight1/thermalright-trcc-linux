@@ -145,12 +145,17 @@ Every file named below is in that new folder, `~/.trcc-user/workspace/weather/`.
   ],
 ```
 
-and add the sites after the last line, `min_trcc`, putting a comma at the end of that line:
+and add the sites after the last line, `min_trcc`, putting a comma at the end of that line — with the settings that say where you live. `trcc report` is posted in a public issue, and prints `<hidden>` for each of those:
 
 ```json
   "network_hosts": [
     "api.open-meteo.com",
     "geocoding-api.open-meteo.com"
+  ],
+  "private_settings": [
+    "name",
+    "latitude",
+    "longitude"
   ]
 ```
 
@@ -247,9 +252,9 @@ class WeatherModule(BaseModule, key="weather"):
         try:
             value = float(self._fetch(NOW.format(**place))["current"]["temperature_2m"])
         except (HttpFetchError, ValueError, KeyError, TypeError) as e:
-            log.warning("weather: no temperature for %s: %s", place.get("name"), e)
+            log.warning("weather: no temperature: %s", e)
             return None
-        log.info("weather: %.1f °C in %s", value, place["name"])
+        log.info("weather: %.1f °C outside", value)
         return value
 ```
 
@@ -257,8 +262,9 @@ class WeatherModule(BaseModule, key="weather"):
 
 ```python
     def set_place(self, zip_code: str, country: str) -> str:
-        """Find the place, keep it, and show its temperature at once."""
-        log.info("weather: set_place %r %r", zip_code, country)
+        """Find the place, keep it, and show its temperature at once.  Where
+        the user lives stays out of the log: a report is posted in public."""
+        log.info("weather: set_place in %r", country)
         place = self._find(zip_code, country)
         self.host.settings.save_app({**self.host.settings.app(), **place})
         self._refresh()
@@ -284,7 +290,7 @@ class WeatherModule(BaseModule, key="weather"):
     def now(self) -> str:
         """The place and its temperature, in words."""
         name, value = self.host.settings.app().get("name"), self._in_unit(self._celsius)
-        log.debug("weather: now %s in %s", value, name)
+        log.debug("weather: now %s, a place set: %s", value, bool(name))
         if not name:
             return ""
         if value is None:
@@ -304,28 +310,30 @@ The same code can exist in several countries, which is why it asks for the count
     def _find(self, zip_code: str, country: str) -> dict[str, Any]:
         """Where *zip_code* is.  It becomes part of a web address, so only
         plain letters, digits, spaces and hyphens may pass."""
-        log.info("weather: finding %r in %r", zip_code, country)
+        log.info("weather: finding a place in %r", country)
         plain = zip_code.replace(" ", "").replace("-", "")
         if not all(part.isascii() and part.isalnum() for part in (plain, country)):
+            log.warning("weather: refused -- not plain letters and digits")
             raise ModuleUnavailable("Use plain letters and digits, like 90210")
         url = FIND.format(place=zip_code.replace(" ", "%20"), country=country.upper())
         try:
             found = self._fetch(url).get("results")
         except (HttpFetchError, ValueError) as e:
-            log.warning("weather: could not look up %r: %s", zip_code, e)
+            log.warning("weather: could not look up the place: %s", e)
             raise ModuleUnavailable("Could not reach Open-Meteo -- try again later") from e
         if not found:
+            log.warning("weather: no place found in %r", country.upper())
             raise ModuleUnavailable(f"No place found for {zip_code} in {country.upper()} "
                                     "-- try the town's name instead")
         return {"country": country.upper(),
                 **{name: found[0][name] for name in ("name", "latitude", "longitude")}}
 
     def _fetch(self, url: str) -> dict[str, Any]:
-        log.debug("weather: fetching %s", url)
+        log.debug("weather: asking Open-Meteo")
         return json.loads(self.host.network.fetch(url))
 ```
 
-**5. Let the user set it.** Commands carry a request to the module from any window, and the event tells every window that something changed. This is all of `core/__init__.py`:
+**5. Let the user set it.** Commands carry a request to the module from any window, and the event tells every window that something changed. TRCC logs every Command and its answer, and the log goes into a report: `field(repr=False)` keeps the ZIP code out of it, and `PRIVATE_ANSWER` the town in the answer. This is all of `core/__init__.py`:
 
 ```python
 """Weather's Commands and its event -- what every window and the CLI use."""
@@ -333,7 +341,7 @@ from __future__ import annotations
 
 import logging
 from abc import abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, ClassVar
 
 from trcc.core.commands._base import ModuleCommand, ModuleQuery
@@ -361,13 +369,14 @@ class WeatherResult(Result):
 class _WeatherCommand(ModuleCommand[WeatherResult, "WeatherModule"]):
     """Asks the module to change something; its refusal is the answer."""
     MODULE: ClassVar[str] = "weather"
+    PRIVATE_ANSWER: ClassVar[bool] = True       # it names the user's town
 
     def run(self, module: WeatherModule) -> WeatherResult:
-        log.info("%s", self)
+        log.info("%s", type(self).__name__)
         try:
             return WeatherResult(ok=True, message=self.change(module), unit=module.unit())
         except ModuleUnavailable as e:
-            log.warning("%s: %s", type(self).__name__, e)
+            log.warning("%s refused", type(self).__name__)    # the reason can name the place
             return WeatherResult(ok=False, message=str(e), unit=module.unit())
 
     @abstractmethod
@@ -379,7 +388,7 @@ class _WeatherCommand(ModuleCommand[WeatherResult, "WeatherModule"]):
 class SetWeatherPlace(_WeatherCommand):
     """Show the temperature at *zip_code* in *country* (two letters)."""
     TAKES_S: ClassVar[float | None] = 65.0      # three fetches in a row, 20 s each at most
-    zip_code: str
+    zip_code: str = field(repr=False)           # where the user lives: never logged
     country: str = "US"
 
     def change(self, module: WeatherModule) -> str:
@@ -401,6 +410,7 @@ class SetWeatherUnit(_WeatherCommand):
 class WeatherNow(ModuleQuery[WeatherResult, "WeatherModule"]):
     """The place and its temperature, in words -- "" before there is a place."""
     MODULE: ClassVar[str] = "weather"
+    PRIVATE_ANSWER: ClassVar[bool] = True
 
     def run(self, module: WeatherModule) -> WeatherResult:
         log.debug("WeatherNow.run")
@@ -434,7 +444,8 @@ def weather(
     unit: str = typer.Option("", help="C or F, for the weather only."),
 ) -> None:
     """Show the temperature outside; with a ZIP code, change where."""
-    log.info("cli weather: %r %r %r", zip_code, country, unit)
+    log.info("cli weather: %s, country %r, unit %r",
+             "a place given" if zip_code else "no place given", country, unit)
     app = get_app()
     result = app.dispatch(SetWeatherUnit(unit=unit.upper()) if unit else WeatherNow())
     if result.ok and zip_code:
@@ -472,7 +483,7 @@ Most of it is labels and boxes. This is the part to know: the page asks the App 
                                    failed=_no_answer)
 
     def _show(self, result: WeatherResult) -> None:
-        log.debug("WeatherPage._show: %s", result)
+        log.debug("WeatherPage._show: ok=%s unit=%s", result.ok, result.unit)
         self._asking = False
         if self._ask_again:
             self._ask()
@@ -485,7 +496,7 @@ Most of it is labels and boxes. This is the part to know: the page asks the App 
 
     def _on_show(self) -> None:
         """The internet can be slow, so the window never waits for it."""
-        log.info("WeatherPage._on_show: %r %r", self.zip_code.text(), self.country.text())
+        log.info("WeatherPage._on_show: country=%r", self.country.text())
         self.button.setEnabled(False)
         self._send(SetWeatherPlace(zip_code=self.zip_code.text().strip(),
                                    country=self.country.text().strip()))
@@ -565,6 +576,7 @@ The Modules page lists a module from this file alone.
 | `author` | who wrote it, by name — shown on its tile and by `trcc system modules list`; for a module from the index it must be the name TRCC reviewed, and only TRCC's own modules say `Lexonight` |
 | `devices` | the USB devices it needs you to reach, as `lsusb` prints their ids (`0b05:19af`) — needs the `hardware` capability; see [USB devices](#usb-devices) |
 | `metrics` | the readings it adds, each `{"name", "label", "unit", "explanation"}` — `name` is lowercase letters, digits and `_`; `label` is what a picker shows; `explanation` says in plain words what it measures (a picker's tooltip) — required with the `metrics` capability, refused without it |
+| `private_settings` | the keys of its settings whose values are the user's own — where they live, an account. `trcc report` is posted in a public issue, and prints `<hidden>` for each, in the settings and in any log line that holds one. Keep them out of your own log lines too, and mark a Command field that carries one `field(repr=False)` |
 
 ### When each hook runs
 

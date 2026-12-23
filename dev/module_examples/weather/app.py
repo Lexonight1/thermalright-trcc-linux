@@ -84,14 +84,15 @@ class WeatherModule(BaseModule, key="weather"):
         try:
             value = float(self._fetch(NOW.format(**place))["current"]["temperature_2m"])
         except (HttpFetchError, ValueError, KeyError, TypeError) as e:
-            log.warning("weather: no temperature for %s: %s", place.get("name"), e)
+            log.warning("weather: no temperature: %s", e)
             return None
-        log.info("weather: %.1f °C in %s", value, place["name"])
+        log.info("weather: %.1f °C outside", value)
         return value
 
     def set_place(self, zip_code: str, country: str) -> str:
-        """Find the place, keep it, and show its temperature at once."""
-        log.info("weather: set_place %r %r", zip_code, country)
+        """Find the place, keep it, and show its temperature at once.  Where
+        the user lives stays out of the log: a report is posted in public."""
+        log.info("weather: set_place in %r", country)
         place = self._find(zip_code, country)
         self.host.settings.save_app({**self.host.settings.app(), **place})
         self._refresh()
@@ -117,7 +118,7 @@ class WeatherModule(BaseModule, key="weather"):
     def now(self) -> str:
         """The place and its temperature, in words."""
         name, value = self.host.settings.app().get("name"), self._in_unit(self._celsius)
-        log.debug("weather: now %s in %s", value, name)
+        log.debug("weather: now %s, a place set: %s", value, bool(name))
         if not name:
             return ""
         if value is None:
@@ -133,22 +134,24 @@ class WeatherModule(BaseModule, key="weather"):
     def _find(self, zip_code: str, country: str) -> dict[str, Any]:
         """Where *zip_code* is.  It becomes part of a web address, so only
         plain letters, digits, spaces and hyphens may pass."""
-        log.info("weather: finding %r in %r", zip_code, country)
+        log.info("weather: finding a place in %r", country)
         plain = zip_code.replace(" ", "").replace("-", "")
         if not all(part.isascii() and part.isalnum() for part in (plain, country)):
+            log.warning("weather: refused -- not plain letters and digits")
             raise ModuleUnavailable("Use plain letters and digits, like 90210")
         url = FIND.format(place=zip_code.replace(" ", "%20"), country=country.upper())
         try:
             found = self._fetch(url).get("results")
         except (HttpFetchError, ValueError) as e:
-            log.warning("weather: could not look up %r: %s", zip_code, e)
+            log.warning("weather: could not look up the place: %s", e)
             raise ModuleUnavailable("Could not reach Open-Meteo -- try again later") from e
         if not found:
+            log.warning("weather: no place found in %r", country.upper())
             raise ModuleUnavailable(f"No place found for {zip_code} in {country.upper()} "
                                     "-- try the town's name instead")
         return {"country": country.upper(),
                 **{name: found[0][name] for name in ("name", "latitude", "longitude")}}
 
     def _fetch(self, url: str) -> dict[str, Any]:
-        log.debug("weather: fetching %s", url)
+        log.debug("weather: asking Open-Meteo")
         return json.loads(self.host.network.fetch(url))

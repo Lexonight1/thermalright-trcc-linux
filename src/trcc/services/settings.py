@@ -730,15 +730,17 @@ class Settings:
             self._save()
 
     def module_settings(self, module: str) -> dict[str, Any]:
-        """Module *module*'s own app-wide settings (a copy)."""
+        """Module *module*'s own app-wide settings (a copy).  The log names
+        its keys, never their values: a module keeps what it likes there --
+        where the user lives -- and a report is read in public."""
         sections = _sections(self._app.module_settings)
         found = dict(sections.get(module, {})) if sections is not _DROP else {}
-        log.debug("module_settings: %s -> %s", module, found)
+        log.debug("module_settings: %s -> keys %s", module, sorted(found))
         return found
 
     def set_module_settings(self, module: str, data: Mapping[str, Any]) -> None:
         """Replace module *module*'s app-wide settings."""
-        log.info("set_module_settings: %s %s", module, dict(data))
+        log.info("set_module_settings: %s keys %s", module, sorted(data))
         with self._lock:
             if not isinstance(self._app.module_settings, dict):
                 self._app.module_settings = {}
@@ -748,13 +750,13 @@ class Settings:
     def panel_module_settings(self, key: str, module: str) -> dict[str, Any]:
         """Module *module*'s own settings for device *key* (a copy)."""
         found = dict(self.for_device(key).module_settings.get(module, {}))
-        log.debug("panel_module_settings: %s %s -> %s", key, module, found)
+        log.debug("panel_module_settings: %s %s -> keys %s", key, module, sorted(found))
         return found
 
     def set_panel_module_settings(self, key: str, module: str,
                                   data: Mapping[str, Any]) -> None:
         """Replace module *module*'s settings for device *key*."""
-        log.info("set_panel_module_settings: %s %s %s", key, module, dict(data))
+        log.info("set_panel_module_settings: %s %s keys %s", key, module, sorted(data))
         with self._lock:
             self.for_device(key).module_settings[module] = dict(data)
             self._save()
@@ -1738,9 +1740,10 @@ def _orientation_slots(value: Any) -> Any:
 def _sections(value: Any) -> Any:
     """Each module's settings section, by key -- a section that is not an
     object is dropped, and so is the whole field when it is not one."""
-    log.debug("_sections: %r", value)
     if not isinstance(value, dict):
+        log.debug("_sections: not an object (%s) -- dropped", type(value).__name__)
         return _DROP
+    log.debug("_sections: %s", sorted(map(str, value)))
     return {k: dict(v) for k, v in value.items()
             if isinstance(k, str) and isinstance(v, dict)}
 

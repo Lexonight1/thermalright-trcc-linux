@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 from abc import abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, ClassVar
 
 from trcc.core.commands._base import ModuleCommand, ModuleQuery
@@ -31,13 +31,14 @@ class WeatherResult(Result):
 class _WeatherCommand(ModuleCommand[WeatherResult, "WeatherModule"]):
     """Asks the module to change something; its refusal is the answer."""
     MODULE: ClassVar[str] = "weather"
+    PRIVATE_ANSWER: ClassVar[bool] = True       # it names the user's town
 
     def run(self, module: WeatherModule) -> WeatherResult:
-        log.info("%s", self)
+        log.info("%s", type(self).__name__)
         try:
             return WeatherResult(ok=True, message=self.change(module), unit=module.unit())
         except ModuleUnavailable as e:
-            log.warning("%s: %s", type(self).__name__, e)
+            log.warning("%s refused", type(self).__name__)    # the reason can name the place
             return WeatherResult(ok=False, message=str(e), unit=module.unit())
 
     @abstractmethod
@@ -49,7 +50,7 @@ class _WeatherCommand(ModuleCommand[WeatherResult, "WeatherModule"]):
 class SetWeatherPlace(_WeatherCommand):
     """Show the temperature at *zip_code* in *country* (two letters)."""
     TAKES_S: ClassVar[float | None] = 65.0      # three fetches in a row, 20 s each at most
-    zip_code: str
+    zip_code: str = field(repr=False)           # where the user lives: never logged
     country: str = "US"
 
     def change(self, module: WeatherModule) -> str:
@@ -71,6 +72,7 @@ class SetWeatherUnit(_WeatherCommand):
 class WeatherNow(ModuleQuery[WeatherResult, "WeatherModule"]):
     """The place and its temperature, in words -- "" before there is a place."""
     MODULE: ClassVar[str] = "weather"
+    PRIVATE_ANSWER: ClassVar[bool] = True
 
     def run(self, module: WeatherModule) -> WeatherResult:
         log.debug("WeatherNow.run")

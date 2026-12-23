@@ -103,6 +103,9 @@ from .services.video_loop import VideoLoop
 log = logging.getLogger(__name__)
 frame_log = per_frame(__name__)
 
+#: What the bus writes in place of a ``PRIVATE_ANSWER`` Command's message.
+_NOT_LOGGED = "(its answer is the user's own -- not logged)"
+
 R = TypeVar("R", bound=Result)
 
 
@@ -764,6 +767,9 @@ class App(CommandBus):
                 # Result, as a capability refusal is -- the App stays up and
                 # every UI hears why (no libusb killed it at boot, 2026-12-02).
                 result = cmd.refusal(str(e))
+        # A refusal above is the App's own words; the Command's answer may
+        # be the user's (``PRIVATE_ANSWER``), and a report is read in public.
+        hidden = cmd.PRIVATE_ANSWER and why is None
         if not getattr(result, "ok", True):
             # A per-tick Command that fails fails again next tick: warn once
             # per distinct message, or a broken screencast writes seven
@@ -773,14 +779,14 @@ class App(CommandBus):
             warn(
                 "[%s] %s failed: %s",
                 origin, type(cmd).__name__,
-                getattr(result, "message", "(no message)"),
+                _NOT_LOGGED if hidden else getattr(result, "message", "(no message)"),
             )
         else:
             sink.log(
                 cmd.LOG_LEVEL,
                 "[%s] %s ok: %s",
                 origin, type(cmd).__name__,
-                getattr(result, "message", ""),
+                _NOT_LOGGED if hidden else getattr(result, "message", ""),
             )
         return result
 
