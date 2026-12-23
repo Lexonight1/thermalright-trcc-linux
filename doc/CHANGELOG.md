@@ -1,5 +1,41 @@
 # Changelog
 
+## v9.12.10
+
+### Security
+
+- **The log and `trcc report` no longer give away passwords or where you
+  live.** A report is posted in public. A camera's password, an IPTV login in
+  a link and everything after a link's `?` are now hidden, in the log and in
+  the report -- also in log lines an older TRCC wrote. A module can name the
+  settings a report must hide (`private_settings` in its `module.json`).
+  Still shown: a secret that is the only or last part of a link's path. Log
+  files written before this version keep their old lines until they rotate
+  out, so send the report, not the files.
+
+### Added
+
+- **Your first module, step by step.** The modules guide builds a Weather
+  module -- the temperature outside, by ZIP code -- with a page, a command and
+  its own °C/°F.
+- **A module says which unit its reading is in**, and every window and the
+  panel show that unit.
+- **hudgui: the desktop shows through a dropped panel**, as frosted glass, on
+  X11 and Windows. Wayland and macOS keep the picture.
+
+### Fixed
+
+- **NixOS: TRCC works as packaged.** The background App starts, the panel
+  comes back after sleep, Wayland capture works, and autostart survives an
+  update. The NixOS module runs TRCC as a user service. Checked in a NixOS
+  virtual machine, not on real hardware. Thanks to @Hythera (#351).
+- **Text and number boxes on a module's page are dark** in the dark windows;
+  they were white.
+- **Memory, VRAM and GPU fan readings show their unit** (MB, %, RPM) when the
+  unit switch is on and no format was chosen.
+- **A module in the workspace keeps answering after developer mode is switched
+  off and on.** It said "Unknown command" until TRCC was restarted.
+
 ## v9.12.9
 
 ### Fixed

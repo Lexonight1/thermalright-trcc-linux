@@ -20,7 +20,7 @@
       "explanation": "The temperature outside, where you told Weather you are"
     }
   ],
-  "min_trcc": "9.12.9",
+  "min_trcc": "9.12.10",
   "network_hosts": [
     "api.open-meteo.com",
     "geocoding-api.open-meteo.com"
