@@ -69,13 +69,21 @@ def test_configure_logging_creates_writable_handler(tmp_path: Path) -> None:
     ("https://site/v1?key=hunter2", "https://site/v1?…"),
     ("https://site/v1?q=O'Brien&key=hunter2", "https://site/v1?…"),
     ("http://127.0.0.1:6742/a#b", "http://127.0.0.1:6742/a#b"),
+    ("http://tv:8080/live/bob/hunter2/1.ts", "http://tv:8080/…/1.ts"),
+    ("http://tv/bob/it's/hunter2/1.ts?t=1", "http://tv/…/1.ts?…"),
+    ("rtsp://cam/user=admin&password=hunter2&channel=1", "rtsp://cam/…"),
+    ("rtsp://cam/a/user=admin&password=hunter2", "rtsp://cam/…/…"),
+    ("https://github.com.evil/x/hunter2/1.ts", "https://github.com.evil/…/1.ts"),
+    ("https://github.com/x/releases/latest", "https://github.com/x/releases/latest"),
+    ("file:///home/bob/a/clip.mp4", "file:///home/bob/a/clip.mp4"),
 ])
-def test_an_address_is_written_without_its_password_or_query(
+def test_an_address_is_written_without_what_is_secret_in_it(
         tmp_path: Path, capsys: pytest.CaptureFixture[str],
         address: str, shown: str) -> None:
     """In every file and on the terminal, a traceback included -- ``trcc
     report`` pastes the log into a public issue.  MUTATION CHECK: give
-    ``configure_logging`` a plain ``logging.Formatter``."""
+    ``configure_logging`` a plain ``logging.Formatter``, or drop one of
+    ``ADDRESS_HIDES``."""
     log_file = tmp_path / "trcc.log"
     configure_logging(log_file)
     try:

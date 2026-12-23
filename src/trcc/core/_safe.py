@@ -162,27 +162,39 @@ def is_under(path: Path, root: Path) -> bool:
     return inside
 
 
+#: Sites whose paths are public pages -- TRCC's own links and downloads, and
+#: the licences it credits -- so a report shows them whole.
+_PUBLIC_SITES = (r"(?:[\w-]+\.)*(?:github\.com|githubusercontent\.com|github\.io"
+                 r"|spdx\.org|creativecommons\.org|opensource\.org)/")
+#: One character of a path's part; a quote only where the part goes on.
+_PART = r"(?:[^\s/?#'\"<>]|['\"<>](?=[\w&=%]))"
+_SITE = rf"://(?!{_PUBLIC_SITES})[^\s/?#'\"<>]+"
 #: What is hidden of an address, wherever it stands in a text -- each a
 #: pattern and what it reads as.  ``trcc report`` pastes the log into a public
 #: issue: a camera's password sits before the site
 #: (``rtsp://admin:pw@cam/live``), and a key, or where the user lives, after
-#: the path (``?latitude=..&longitude=..``).  Each still shows there was one.
+#: the path (``?latitude=..&longitude=..``).  An IPTV login IS the path
+#: (``http://tv/live/user/pw/1.ts``), so off ``_PUBLIC_SITES`` only its last
+#: part is shown, and not that when it holds a ``=`` (a camera's
+#: ``/user=admin&password=..``).  Each still shows there was one.
 #: Applied in order by :func:`shown_address`, and by the log's own formatter
 #: (``adapters.infra.logging.PublicFormatter``), which may call nothing that
-#: logs.  Both start at the literal ``://``, so a long line costs one scan.
+#: logs.  Each starts at the literal ``://``, so a long line costs one scan.
 #: A quote ends a query only where the text around it goes on (``'uri': '..'``);
 #: one inside it (``?q=O'Brien&key=..``) does not.
 ADDRESS_HIDES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(://[^\s/?#:@]*):[^\s/?#]*@"), r"\1:***@"),
+    (re.compile(rf"({_SITE})/(?:{_PART}*/)+"), r"\1/…/"),
+    (re.compile(rf"({_SITE}/(?:…/)?){_PART}*={_PART}*"), r"\1…"),
     (re.compile(r"(://[^\s?'\"<>]*)\?(?:[^\s'\"<>]|['\"<>](?=[\w&=%]))*"), r"\1?…"),
 )
 
 
 def shown_address(text: str) -> str:
     """*text* -- an address, or words holding some -- as an error, a message
-    or a report may show it: each password ``***`` and each query ``?…``
-    (:data:`ADDRESS_HIDES`).  The log does this for every line it writes, so
-    a log call passes the address as it is."""
+    or a report may show it: each password ``***``, each query ``?…`` and the
+    middle of each path ``…`` (:data:`ADDRESS_HIDES`).  The log does this for
+    every line it writes, so a log call passes the address as it is."""
     frame_log.debug("shown_address: %d character(s)", len(text))
     for pattern, shown in ADDRESS_HIDES:
         text = pattern.sub(shown, text)
